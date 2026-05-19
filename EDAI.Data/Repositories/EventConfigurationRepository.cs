@@ -108,6 +108,7 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
         ProcessingType = Enum.TryParse<ScriptProcessingType>(e.ProcessingType, out var pt) ? pt : ScriptProcessingType.None,
         ProcessScript = e.ProcessScript,
         ModelOverride = e.ModelOverride,
+        TestTriggerJson = e.TestTriggerJson,
         TriggerCondition = e.TriggerCondition,
         TriggerConditionScript = e.TriggerConditionScript,
         DisplayCondition = e.DisplayCondition,
@@ -146,6 +147,7 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
         e.ProcessingType = m.ProcessingType.ToString();
         e.ProcessScript = m.ProcessScript;
         e.ModelOverride = m.ModelOverride;
+        e.TestTriggerJson = m.TestTriggerJson;
         e.TriggerCondition = m.TriggerCondition;
         e.TriggerConditionScript = m.TriggerConditionScript;
         e.DisplayCondition = m.DisplayCondition;

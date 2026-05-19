@@ -33,11 +33,12 @@ public sealed partial class ScriptDesignerViewModel : ObservableObject
         _sessionService   = sessionService;
     }
 
-    public void Setup(bool isProcessScript, string? existingScript)
+    public void Setup(bool isProcessScript, string? existingScript, string? testTriggerJson = null)
     {
         IsProcessScript = isProcessScript;
         WindowTitle     = isProcessScript ? "Script Designer — Process Script" : "Script Designer — Condition Script";
         ScriptText      = existingScript ?? DefaultTemplate(isProcessScript);
+        if (testTriggerJson is not null) TestTriggerJson = testTriggerJson;
         OnPropertyChanged(nameof(WindowTitle));
         OnPropertyChanged(nameof(GlobalsReference));
     }

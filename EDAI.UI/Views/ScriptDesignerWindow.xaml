@@ -185,11 +185,16 @@
                            FontSize="12" Opacity="0.7"
                            Margin="4,0,0,6" />
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <TextBlock Text="{Binding GlobalsReference}"
-                               FontFamily="Consolas,Courier New,monospace"
-                               FontSize="11"
-                               TextWrapping="NoWrap"
-                               Margin="4,0" />
+                    <TextBox Text="{Binding GlobalsReference, Mode=OneWay}"
+                             IsReadOnly="True"
+                             IsTabStop="False"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             FontFamily="Consolas,Courier New,monospace"
+                             FontSize="11"
+                             TextWrapping="NoWrap"
+                             Margin="4,0" />
                 </ScrollViewer>
             </Grid>
         </Grid>

@@ -149,10 +149,17 @@ public sealed partial class EventConfigSelectionViewModel : ObservableObject
             AnnounceFields    = [.. original.AnnounceFields],
             ShowTrayNotification = original.ShowTrayNotification,
             SendToAi          = original.SendToAi,
+            ProcessingType    = original.ProcessingType,
+            ProcessScript     = original.ProcessScript,
             ModelOverride     = original.ModelOverride,
+            TestTriggerJson   = original.TestTriggerJson,
             TriggerCondition  = original.TriggerCondition,
+            TriggerConditionScript = original.TriggerConditionScript,
             DisplayCondition  = original.DisplayCondition,
+            DisplayConditionScript = original.DisplayConditionScript,
             AnnounceCondition = original.AnnounceCondition,
+            AnnounceConditionScript = original.AnnounceConditionScript,
+            TriggerTimeoutMs  = original.TriggerTimeoutMs,
         };
 
         await _repo.AddAsync(copy);

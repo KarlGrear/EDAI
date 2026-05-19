@@ -21,12 +21,14 @@ public partial class EventConfigEditWindow : Window
         InitializeComponent();
         _viewModel.CloseRequested += (_, _) => Close();
 
-        viewModel.OpenScriptDesigner = (isProcessScript, existingScript) =>
+        viewModel.OpenScriptDesigner = (isProcessScript, existingScript, testTriggerJson) =>
         {
             var designerVm = new ScriptDesignerViewModel(_scriptingService, _sessionService);
-            designerVm.Setup(isProcessScript, existingScript);
+            designerVm.Setup(isProcessScript, existingScript, testTriggerJson);
             var window = new ScriptDesignerWindow(designerVm, _settingsRepo) { Owner = this };
-            return window.ShowDialog() == true ? window.ResultScript : null;
+            if (window.ShowDialog() == true)
+                return (window.ResultScript, window.ResultTestJson);
+            return null;
         };
     }
 

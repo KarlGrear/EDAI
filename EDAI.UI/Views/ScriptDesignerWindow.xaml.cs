@@ -100,4 +100,7 @@ public partial class ScriptDesignerWindow : Window
 
     /// <summary>Returns the script text if OK was clicked; null if cancelled.</summary>
     public string? ResultScript => DialogResult == true ? _viewModel.ScriptText : null;
+
+    /// <summary>Returns the test trigger JSON if OK was clicked; null if cancelled.</summary>
+    public string? ResultTestJson => DialogResult == true ? _viewModel.TestTriggerJson : null;
 }

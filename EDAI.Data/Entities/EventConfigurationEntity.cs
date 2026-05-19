@@ -22,6 +22,7 @@ public sealed class EventConfigurationEntity
     public string ProcessingType { get; set; } = "None";
     public string? ProcessScript { get; set; }
     public string? ModelOverride { get; set; }
+    public string? TestTriggerJson { get; set; }
     public string? TriggerCondition { get; set; }
     public string? TriggerConditionScript { get; set; }
     public string? DisplayCondition { get; set; }

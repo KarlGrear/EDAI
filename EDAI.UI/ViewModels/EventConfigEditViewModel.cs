@@ -43,6 +43,8 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
     [ObservableProperty] private bool _showTrayNotification;
     [ObservableProperty] private int _secondaryWaitTimeMs = 1000;
 
+    private static readonly string DefaultTestJson = "{\n  \"event\": \"TestEvent\",\n  \"StarSystem\": \"Sol\"\n}";
+
     // Pipeline behaviour
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSecondaryEventsEnabled))]
@@ -76,6 +78,7 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
     [ObservableProperty] private string _triggerCondition = string.Empty;
     [ObservableProperty] private string _displayCondition = string.Empty;
     [ObservableProperty] private string _announceCondition = string.Empty;
+    [ObservableProperty] private string _testTriggerJson = DefaultTestJson;
 
     // Trigger cooldown — stored as ms in the model, presented as value + unit in the UI
     [ObservableProperty] private int    _triggerTimeoutValue;
@@ -101,9 +104,10 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
 
     /// <summary>
     /// Wired by the view code-behind to open the script designer dialog.
-    /// Returns new script text (may be empty string to clear) or null if cancelled.
+    /// Parameters: isProcessScript, existingScript, testTriggerJson
+    /// Returns: (newScript, newTestJson) or null if cancelled.
     /// </summary>
-    public Func<bool, string?, string?>? OpenScriptDesigner { get; set; }
+    public Func<bool, string?, string?, (string? Script, string? TestJson)?>? OpenScriptDesigner { get; set; }
 
     // Multi-value collections
     public ObservableCollection<string> TriggeringEvents { get; } = [];
@@ -204,6 +208,7 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
         TriggerCondition      = m.TriggerCondition ?? string.Empty;
         DisplayCondition      = m.DisplayCondition ?? string.Empty;
         AnnounceCondition     = m.AnnounceCondition ?? string.Empty;
+        TestTriggerJson       = m.TestTriggerJson ?? DefaultTestJson;
         SetTimeoutFromMs(m.TriggerTimeoutMs);
 
         foreach (var e in m.TriggeringEvents) TriggeringEvents.Add(e);
@@ -244,18 +249,24 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
     [RelayCommand]
     private void EditProcessScript()
     {
-        var result = OpenScriptDesigner?.Invoke(true, ProcessScript);
+        var result = OpenScriptDesigner?.Invoke(true, ProcessScript, TestTriggerJson);
         if (result is not null)
-            ProcessScript = string.IsNullOrWhiteSpace(result) ? null : result;
+        {
+            ProcessScript = string.IsNullOrWhiteSpace(result.Value.Script) ? null : result.Value.Script;
+            if (!string.IsNullOrWhiteSpace(result.Value.TestJson))
+                TestTriggerJson = result.Value.TestJson;
+        }
     }
 
     [RelayCommand]
     private void EditTriggerConditionScript()
     {
-        var result = OpenScriptDesigner?.Invoke(false, TriggerConditionScript);
+        var result = OpenScriptDesigner?.Invoke(false, TriggerConditionScript, TestTriggerJson);
         if (result is not null)
         {
-            TriggerConditionScript = string.IsNullOrWhiteSpace(result) ? null : result;
+            TriggerConditionScript = string.IsNullOrWhiteSpace(result.Value.Script) ? null : result.Value.Script;
+            if (!string.IsNullOrWhiteSpace(result.Value.TestJson))
+                TestTriggerJson = result.Value.TestJson;
             if (TriggerConditionScript is not null)
                 TriggerCondition = string.Empty;
         }
@@ -264,17 +275,25 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
     [RelayCommand]
     private void EditDisplayConditionScript()
     {
-        var result = OpenScriptDesigner?.Invoke(false, DisplayConditionScript);
+        var result = OpenScriptDesigner?.Invoke(false, DisplayConditionScript, TestTriggerJson);
         if (result is not null)
-            DisplayConditionScript = string.IsNullOrWhiteSpace(result) ? null : result;
+        {
+            DisplayConditionScript = string.IsNullOrWhiteSpace(result.Value.Script) ? null : result.Value.Script;
+            if (!string.IsNullOrWhiteSpace(result.Value.TestJson))
+                TestTriggerJson = result.Value.TestJson;
+        }
     }
 
     [RelayCommand]
     private void EditAnnounceConditionScript()
     {
-        var result = OpenScriptDesigner?.Invoke(false, AnnounceConditionScript);
+        var result = OpenScriptDesigner?.Invoke(false, AnnounceConditionScript, TestTriggerJson);
         if (result is not null)
-            AnnounceConditionScript = string.IsNullOrWhiteSpace(result) ? null : result;
+        {
+            AnnounceConditionScript = string.IsNullOrWhiteSpace(result.Value.Script) ? null : result.Value.Script;
+            if (!string.IsNullOrWhiteSpace(result.Value.TestJson))
+                TestTriggerJson = result.Value.TestJson;
+        }
     }
 
     [RelayCommand] private void ClearProcessScript()            => ProcessScript            = null;
@@ -379,6 +398,7 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
         TriggerCondition        = string.IsNullOrWhiteSpace(TriggerCondition) ? null : TriggerCondition,
         DisplayCondition        = string.IsNullOrWhiteSpace(DisplayCondition) ? null : DisplayCondition,
         AnnounceCondition       = string.IsNullOrWhiteSpace(AnnounceCondition) ? null : AnnounceCondition,
+        TestTriggerJson         = string.IsNullOrWhiteSpace(TestTriggerJson) ? null : TestTriggerJson,
         TriggerTimeoutMs        = ComputeTimeoutMs(),
         CreatedAt = DateTime.UtcNow,
         UpdatedAt = DateTime.UtcNow,

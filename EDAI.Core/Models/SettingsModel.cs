@@ -59,6 +59,7 @@ public sealed class SettingsModel
     public bool ScriptingAllowNetwork { get; set; }
     public bool ScriptingAllowProcessExecution { get; set; }
     public bool ScriptingAllowReflection { get; set; }
+    public bool PresetsImported { get; set; }
 
     // ── Script editor syntax colors ──────────────────────────────────────────
     public string? SyntaxComment       { get; set; }

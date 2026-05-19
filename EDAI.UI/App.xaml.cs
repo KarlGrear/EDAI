@@ -73,6 +73,17 @@ public partial class App : Application
         var settingsRepo = _services.GetRequiredService<ISettingsRepository>();
         var settings = await settingsRepo.GetAsync();
 
+        // Auto-import presets on first run
+        if (!settings.PresetsImported)
+        {
+            var exportService = _services.GetRequiredService<IConfigExportService>();
+            var configRepo = _services.GetRequiredService<IEventConfigurationRepository>();
+            var categoryRepo = _services.GetRequiredService<ICategoryRepository>();
+            await ImportPresetsAsync(exportService, configRepo, categoryRepo);
+            settings.PresetsImported = true;
+            await settingsRepo.SaveAsync(settings);
+        }
+
         // Resolve journal path before starting the watcher.
         var journalPathOptions = _services.GetRequiredService<JournalPathOptions>();
         journalPathOptions.Path = settings.JournalPath;
@@ -527,6 +538,67 @@ public partial class App : Application
         if (string.IsNullOrWhiteSpace(hex)) return fallback;
         try { return (Color)ColorConverter.ConvertFromString(hex)!; }
         catch { return fallback; }
+    }
+
+    private async Task ImportPresetsAsync(
+        IConfigExportService exportService,
+        IEventConfigurationRepository configRepo,
+        ICategoryRepository categoryRepo)
+    {
+        var presetsDir = Path.Combine(AppContext.BaseDirectory, "Presets");
+        if (!Directory.Exists(presetsDir)) return;
+
+        foreach (var file in Directory.GetFiles(presetsDir, "*.edai.json"))
+        {
+            try
+            {
+                var json = await File.ReadAllTextAsync(file);
+                var (valid, error, payload) = exportService.Deserialize(json);
+                if (!valid || payload is null) continue;
+
+                var categories = await categoryRepo.GetAllAsync();
+                var category = categories.FirstOrDefault(c =>
+                    string.Equals(c.Name, payload.CategoryName, StringComparison.OrdinalIgnoreCase));
+                int? categoryId = category?.Id;
+                if (categoryId is null && !string.IsNullOrWhiteSpace(payload.CategoryName))
+                    categoryId = (await categoryRepo.AddAsync(payload.CategoryName)).Id;
+
+                var model = new EventConfigurationModel
+                {
+                    Title                   = payload.Title,
+                    Description             = payload.Description,
+                    CategoryId              = categoryId,
+                    CategoryName            = payload.CategoryName,
+                    IsEnabled               = payload.IsEnabled,
+                    TriggeringEvents        = payload.TriggeringEvents,
+                    TriggerCondition        = payload.TriggerCondition,
+                    TriggerTimeoutMs        = payload.TriggerTimeoutMs,
+                    SecondaryEvents         = payload.SecondaryEvents,
+                    SecondaryWaitTimeMs     = payload.SecondaryWaitTimeMs,
+                    SendToAi                = payload.SendToAi,
+                    ProcessingType          = payload.ProcessingType,
+                    ProcessScript           = payload.ProcessScript,
+                    Prompt                  = payload.Prompt,
+                    ExpectedResultsSchema   = payload.ExpectedResultsSchema,
+                    ModelOverride           = payload.ModelOverride,
+                    TriggerConditionScript  = payload.TriggerConditionScript,
+                    DisplayTitle            = payload.DisplayTitle,
+                    DisplayFields           = payload.DisplayFields,
+                    DisplayCondition        = payload.DisplayCondition,
+                    DisplayConditionScript  = payload.DisplayConditionScript,
+                    AnnounceTitle           = payload.AnnounceTitle,
+                    AnnounceFields          = payload.AnnounceFields,
+                    AnnounceCondition       = payload.AnnounceCondition,
+                    AnnounceConditionScript = payload.AnnounceConditionScript,
+                    ShowTrayNotification    = payload.ShowTrayNotification,
+                };
+                await configRepo.AddAsync(model);
+            }
+            catch
+            {
+                // Silently skip preset files that fail to parse — startup should never be blocked
+            }
+        }
     }
 
     internal ServiceProvider Services => _services

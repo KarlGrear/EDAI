@@ -93,6 +93,7 @@ public sealed class SettingsRepository : ISettingsRepository
         ScriptingAllowNetwork          = e.ScriptingAllowNetwork,
         ScriptingAllowProcessExecution = e.ScriptingAllowProcessExecution,
         ScriptingAllowReflection       = e.ScriptingAllowReflection,
+        PresetsImported              = e.PresetsImported,
         SyntaxComment        = e.SyntaxComment,
         SyntaxString         = e.SyntaxString,
         SyntaxKeyword        = e.SyntaxKeyword,
@@ -154,6 +155,7 @@ public sealed class SettingsRepository : ISettingsRepository
         e.ScriptingAllowNetwork          = m.ScriptingAllowNetwork;
         e.ScriptingAllowProcessExecution = m.ScriptingAllowProcessExecution;
         e.ScriptingAllowReflection       = m.ScriptingAllowReflection;
+        e.PresetsImported              = m.PresetsImported;
         e.SyntaxComment        = m.SyntaxComment;
         e.SyntaxString         = m.SyntaxString;
         e.SyntaxKeyword        = m.SyntaxKeyword;

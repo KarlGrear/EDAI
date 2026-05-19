@@ -27,6 +27,7 @@ public sealed class EventConfigurationModel
     public ScriptProcessingType ProcessingType { get; set; } = ScriptProcessingType.None;
     public string? ProcessScript { get; set; }
     public string? ModelOverride { get; set; }
+    public string? TestTriggerJson { get; set; }
     public string? TriggerCondition { get; set; }
     public string? TriggerConditionScript { get; set; }
     public string? DisplayCondition { get; set; }

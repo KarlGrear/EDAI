@@ -114,6 +114,9 @@ namespace EDAI.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("TestTriggerJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("TriggerCondition")
                         .HasColumnType("TEXT");
 
@@ -274,6 +277,9 @@ namespace EDAI.Data.Migrations
                     b.Property<string>("PrimaryColor")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("PresetsImported")
+                        .HasColumnType("INTEGER");
 
                     b.Property<double>("ScriptDesignerHeight")
                         .HasColumnType("REAL");

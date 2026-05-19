@@ -48,6 +48,7 @@ public sealed class SettingEntity
     public bool ScriptingAllowNetwork { get; set; }
     public bool ScriptingAllowProcessExecution { get; set; }
     public bool ScriptingAllowReflection { get; set; }
+    public bool PresetsImported { get; set; }
     public string? SyntaxComment        { get; set; }
     public string? SyntaxString         { get; set; }
     public string? SyntaxKeyword        { get; set; }
