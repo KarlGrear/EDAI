@@ -14,6 +14,8 @@
             <BooleanToVisibilityConverter x:Key="BoolToVis" />
             <converters:InverseBoolConverter x:Key="InverseBoolConverter" />
             <converters:EnumToBoolConverter x:Key="EnumToBool" />
+            <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis" />
+            <converters:BoolToExpandArrowConverter x:Key="BoolToExpandArrow" />
 
             <!--
                 Mutable brushes for form control border theming.

@@ -65,6 +65,10 @@ public partial class App : Application
         await using (var ctx = await factory.CreateDbContextAsync())
             await ctx.Database.MigrateAsync();
 
+        // Seed default snippets on first run (no-op if table already has rows)
+        var snippetRepo = _services.GetRequiredService<ICodeSnippetRepository>();
+        await snippetRepo.SeedAsync();
+
         // Start the global action queue (FIFO serialiser for display + TTS + logging)
         var actionQueue = _services.GetRequiredService<IActionQueue>();
         await actionQueue.StartAsync();
@@ -290,6 +294,7 @@ public partial class App : Application
         sc.AddSingleton<ISessionHistoryRepository, SessionHistoryRepository>();
         sc.AddSingleton<IResponseLogRepository, ResponseLogRepository>();
         sc.AddSingleton<IVoiceCacheRepository, VoiceCacheRepository>();
+        sc.AddSingleton<ICodeSnippetRepository, CodeSnippetRepository>();
 
         // Core services
         sc.AddSingleton<IErrorService, ErrorService>();
@@ -337,6 +342,7 @@ public partial class App : Application
         sc.AddTransient<EventConfigEditViewModel>();
         sc.AddTransient<EventConfigEditWindow>();
         sc.AddTransient<ScriptDesignerViewModel>();
+        sc.AddTransient<CodeSnippetsViewModel>();
         sc.AddTransient<ScriptDesignerWindow>();
         sc.AddTransient<EventConfigSelectionViewModel>();
         sc.AddTransient<EventConfigSelectionWindow>();

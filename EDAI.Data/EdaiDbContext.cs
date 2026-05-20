@@ -16,6 +16,7 @@ public sealed class EdaiDbContext : DbContext
     public DbSet<SessionHistoryEntity> SessionHistories => Set<SessionHistoryEntity>();
     public DbSet<ResponseLogEntity> ResponseLogs => Set<ResponseLogEntity>();
     public DbSet<VoiceCacheEntity> VoiceCache => Set<VoiceCacheEntity>();
+    public DbSet<CodeSnippetEntity> CodeSnippets => Set<CodeSnippetEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

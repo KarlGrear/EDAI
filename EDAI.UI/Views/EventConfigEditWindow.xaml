@@ -415,14 +415,13 @@
                                            Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                            Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                             </DockPanel>
-                            <TextBox materialDesign:HintAssist.Hint="Paste JSON schema here"
-                                     Text="{Binding ExpectedResultsSchema, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
-                                     Style="{StaticResource EDAI.Form.TextBox}"
-                                     AcceptsReturn="True" TextWrapping="Wrap"
-                                     MinHeight="60" MaxHeight="120"
-                                     VerticalScrollBarVisibility="Auto"
-                                     FontFamily="Consolas" FontSize="12"
-                                     Margin="0,0,0,8" />
+                            <controls:JsonTextBox HintText="Paste JSON schema here"
+                                                  Text="{Binding ExpectedResultsSchema, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
+                                               AcceptsReturn="True"
+                                               TextWrapping="Wrap"
+                                               MinHeight="60"
+                                               MaxHeight="120"
+                                               Margin="0,0,0,8" />
 
                             <!-- Available tokens -->
                             <Border Background="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"

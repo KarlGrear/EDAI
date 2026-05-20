@@ -133,7 +133,7 @@ public sealed partial class ScriptDesignerViewModel : ObservableObject
           return remainingJumps >= 3;
           """;
 
-    private static string BuildGlobalsReference() => """
+    internal static string BuildGlobalsReference() => """
         ── Globals available in every script ──────────────────
 
         Trigger       JsonNode?   The triggering journal event

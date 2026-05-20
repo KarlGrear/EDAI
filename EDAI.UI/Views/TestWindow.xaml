@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:materialDesign="clr-namespace:MaterialDesignThemes.Wpf;assembly=MaterialDesignThemes.Wpf"
         xmlns:vm="clr-namespace:EDAI.UI.ViewModels"
+        xmlns:controls="clr-namespace:EDAI.UI.Controls"
         Title="Test — Elite Dangerous AI"
         Width="900" Height="680"
         WindowStartupLocation="CenterOwner"
@@ -69,15 +70,11 @@
                 </DockPanel>
 
                 <!-- JSON input -->
-                <TextBox Grid.Row="2"
-                         Text="{Binding InputJson, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
-                         materialDesign:HintAssist.Hint="Paste raw journal JSON here..."
-                         Style="{StaticResource EDAI.Form.TextBox}"
-                         AcceptsReturn="True"
-                         TextWrapping="Wrap"
-                         VerticalScrollBarVisibility="Auto"
-                         FontFamily="Consolas"
-                         FontSize="12" />
+                <controls:JsonTextBox Grid.Row="2"
+                                      Text="{Binding InputJson, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
+                                      HintText="Paste raw journal JSON here…"
+                                      AcceptsReturn="True"
+                                      TextWrapping="Wrap" />
 
                 <GridSplitter Grid.Row="3" Height="8" HorizontalAlignment="Stretch" />
 
@@ -141,14 +138,10 @@
                                    FontSize="12"
                                    Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
                                    Margin="0,0,0,4" />
-                        <TextBox Text="{Binding TemplateTriggerJson, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
-                                 materialDesign:HintAssist.Hint="Paste trigger event JSON here"
-                                 Style="{StaticResource EDAI.Form.TextBox}"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto"
-                                 FontFamily="Consolas"
-                                 FontSize="12" />
+                        <controls:JsonTextBox Text="{Binding TemplateTriggerJson, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
+                                              HintText="Paste trigger event JSON here"
+                                              AcceptsReturn="True"
+                                              TextWrapping="Wrap" />
                     </DockPanel>
 
                     <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" />
@@ -159,14 +152,10 @@
                                    FontSize="12"
                                    Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
                                    Margin="0,0,0,4" />
-                        <TextBox Text="{Binding TemplateSecondaryJson, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
-                                 materialDesign:HintAssist.Hint="Paste journal lines (one per line)"
-                                 Style="{StaticResource EDAI.Form.TextBox}"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto"
-                                 FontFamily="Consolas"
-                                 FontSize="12" />
+                        <controls:JsonTextBox Text="{Binding TemplateSecondaryJson, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
+                                              HintText="Paste journal lines (one per line)"
+                                              AcceptsReturn="True"
+                                              TextWrapping="Wrap" />
                     </DockPanel>
 
                     <GridSplitter Grid.Column="3" Width="8" HorizontalAlignment="Stretch" />
@@ -177,14 +166,10 @@
                                    FontSize="12"
                                    Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
                                    Margin="0,0,0,4" />
-                        <TextBox Text="{Binding TemplateResultJson, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
-                                 materialDesign:HintAssist.Hint="Paste AI result JSON here"
-                                 Style="{StaticResource EDAI.Form.TextBox}"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto"
-                                 FontFamily="Consolas"
-                                 FontSize="12" />
+                        <controls:JsonTextBox Text="{Binding TemplateResultJson, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
+                                              HintText="Paste AI result JSON here"
+                                              AcceptsReturn="True"
+                                              TextWrapping="Wrap" />
                     </DockPanel>
                 </Grid>
 

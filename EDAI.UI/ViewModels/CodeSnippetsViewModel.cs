@@ -1,0 +1,348 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using EDAI.Core.Interfaces;
+using EDAI.Core.Models;
+
+namespace EDAI.UI.ViewModels;
+
+public partial class CodeSnippetsViewModel : ObservableObject
+{
+    private readonly ICodeSnippetRepository _repository;
+
+    public ObservableCollection<CodeSnippetItemViewModel> Snippets { get; } = new();
+
+    public Func<string, bool>? ConfirmDelete { get; set; }
+    public Func<string, bool>? ConfirmSaveChanges { get; set; }
+
+    public bool IsDirty => SelectedSnippet != null &&
+        (EditName != SelectedSnippet.Name ||
+         (!IsSeparatorSelected && EditCode != SelectedSnippet.Code));
+
+    [ObservableProperty] private CodeSnippetItemViewModel? selectedSnippet;
+    [ObservableProperty] private string editName = "";
+    [ObservableProperty] private string editCode = "";
+    [ObservableProperty] private bool hasSelection = false;
+    [ObservableProperty] private bool isSeparatorSelected = false;
+
+    public CodeSnippetsViewModel(ICodeSnippetRepository repository)
+    {
+        _repository = repository;
+    }
+
+    partial void OnSelectedSnippetChanged(CodeSnippetItemViewModel? oldValue, CodeSnippetItemViewModel? newValue)
+    {
+        HasSelection = newValue != null;
+        IsSeparatorSelected = newValue?.IsSeparator ?? false;
+        if (newValue != null)
+        {
+            EditName = newValue.Name;
+            EditCode = newValue.Code;
+        }
+        else
+        {
+            EditName = "";
+            EditCode = "";
+        }
+    }
+
+    [RelayCommand]
+    public async Task LoadAsync()
+    {
+        var models = await _repository.GetAllAsync();
+        Snippets.Clear();
+        foreach (var model in models)
+        {
+            Snippets.Add(new CodeSnippetItemViewModel
+            {
+                Id = model.Id,
+                Name = model.Name,
+                Code = model.Code,
+                SortOrder = model.SortOrder,
+                ItemType = model.ItemType,
+                IsExpanded = model.IsExpanded
+            });
+        }
+        RecomputeVisibility();
+        RecomputeChildCounts();
+    }
+
+    [RelayCommand]
+    public async Task AddSnippetAsync()
+    {
+        var newModel = await _repository.AddAsync(new CodeSnippetModel
+        {
+            Name = "New Snippet",
+            Code = "",
+            ItemType = CodeSnippetItemType.Snippet,
+            IsExpanded = true
+        });
+
+        var item = new CodeSnippetItemViewModel
+        {
+            Id = newModel.Id,
+            Name = newModel.Name,
+            Code = newModel.Code,
+            SortOrder = newModel.SortOrder,
+            ItemType = CodeSnippetItemType.Snippet,
+            IsExpanded = true,
+            IsVisible = true
+        };
+
+        Snippets.Add(item);
+        RecomputeChildCounts();
+        SelectedSnippet = item;
+    }
+
+    [RelayCommand]
+    public async Task AddSeparatorAsync()
+    {
+        var newModel = await _repository.AddAsync(new CodeSnippetModel
+        {
+            Name = "New Group",
+            Code = "",
+            ItemType = CodeSnippetItemType.Separator,
+            IsExpanded = true
+        });
+
+        var item = new CodeSnippetItemViewModel
+        {
+            Id = newModel.Id,
+            Name = newModel.Name,
+            Code = newModel.Code,
+            SortOrder = newModel.SortOrder,
+            ItemType = CodeSnippetItemType.Separator,
+            IsExpanded = true,
+            IsVisible = true
+        };
+
+        Snippets.Add(item);
+        RecomputeChildCounts();
+        SelectedSnippet = item;
+    }
+
+    [RelayCommand]
+    public async Task DeleteSelectedAsync()
+    {
+        if (SelectedSnippet == null) return;
+        if (ConfirmDelete != null && !ConfirmDelete($"Delete \"{SelectedSnippet.Name}\"?")) return;
+
+        var toDelete = SelectedSnippet;
+        var index = Snippets.IndexOf(toDelete);
+
+        await _repository.DeleteAsync(toDelete.Id);
+        Snippets.Remove(toDelete);
+
+        RecomputeVisibility();
+        RecomputeChildCounts();
+
+        SelectedSnippet = Snippets.Count > 0
+            ? Snippets[Math.Min(index, Snippets.Count - 1)]
+            : null;
+    }
+
+    [RelayCommand]
+    public async Task ToggleSeparatorAsync(CodeSnippetItemViewModel separator)
+    {
+        if (!separator.IsSeparator) return;
+
+        separator.IsExpanded = !separator.IsExpanded;
+
+        await _repository.UpdateAsync(new CodeSnippetModel
+        {
+            Id = separator.Id,
+            Name = separator.Name,
+            Code = separator.Code,
+            SortOrder = separator.SortOrder,
+            ItemType = separator.ItemType,
+            IsExpanded = separator.IsExpanded
+        });
+
+        RecomputeVisibility();
+    }
+
+    [RelayCommand]
+    public async Task SaveEditAsync()
+    {
+        if (SelectedSnippet == null) return;
+
+        SelectedSnippet.Name = EditName;
+        SelectedSnippet.Code = IsSeparatorSelected ? "" : EditCode;
+
+        await _repository.UpdateAsync(new CodeSnippetModel
+        {
+            Id = SelectedSnippet.Id,
+            Name = SelectedSnippet.Name,
+            Code = SelectedSnippet.Code,
+            SortOrder = SelectedSnippet.SortOrder,
+            ItemType = SelectedSnippet.ItemType,
+            IsExpanded = SelectedSnippet.IsExpanded
+        });
+
+        RecomputeChildCounts();
+    }
+
+    [RelayCommand]
+    public void CancelEdit()
+    {
+        if (SelectedSnippet != null)
+        {
+            EditName = SelectedSnippet.Name;
+            EditCode = SelectedSnippet.Code;
+        }
+    }
+
+    public async Task MoveItemAsync(CodeSnippetItemViewModel dragged, CodeSnippetItemViewModel target, bool insertAfter)
+    {
+        if (dragged == target) return;
+
+        var draggedIndex = Snippets.IndexOf(dragged);
+        if (draggedIndex < 0) return;
+
+        // Build the group to move: when dragging a separator, carry its children with it.
+        var toMove = new List<CodeSnippetItemViewModel> { dragged };
+        if (dragged.IsSeparator)
+        {
+            for (int i = draggedIndex + 1; i < Snippets.Count && !Snippets[i].IsSeparator; i++)
+                toMove.Add(Snippets[i]);
+        }
+
+        var targetIndex = Snippets.IndexOf(target);
+        if (targetIndex < 0) return;
+        if (toMove.Contains(target)) return; // can't drop on self or own children
+
+        // Compute insertion index before any removals.
+        // When dropping on/near a separator, insert relative to the separator's entire group.
+        int insertIndex;
+        if (target.IsSeparator)
+        {
+            if (!insertAfter)
+            {
+                // Before the target separator
+                insertIndex = targetIndex;
+            }
+            else if (!target.IsExpanded)
+            {
+                // After the entire collapsed group
+                insertIndex = FindGroupEnd(targetIndex) + 1;
+            }
+            else
+            {
+                // Inside the expanded group: at the top (just after the separator header)
+                insertIndex = targetIndex + 1;
+            }
+        }
+        else
+        {
+            // Dropping relative to a snippet: find what separator owns the target
+            // and insert before/after the target snippet itself
+            insertIndex = insertAfter ? targetIndex + 1 : targetIndex;
+        }
+
+        // Remove moved items from highest index down to preserve other indices.
+        var originalIndices = toMove.Select(item => Snippets.IndexOf(item))
+                                    .OrderByDescending(i => i).ToList();
+        foreach (var idx in originalIndices)
+            Snippets.RemoveAt(idx);
+
+        // Adjust insertIndex for items removed before it.
+        int removedBefore = originalIndices.Count(i => i < insertIndex);
+        insertIndex = Math.Clamp(insertIndex - removedBefore, 0, Snippets.Count);
+
+        // Insert the group in order.
+        for (int i = 0; i < toMove.Count; i++)
+            Snippets.Insert(insertIndex + i, toMove[i]);
+
+        // Renumber all sort orders.
+        for (int i = 0; i < Snippets.Count; i++)
+            Snippets[i].SortOrder = i + 1;
+
+        await _repository.UpdateSortOrdersAsync(Snippets.Select(s => new CodeSnippetModel
+        {
+            Id = s.Id,
+            Name = s.Name,
+            Code = s.Code,
+            SortOrder = s.SortOrder,
+            ItemType = s.ItemType,
+            IsExpanded = s.IsExpanded
+        }));
+
+        RecomputeVisibility();
+        RecomputeChildCounts();
+    }
+
+    public async Task UpdateSortOrderAsync(CodeSnippetItemViewModel item1, CodeSnippetItemViewModel item2)
+    {
+        await _repository.UpdateAsync(new CodeSnippetModel
+        {
+            Id = item1.Id,
+            Name = item1.Name,
+            Code = item1.Code,
+            SortOrder = item1.SortOrder,
+            ItemType = item1.ItemType,
+            IsExpanded = item1.IsExpanded
+        });
+
+        await _repository.UpdateAsync(new CodeSnippetModel
+        {
+            Id = item2.Id,
+            Name = item2.Name,
+            Code = item2.Code,
+            SortOrder = item2.SortOrder,
+            ItemType = item2.ItemType,
+            IsExpanded = item2.IsExpanded
+        });
+    }
+
+    private int FindGroupEnd(int separatorIndex)
+    {
+        for (int i = separatorIndex + 1; i < Snippets.Count; i++)
+        {
+            if (Snippets[i].IsSeparator) return i - 1;
+        }
+        return Snippets.Count - 1;
+    }
+
+    public void RecomputeVisibility()
+    {
+        bool currentGroupExpanded = true;
+
+        foreach (var item in Snippets)
+        {
+            if (item.IsSeparator)
+            {
+                item.IsVisible = true;
+                currentGroupExpanded = item.IsExpanded;
+            }
+            else
+            {
+                item.IsVisible = currentGroupExpanded;
+            }
+        }
+    }
+
+    public void RecomputeChildCounts()
+    {
+        CodeSnippetItemViewModel? currentSeparator = null;
+        int count = 0;
+
+        foreach (var item in Snippets)
+        {
+            if (item.IsSeparator)
+            {
+                if (currentSeparator != null)
+                    currentSeparator.ChildCount = count;
+
+                currentSeparator = item;
+                count = 0;
+            }
+            else
+            {
+                count++;
+            }
+        }
+
+        if (currentSeparator != null)
+            currentSeparator.ChildCount = count;
+    }
+}

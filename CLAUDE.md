@@ -47,6 +47,43 @@ Use `EDAI.Button.Primary` (defined in `App.xaml`, `BasedOn MaterialDesignRaisedB
 
 ---
 
+## UI Theme Rules
+
+Every new UI element — form controls, panels, borders, text, separators — **must bind to an `EDAI.Brush.*` or `EDAI.Form.*` resource** using `DynamicResource`, never hardcoded colors or `StaticResource`. This ensures the element responds to the user's theme settings at runtime.
+
+### Defined Theme Resources
+
+**Brushes** (updated by `ApplyAppearance` at runtime):
+
+| Key | Purpose |
+|---|---|
+| `EDAI.Brush.ButtonBackground` | Primary button fill |
+| `EDAI.Brush.ButtonForeground` | Primary button text |
+| `EDAI.Brush.ToolbarBackground` | Toolbar / header area background |
+| `EDAI.Brush.ToolbarForeground` | Toolbar text and icon color |
+| `EDAI.Brush.ControlBackground` | Input control background (may be absent — remove key when not set) |
+| `EDAI.Brush.ControlBorder` | Input control border (default `#616161`) |
+| `EDAI.Brush.ControlHover` | Input control hover highlight (default `#909090`) |
+
+**Styles** (apply to controls in forms):
+
+| Key | Applies to |
+|---|---|
+| `EDAI.Button.Primary` | All action buttons |
+| `EDAI.Form.TextBox` | Text inputs in forms |
+| `EDAI.Form.ComboBox` | Dropdowns in forms |
+| `EDAI.Form.CheckBox` | Checkboxes in forms |
+| `ToolbarComboBoxStyle` | ComboBoxes embedded in toolbar areas |
+
+### Rules for New UI
+- Use `Style="{StaticResource EDAI.Form.TextBox}"` (and equivalent) on all form controls — not inline properties.
+- Use `Background="{DynamicResource EDAI.Brush.ToolbarBackground}"` for panel/section headers.
+- Use `Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"` for text in toolbar/header areas.
+- If a new brush is needed, add it to `App.xaml` and wire it into `ApplyAppearance` in `App.xaml.cs`. Ask before adding new brush keys — the existing set covers most cases.
+- When adding a new form or control and the correct resource to use is ambiguous, **ask rather than assume**.
+
+---
+
 ## Architecture Conventions
 - ViewModels have zero WPF type references. Confirmation dialogs: `Func<string, string, bool>? ShowConfirmation` delegate, wired in code-behind to `MessageBox.Show`. Navigation from VMs: `Action? OpenXxxRequested` delegate, same pattern.
 - All service contracts in `EDAI.Core/Interfaces/`. All registrations in `App.xaml.cs BuildServiceProvider()`.
@@ -54,6 +91,18 @@ Use `EDAI.Button.Primary` (defined in `App.xaml`, `BasedOn MaterialDesignRaisedB
 - `ActionQueue` FIFO serializer: all output ops (display, TTS, response log writes) go through it in order.
 - API key encrypted with Windows DPAPI (`ProtectedData.CurrentUser`); decrypted in `SettingsRepository.ToModel()`.
 - `async/await` throughout — no `.Result` or `.Wait()`. Null safety: `<Nullable>enable</Nullable>` in all projects. One class per file.
+
+### Custom Controls (`EDAI.UI/Controls/`)
+New reusable controls live here. Current controls:
+
+**`CodeSnippetPanel`** — right sidebar in Script Designer. Shows categorized, drag-droppable snippet library. Only visible when `IsProcessScript = true`. Fires `EditorExpansionRequested` / `EditorCollapseRequested` events to trigger a full-screen overlay in the host window (no separate window).
+
+**`JsonTextBox`** — reusable text input with built-in Format JSON, and Ctrl+F find/replace bar. Uses adorner-based match highlighting. Used for test trigger JSON input in Script Designer.
+
+### Value Converters (`EDAI.UI/Converters/`)
+Register all converters in `App.xaml` `<Application.Resources>` so they are available application-wide.
+
+Current converters: `BoolToExpandArrowConverter` (`true → "▾"`, `false → "▸"`), `InverseBoolToVisibilityConverter`, plus any previously existing converters.
 
 ---
 
@@ -72,7 +121,7 @@ Course plotting, exobiology tracking, fleet carrier management, trade route opti
 
 ---
 
-## Scripting Engine — Planned Feature (API Contract Locked)
+## Scripting Engine
 
 C# scripting via Roslyn (`Microsoft.CodeAnalysis.CSharp.Scripting`). Two script types only — do not add others without revisiting this design.
 
@@ -154,5 +203,29 @@ New fields added alongside existing ones — never replace:
 ```
 If `processingType` is absent, treat as `Ai` when `sendToAi` is true, else `None`. Existing configs load unchanged.
 
-### Script Designer (planned UI)
-Separate form: AvalonEdit surface + Roslyn background compilation + error squiggles + globals reference panel + test execution against real journal data. Basic script text entry in the existing config edit view comes first; designer is a follow-on.
+---
+
+## Script Designer
+
+Separate window (`ScriptDesignerWindow`) with three-column layout:
+1. **Left (main editor)** — AvalonEdit script surface with Find/Replace overlay (Ctrl+F), Roslyn background compilation, error display, test execution against real journal data.
+2. **Center** — Test Trigger JSON input (`JsonTextBox`), output panel, globals reference expander.
+3. **Right sidebar (280 px)** — `CodeSnippetPanel`, visible only when `IsProcessScript = true`.
+
+### Code Snippets Library
+
+Persistent, database-backed library of reusable script fragments. Managed via `ICodeSnippetRepository` / `CodeSnippetRepository`. Seeded with ~42 built-in snippets across 8 categories on first run.
+
+**Models:**
+- `CodeSnippetModel` — `Id, Name, Code, SortOrder, ItemType (Snippet|Separator), IsExpanded`
+- `CodeSnippetItemType` enum — `Snippet = 0`, `Separator = 1`
+
+**ViewModel structure:**
+- `CodeSnippetsViewModel` — list management, CRUD, drag-drop reordering, collapse/expand groups, visibility recomputation
+- `CodeSnippetItemViewModel` — single item; separators show child count when collapsed (`"Session (8)"`)
+
+**Drag-drop:** Snippets drag by handle icon; dropping on the editor inserts code at caret. Separators move with their entire child group. `InsertionLineAdorner` provides visual drop-point feedback.
+
+**Expanded editor overlay:** Clicking into the small code editor fires `EditorExpansionRequested`; the host window shows a full-screen overlay `Border` (no new window). Two-way sync uses `_expandedEditorSyncing` flag to prevent feedback loops.
+
+**`JsonTextBox` control:** Built-in Format JSON action, Ctrl+F Find/Replace bar (floats top-right), adorner-based match highlighting (current match = bright orange; other matches = light orange). Case-sensitive toggle, previous/next, replace single/all.

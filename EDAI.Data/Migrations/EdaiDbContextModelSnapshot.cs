@@ -35,6 +35,39 @@ namespace EDAI.Data.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("EDAI.Data.Entities.CodeSnippetEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasDefaultValue("")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsExpanded")
+                        .HasDefaultValue(true)
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ItemType")
+                        .HasDefaultValue(0)
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasDefaultValue("")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasDefaultValue(0)
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CodeSnippets");
+                });
+
             modelBuilder.Entity("EDAI.Data.Entities.EventConfigurationEntity", b =>
                 {
                     b.Property<int>("Id")
