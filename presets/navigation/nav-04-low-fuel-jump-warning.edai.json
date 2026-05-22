@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340014",
-    "lastModified": "2026-05-20T12:00:00Z",
+    "lastModified": "2026-05-22T12:00:00Z",
     "title": "Low Fuel Jump Warning",
     "description": "Fires on StartJump when current fuel is below 40% of tank capacity (requires f1-loadout-snapshot). Escalates to critical below 15%. Notes if the destination is also not scoopable.",
     "categoryName": "Navigation",
@@ -12,7 +12,7 @@
     "triggerConditionScript": "// Passes only hyperspace jumps when session fuel is below 40% of tank capacity.\nvar jumpType = Trigger?[\"JumpType\"]?.GetValue<string>() ?? \"\";\nif (jumpType != \"Hyperspace\") return false;\nvar fuelLevel = Session?[\"session_fuel_level\"]?.GetValue<double>() ?? -1.0;\nvar fuelCapMain = Session?[\"ship_fuel_capacity_main\"]?.GetValue<double>() ?? 0.0;\nif (fuelLevel < 0 || fuelCapMain <= 0) return false;\nreturn (fuelLevel / fuelCapMain) < 0.40;",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// Grades fuel urgency: critical below 15%, fatal when low fuel meets unscoopable destination, otherwise standard warning.\nvar fuelLevel = Session?[\"session_fuel_level\"]?.GetValue<double>() ?? 0.0;\nvar fuelCapMain = Session?[\"ship_fuel_capacity_main\"]?.GetValue<double>() ?? 1.0;\nvar pct = (int)(fuelLevel / fuelCapMain * 100);\n\nvar destSystem = Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"destination\";\nvar destClass = Trigger?[\"StarClass\"]?.GetValue<string>() ?? \"\";\nvar scoopable = new HashSet<string> { \"O\", \"B\", \"A\", \"F\", \"G\", \"K\", \"M\" };\nvar destScoopable = scoopable.Contains(destClass);\n\nstring msg;\nif (pct < 15)\n    msg = $\"Critical fuel warning. Reserves at {pct}%. Initiate emergency fuel scoop immediately upon arrival.\";\nelse if (!destScoopable)\n    msg = $\"Low fuel warning. {pct}% remaining and {destSystem} is not scoopable. This could be fatal.\";\nelse\n    msg = $\"Low fuel warning. {pct}% remaining. Scoop on arrival.\";\n\nResult.Announcement = msg;\nResult.Display = $\"Low Fuel: {pct}%\\n{destSystem} — {(destScoopable ? \"scoopable\" : \"NOT scoopable\")}\";",
+    "processScript": "// Grades fuel urgency: critical below 15%, fatal when low fuel meets unscoopable destination, otherwise standard warning.\nvar fuelLevel = Session?[\"session_fuel_level\"]?.GetValue<double>() ?? 0.0;\nvar fuelCapMain = Session?[\"ship_fuel_capacity_main\"]?.GetValue<double>() ?? 1.0;\nvar pct = (int)(fuelLevel / fuelCapMain * 100);\n\nvar destSystem = Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"destination\";\nvar destClass = Trigger?[\"StarClass\"]?.GetValue<string>() ?? \"\";\nvar scoopable = new HashSet<string> { \"O\", \"B\", \"A\", \"F\", \"G\", \"K\", \"M\" };\nvar destScoopable = scoopable.Contains(destClass);\n\nstring msg;\nif (pct < 15)\n    msg = $\"Critical fuel warning. Reserves at {pct}%. Initiate emergency fuel scoop immediately upon arrival.\";\nelse if (!destScoopable)\n    msg = $\"Low fuel warning. Reserves at {pct}% and {destSystem} is not scoopable. This could be fatal.\";\nelse\n    msg = $\"Low fuel warning. Reserves at {pct}%. Scoop on arrival.\";\n\nResult.Announcement = msg;\nResult.Display = $\"Low Fuel: {pct}%\\n{destSystem} — {(destScoopable ? \"scoopable\" : \"NOT scoopable\")}\";",
     "prompt": "",
     "displayTitle": true,
     "announceTitle": false,

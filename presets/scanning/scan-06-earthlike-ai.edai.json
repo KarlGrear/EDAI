@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340026",
-    "lastModified": "2026-05-20T12:00:00Z",
+    "lastModified": "2026-05-22T12:00:00Z",
     "title": "Earth-Like World — AI Discovery Log",
     "description": "AI-powered companion to scan-01. Only fires on Earth-like worlds. Generates a short, evocative and varied narrative description using the scan data — temperature, gravity, atmosphere. Each discovery feels unique.",
     "categoryName": "Scanning",
@@ -13,7 +13,7 @@
     "triggerTimeoutMs": 0,
     "processingType": 1,
     "processScript": null,
-    "prompt": "An Elite Dangerous commander has just scanned an Earth-like world. Using the scan data in the journal event, write a brief evocative announcement as EDAI, the ship's onboard AI. Mention the body name. Include one interesting data point — surface temperature, gravity, atmosphere type, or mass relative to Earth. Two sentences maximum. Tone: scientific wonder. The Announcement field is what gets spoken aloud; keep it natural and under 40 words. The Display field should be a single punchy header line (body name + one standout stat).",
+    "prompt": "An Elite Dangerous commander has just scanned an Earth-like world. Using the scan data in the journal event, write a brief evocative announcement as EDAI, the ship's onboard AI. Mention the body name. Include one interesting data point — surface temperature, gravity, atmosphere type, or mass relative to Earth. Write exactly two complete sentences. Tone: scientific wonder. The Announcement field is what gets spoken aloud; keep it natural and under 45 words. The Display field should be a single punchy header line (body name + one standout stat).",
     "aiIncludeStatus": false,
     "aiIncludeNavRoute": false,
     "aiIncludeMarket": false,

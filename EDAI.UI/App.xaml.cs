@@ -144,6 +144,10 @@ public partial class App : Application
                 settings.EdgeTtsLanguage ?? "en-US",
                 settings.EdgeTtsRate,
                 settings.EdgeTtsPitch);
+
+            // Pre-warm the WebSocket connection pool in the background so the first
+            // TTS request doesn't pay the handshake cost.
+            _ = composite.PreWarmEdgeAsync();
         }
         else
         {

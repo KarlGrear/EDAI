@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Channels;
 using NAudio.Wave;
 using EDAI.Core.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -28,17 +29,42 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
         "https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list" +
         "?trustedclienttoken=" + TrustedClientToken;
 
-    // Kept in sync with the edge-tts Python library (rany2/edge-tts).
-    // Sec-MS-GEC and Sec-MS-GEC-Version go in the URL query string, not HTTP headers.
     private const string SecMsGecVersion = "1-143.0.3650.75";
-    private const string UserAgentString  =
+    private const string UserAgentString =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0";
+    private const string OriginHeader = "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold";
 
     private static readonly string[] AllowedLocales = ["en-US", "en-GB"];
 
+    // ── Connection pool ────────────────────────────────────────────────────────
+    //
+    // Each slot wraps a single ClientWebSocket kept alive across requests.
+    // Slots are checked out via the bounded channel (acts as a semaphore).
+    // On checkout, ConnectSlotAsync ensures the socket is open; if the server
+    // has closed it (idle timeout or close frame) the slot reconnects.
+    // After a request, the slot is returned to the channel WITHOUT closing.
+
+    private const int PoolSize = 3;
+
+    private sealed class ConnectionSlot
+    {
+        public ClientWebSocket? Socket;
+        public HttpMessageInvoker? Invoker;
+        public bool IsOpen => Socket?.State == WebSocketState.Open;
+
+        public void Invalidate()
+        {
+            try { Socket?.Dispose(); } catch { }
+            try { Invoker?.Dispose(); } catch { }
+            Socket  = null;
+            Invoker = null;
+        }
+    }
+
     private readonly ILogger<EdgeTtsService> _logger;
-    private readonly SemaphoreSlim _speechLock = new(1, 1);
+    private readonly Channel<ConnectionSlot> _pool;
+    private readonly SemaphoreSlim _speechLock = new(1, 1); // serialises direct (non-composite) calls
     private readonly object _currentCtsLock = new();
     private CancellationTokenSource? _currentCts;
     private List<EdgeVoiceInfo> _voiceCache = [];
@@ -52,6 +78,9 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
     public EdgeTtsService(ILogger<EdgeTtsService> logger)
     {
         _logger = logger;
+        _pool   = Channel.CreateBounded<ConnectionSlot>(PoolSize);
+        for (int i = 0; i < PoolSize; i++)
+            _pool.Writer.TryWrite(new ConnectionSlot());
     }
 
     // ── ITtsService ────────────────────────────────────────────────────────────
@@ -79,6 +108,12 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
         return SpeakCoreAsync(text, ct);
     }
 
+    public void Stop()
+    {
+        lock (_currentCtsLock)
+            _currentCts?.Cancel();
+    }
+
     // ── Edge-specific ──────────────────────────────────────────────────────────
 
     public IReadOnlyList<EdgeVoiceInfo> GetEdgeVoices() => _voiceCache;
@@ -102,7 +137,6 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
                 var shortName = v.GetProperty("ShortName").GetString() ?? string.Empty;
                 var gender    = v.GetProperty("Gender").GetString()    ?? string.Empty;
 
-                // "en-US-AriaNeural" → strip locale prefix and "Neural" suffix → "Aria"
                 var baseName = shortName
                     .Replace($"{locale}-", string.Empty)
                     .Replace("Neural", string.Empty)
@@ -126,14 +160,86 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
         }
     }
 
-    // ── Core speech logic ──────────────────────────────────────────────────────
-
-    /// <inheritdoc/>
-    public void Stop()
+    /// <summary>
+    /// Establishes all pool connections in parallel so the first real request
+    /// pays no handshake cost.
+    /// </summary>
+    public async Task PreWarmAsync(CancellationToken ct = default)
     {
-        lock (_currentCtsLock)
-            _currentCts?.Cancel();
+        var slots = new List<ConnectionSlot>(PoolSize);
+        while (slots.Count < PoolSize && _pool.Reader.TryRead(out var s))
+            slots.Add(s);
+
+        await Task.WhenAll(slots.Select(async slot =>
+        {
+            try   { await ConnectSlotAsync(slot, ct); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Edge TTS pre-warm connection failed"); }
+        }));
+
+        foreach (var slot in slots)
+            _pool.Writer.TryWrite(slot);
+
+        var openCount = slots.Count(s => s.IsOpen);
+        _logger.LogInformation(
+            "Edge TTS connection pool pre-warmed ({Open}/{Total} connections ready)",
+            openCount, slots.Count);
     }
+
+    // ── Connection pool helpers ────────────────────────────────────────────────
+
+    private async Task<ConnectionSlot> AcquireAsync(CancellationToken ct)
+    {
+        var slot = await _pool.Reader.ReadAsync(ct);
+        try
+        {
+            await ConnectSlotAsync(slot, ct);
+        }
+        catch
+        {
+            _pool.Writer.TryWrite(slot); // return before propagating
+            throw;
+        }
+        return slot;
+    }
+
+    private void Release(ConnectionSlot slot) => _pool.Writer.TryWrite(slot);
+
+    private async Task ConnectSlotAsync(ConnectionSlot slot, CancellationToken ct)
+    {
+        if (slot.IsOpen) return;
+
+        slot.Invalidate(); // dispose any dead socket
+
+        var (secMsGec, connectionId) = GenerateSecMsGec();
+        var muid = Guid.NewGuid().ToString("N").ToUpperInvariant();
+        var url  = $"{WssBase}&ConnectionId={connectionId}" +
+                   $"&Sec-MS-GEC={secMsGec}&Sec-MS-GEC-Version={SecMsGecVersion}";
+
+        var ws      = new ClientWebSocket();
+        var invoker = new HttpMessageInvoker(new System.Net.Http.SocketsHttpHandler());
+        try
+        {
+            ws.Options.SetRequestHeader("User-Agent",       UserAgentString);
+            ws.Options.SetRequestHeader("Origin",           OriginHeader);
+            ws.Options.SetRequestHeader("Cookie",           $"muid={muid};");
+            ws.Options.SetRequestHeader("Pragma",           "no-cache");
+            ws.Options.SetRequestHeader("Cache-Control",    "no-cache");
+            ws.Options.SetRequestHeader("Accept-Language",  "en-US,en;q=0.9");
+            ws.Options.SetRequestHeader("Accept-Encoding",  "gzip, deflate, br");
+
+            await ws.ConnectAsync(new Uri(url), invoker, ct);
+            slot.Socket  = ws;
+            slot.Invoker = invoker;
+        }
+        catch
+        {
+            ws.Dispose();
+            invoker.Dispose();
+            throw;
+        }
+    }
+
+    // ── Core speech logic ──────────────────────────────────────────────────────
 
     private async Task SpeakCoreAsync(string text, CancellationToken ct)
     {
@@ -167,31 +273,49 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
         }
     }
 
-    internal async Task<byte[]> FetchAudioAsync(string text, string voice, double rate, double pitch, CancellationToken ct)
+    /// <summary>
+    /// Fetches MP3 audio from Edge TTS for <paramref name="text"/>.
+    /// Acquires a pool connection (reconnects if server has closed it), sends
+    /// the SSML, collects all binary audio frames until turn.end, then returns
+    /// the slot to the pool WITHOUT closing the socket.
+    /// </summary>
+    internal async Task<byte[]> FetchAudioAsync(
+        string text, string voice, double rate, double pitch, CancellationToken ct)
     {
-        var (secMsGec, connectionId) = GenerateSecMsGec();
+        var slot = await AcquireAsync(ct);
+        try
+        {
+            try
+            {
+                return await FetchOnSlotAsync(slot, text, voice, rate, pitch, ct);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                // Stale pooled connection (server closed without close handshake) —
+                // reconnect once and retry before giving up.
+                slot.Invalidate();
+                await ConnectSlotAsync(slot, ct);
+                return await FetchOnSlotAsync(slot, text, voice, rate, pitch, ct);
+            }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch
+        {
+            slot.Invalidate();
+            throw;
+        }
+        finally
+        {
+            Release(slot);
+        }
+    }
 
-        // Sec-MS-GEC and Sec-MS-GEC-Version go in the URL query string, not HTTP headers.
-        var wssUrl = $"{WssBase}&ConnectionId={connectionId}" +
-                     $"&Sec-MS-GEC={secMsGec}&Sec-MS-GEC-Version={SecMsGecVersion}";
-
-        // muid is a per-session random cookie required since ~mid-2024.
-        var muid = Guid.NewGuid().ToString("N").ToUpperInvariant();
-
-        using var ws = new ClientWebSocket();
-        ws.Options.SetRequestHeader("User-Agent", UserAgentString);
-        ws.Options.SetRequestHeader("Origin", "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold");
-        ws.Options.SetRequestHeader("Cookie", $"muid={muid};");
-        ws.Options.SetRequestHeader("Pragma", "no-cache");
-        ws.Options.SetRequestHeader("Cache-Control", "no-cache");
-        ws.Options.SetRequestHeader("Accept-Language", "en-US,en;q=0.9");
-        ws.Options.SetRequestHeader("Accept-Encoding", "gzip, deflate, br");
-
-        // Use SocketsHttpHandler (managed stack) instead of the default WinHTTP backend.
-        // WinHTTP silently strips custom Cookie and other headers before the upgrade handshake.
-        using var invoker = new System.Net.Http.HttpMessageInvoker(new System.Net.Http.SocketsHttpHandler());
-        await ws.ConnectAsync(new Uri(wssUrl), invoker, ct);
-
+    private async Task<byte[]> FetchOnSlotAsync(
+        ConnectionSlot slot, string text, string voice, double rate, double pitch,
+        CancellationToken ct)
+    {
+        var ws = slot.Socket!;
         var timestamp = DateTime.UtcNow.ToString(
             "ddd MMM dd yyyy HH:mm:ss 'GMT+0000 (Coordinated Universal Time)'");
 
@@ -202,14 +326,10 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
             "Path:speech.config\r\n\r\n" +
             """{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}""";
 
-        await ws.SendAsync(
-            Encoding.UTF8.GetBytes(config), WebSocketMessageType.Text, true, ct);
+        await ws.SendAsync(Encoding.UTF8.GetBytes(config), WebSocketMessageType.Text, true, ct);
 
         // 2. Send SSML
         var safeText = System.Security.SecurityElement.Escape(text) ?? text;
-        // Edge TTS SSML prosody: rate uses "+N%" (relative %), pitch uses "+NHz" (Hz offset).
-        // When both are default (1.0), omit the prosody element to keep the request identical
-        // to the pre-prosody baseline that was confirmed working.
         string speechContent;
         if (Math.Abs(rate - 1.0) < 0.001 && Math.Abs(pitch - 1.0) < 0.001)
         {
@@ -217,8 +337,8 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
         }
         else
         {
-            var ratePct   = FormatProsodyRate(rate);
-            var pitchHz   = FormatProsodyPitchHz(pitch);
+            var ratePct = FormatProsodyRate(rate);
+            var pitchHz = FormatProsodyPitchHz(pitch);
             speechContent = $"<prosody rate='{ratePct}' pitch='{pitchHz}'>{safeText}</prosody>";
         }
 
@@ -230,11 +350,10 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
             $"<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>" +
             $"<voice name='{voice}'>{speechContent}</voice></speak>";
 
-        await ws.SendAsync(
-            Encoding.UTF8.GetBytes(ssml), WebSocketMessageType.Text, true, ct);
+        await ws.SendAsync(Encoding.UTF8.GetBytes(ssml), WebSocketMessageType.Text, true, ct);
 
         // 3. Collect audio frames until turn.end
-        var audioBuffer  = new List<byte>(64 * 1024);
+        var audioBuffer   = new List<byte>(64 * 1024);
         var receiveBuffer = new byte[16 * 1024];
 
         while (ws.State == WebSocketState.Open)
@@ -248,13 +367,17 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
             }
             while (!result.EndOfMessage);
 
-            if (result.MessageType == WebSocketMessageType.Close) break;
+            if (result.MessageType == WebSocketMessageType.Close)
+            {
+                // Server closed the connection — mark slot dead so it reconnects next use.
+                slot.Invalidate();
+                break;
+            }
 
             var frame = ms.ToArray();
 
             if (result.MessageType == WebSocketMessageType.Binary)
             {
-                // Binary frame layout: [2-byte big-endian header length][header][audio bytes]
                 if (frame.Length > 2)
                 {
                     var headerLen  = (frame[0] << 8) | frame[1];
@@ -265,44 +388,37 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
             }
             else
             {
-                // Text frame — "Path:turn.end" signals completion
+                // "Path:turn.end" signals the response is complete.
+                // Do NOT close the socket — return it to the pool for reuse.
                 if (Encoding.UTF8.GetString(frame).Contains("Path:turn.end"))
                     break;
             }
         }
 
-        if (ws.State == WebSocketState.Open)
-            await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
-
         return audioBuffer.ToArray();
     }
 
-    // Generates the Sec-MS-GEC security token required by the Edge TTS API since ~2024.
-    // Algorithm: SHA-256("{filetimeTicks_roundedTo5min}{TrustedClientToken}") → uppercase hex.
-    // ToFileTimeUtc() returns 100-ns intervals since 1601-01-01, matching what the Edge browser sends.
+    // ── Utility ────────────────────────────────────────────────────────────────
+
     private static (string secMsGec, string connectionId) GenerateSecMsGec()
     {
         var ticks = DateTime.UtcNow.ToFileTimeUtc();
-        ticks -= ticks % 3_000_000_000L; // round down to the nearest 5-minute window
+        ticks -= ticks % 3_000_000_000L;
 
         var input    = $"{ticks}{TrustedClientToken}";
         var hash     = SHA256.HashData(Encoding.UTF8.GetBytes(input));
-        var secMsGec = Convert.ToHexString(hash); // uppercase by default in .NET
+        var secMsGec = Convert.ToHexString(hash);
 
-        // Lowercase hex without dashes — matches edge-tts connect_id() = uuid.uuid4().hex
         var connectionId = Guid.NewGuid().ToString("N");
         return (secMsGec, connectionId);
     }
 
-    // Rate: Edge TTS uses relative % — "+0%" = normal, "+50%" = 1.5×, "-25%" = 0.75×
     private static string FormatProsodyRate(double value)
     {
         var pct = (int)Math.Round((value - 1.0) * 100);
         return pct >= 0 ? $"+{pct}%" : $"{pct}%";
     }
 
-    // Pitch: Edge TTS uses Hz offset — "+0Hz" = normal, "+50Hz" = higher, "-50Hz" = lower
-    // Map slider range 0.5–2.0 → -50Hz to +100Hz
     private static string FormatProsodyPitchHz(double value)
     {
         var hz = (int)Math.Round((value - 1.0) * 100);
@@ -332,6 +448,9 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _pool.Writer.Complete();
+        while (_pool.Reader.TryRead(out var slot))
+            slot.Invalidate();
         _speechLock.Dispose();
     }
 }

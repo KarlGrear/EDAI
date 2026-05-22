@@ -11,6 +11,7 @@ namespace EDAI.Core.TTS;
 /// Caches Edge TTS audio files on disk to avoid redundant API calls.
 /// Cache key: SHA-256 of "normalizedPhrase|voiceName|language|rate|pitch".
 /// Files are stored under cacheDirectory sharded by the first 2 chars of the hash.
+/// Hot cache: most-recently-used 30 clips kept in memory to avoid disk I/O on repeated phrases.
 /// </summary>
 public sealed class VoiceCacheService
 {
@@ -18,9 +19,12 @@ public sealed class VoiceCacheService
     private readonly string _cacheDirectory;
     private readonly ILogger<VoiceCacheService> _logger;
 
-    // Azure Cognitive Services SDK swap-in point:
-    // Replace the EdgeTtsService.FetchAudioAsync call in SpeakWithCacheAsync
-    // with a call to SpeechSynthesizer from Azure.AI.Speech to swap providers.
+    // In-memory LRU — LinkedList head = MRU, tail = LRU.
+    private const int HotCacheCapacity = 30;
+    private readonly LinkedList<(string Hash, byte[] Audio)> _hotList = new();
+    private readonly Dictionary<string, LinkedListNode<(string Hash, byte[] Audio)>> _hotIndex = new();
+    private readonly Lock _hotLock = new();
+
     public VoiceCacheService(
         IVoiceCacheRepository repo,
         string cacheDirectory,
@@ -35,18 +39,25 @@ public sealed class VoiceCacheService
         string phrase, string voiceName, string language, double rate, double pitch)
     {
         var hash = ComputeHash(phrase, voiceName, language, rate, pitch);
+
+        // 1. Hot cache (memory — no I/O)
+        var hot = TryGetHot(hash);
+        if (hot is not null) return hot;
+
+        // 2. Disk cache
         var entry = await _repo.GetByHashAsync(hash);
         if (entry is null) return null;
 
         if (!File.Exists(entry.FilePath))
         {
-            // File deleted externally — evict the stale index row
             await _repo.DeleteByHashAsync(hash);
             return null;
         }
 
         await _repo.UpdateUsageAsync(hash);
-        return await File.ReadAllBytesAsync(entry.FilePath);
+        var bytes = await File.ReadAllBytesAsync(entry.FilePath);
+        AddHot(hash, bytes); // promote to hot cache for next call
+        return bytes;
     }
 
     public async Task StoreCachedAudioAsync(
@@ -74,12 +85,19 @@ public sealed class VoiceCacheService
             UseCount  = 1,
         });
 
+        AddHot(hash, audioBytes);
         _logger.LogDebug("Voice cache stored: hash={Hash}, voice={Voice}", hash[..8], voiceName);
     }
 
     public async Task<(int filesDeleted, int dbRowsDeleted)> ClearCacheAsync()
     {
-        // Step 1: Delete all .mp3 files from the cache directory (independent of DB state).
+        // Flush hot cache
+        lock (_hotLock)
+        {
+            _hotList.Clear();
+            _hotIndex.Clear();
+        }
+
         int filesDeleted = 0;
         if (Directory.Exists(_cacheDirectory))
         {
@@ -97,7 +115,6 @@ public sealed class VoiceCacheService
             }
         }
 
-        // Step 2: Remove all database rows (independent of file state).
         int dbRowsDeleted = await _repo.ClearAllAsync();
 
         _logger.LogInformation(
@@ -119,9 +136,45 @@ public sealed class VoiceCacheService
 
     public static string NormalizePhrase(string phrase)
     {
-        // Collapse whitespace, strip leading/trailing, lowercase
         var collapsed = Regex.Replace(phrase.Trim(), @"\s+", " ");
         return collapsed.ToLowerInvariant();
+    }
+
+    // ── Hot cache helpers ──────────────────────────────────────────────────────
+
+    private byte[]? TryGetHot(string hash)
+    {
+        lock (_hotLock)
+        {
+            if (!_hotIndex.TryGetValue(hash, out var node)) return null;
+            // Move to front (MRU)
+            _hotList.Remove(node);
+            _hotList.AddFirst(node);
+            return node.Value.Audio;
+        }
+    }
+
+    private void AddHot(string hash, byte[] audio)
+    {
+        lock (_hotLock)
+        {
+            if (_hotIndex.TryGetValue(hash, out var existing))
+            {
+                _hotList.Remove(existing);
+                _hotIndex.Remove(hash);
+            }
+
+            // Evict LRU tail when at capacity
+            while (_hotList.Count >= HotCacheCapacity)
+            {
+                var lru = _hotList.Last!;
+                _hotIndex.Remove(lru.Value.Hash);
+                _hotList.RemoveLast();
+            }
+
+            var node = _hotList.AddFirst((hash, audio));
+            _hotIndex[hash] = node;
+        }
     }
 
     private string BuildFilePath(string hash)

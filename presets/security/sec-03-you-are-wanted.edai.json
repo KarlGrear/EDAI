@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340053",
-    "lastModified": "2026-05-20T12:00:00Z",
+    "lastModified": "2026-05-22T12:00:00Z",
     "title": "Wanted Status Issued",
     "description": "Fires when you commit a crime that results in a bounty (not a fine). Announces the issuing faction and bounty value.",
     "categoryName": "Security",
@@ -12,7 +12,7 @@
     "triggerConditionScript": "// Passes only CommitCrime events that result in a bounty; ignores minor traffic fines.\nreturn (Trigger?[\"Bounty\"]?.GetValue<long>() ?? 0L) > 0;",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// Announces wanted status with the issuing faction name and credit bounty value.\nvar bounty = Trigger?[\"Bounty\"]?.GetValue<long>() ?? 0L;\nvar faction = Trigger?[\"Faction\"]?.GetValue<string>() ?? \"local authorities\";\nResult.Announcement = $\"Bounty issued by {faction}. You are now wanted. {bounty:N0} credits.\";\nResult.Display = $\"WANTED\\n{faction}: {bounty:N0} Cr\";",
+    "processScript": "// Announces wanted status with the issuing faction name and credit bounty value.\nvar bounty = Trigger?[\"Bounty\"]?.GetValue<long>() ?? 0L;\nvar faction = Trigger?[\"Faction\"]?.GetValue<string>() ?? \"local authorities\";\nResult.Announcement = $\"Bounty issued by {faction}. You are now wanted. Bounty: {bounty:N0} credits.\";\nResult.Display = $\"WANTED\\n{faction}: {bounty:N0} Cr\";",
     "prompt": "",
     "displayTitle": true,
     "announceTitle": false,
