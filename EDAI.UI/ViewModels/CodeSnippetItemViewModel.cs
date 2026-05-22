@@ -17,6 +17,14 @@ public partial class CodeSnippetItemViewModel : ObservableObject
 
     public bool IsSeparator => ItemType == CodeSnippetItemType.Separator;
 
+    // Set for auto-generated global function snippets — used by the drop handler to
+    // insert `using static ClassName;` into the target script automatically.
+    public string? GlobalClassName { get; set; }
+
+    // True for system-generated items (Global Functions category); cannot be edited,
+    // deleted, or reordered by the user.
+    public bool IsSystem { get; set; }
+
     public string SeparatorLabel => ChildCount > 0 && !IsExpanded
         ? $"{Name} ({ChildCount})"
         : Name;

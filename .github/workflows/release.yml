@@ -87,6 +87,18 @@ jobs:
           --mainExe EDAI.UI.exe
           --outputDir ./releases
 
+      - name: Sign Velopack artifacts (Azure Trusted Signing)
+        uses: azure/trusted-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          endpoint: ${{ secrets.AZURE_CODE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_CODE_SIGNING_ACCOUNT_NAME }}
+          certificate-profile-name: ${{ secrets.AZURE_CODE_SIGNING_PROFILE_NAME }}
+          files-folder: ./releases
+          files-folder-filter: exe
+          files-folder-recurse: true
+
       - name: List release output
         shell: bash
         run: ls -lh ./releases/

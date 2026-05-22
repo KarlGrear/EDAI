@@ -7,6 +7,7 @@ using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Highlighting;
 using EDAI.UI.Services;
 using EDAI.UI.ViewModels;
+using EDAI.UI.Views;
 using WpfBrush = System.Windows.Media.Brush;
 using WpfDragEventArgs = System.Windows.DragEventArgs;
 using WpfMouseEventArgs = System.Windows.Input.MouseEventArgs;
@@ -88,11 +89,8 @@ public partial class CodeSnippetPanel : UserControl
 
         SnippetEditor.TextChanged += OnSnippetEditorTextChanged;
         vm.PropertyChanged += OnViewModelPropertyChanged;
-        vm.ConfirmDelete = msg => MessageBox.Show(
-            msg, "Confirm Delete", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
-
-        vm.ConfirmSaveChanges = msg => MessageBox.Show(
-            msg, "Unsaved Changes", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        vm.ConfirmDelete      = msg => AppDialog.Confirm(Window.GetWindow(this), "Confirm Delete", msg);
+        vm.ConfirmSaveChanges = msg => AppDialog.Confirm(Window.GetWindow(this), "Unsaved Changes", msg);
 
         SnippetList.PreviewMouseLeftButtonDown += OnSnippetListPreviewMouseDown;
         SnippetList.PreviewMouseMove += OnSnippetListMouseMove;
@@ -100,6 +98,7 @@ public partial class CodeSnippetPanel : UserControl
         SnippetList.DragLeave += OnSnippetListDragLeave;
 
         await vm.LoadAsync();
+        await vm.RefreshGlobalFunctionsAsync();
     }
 
     // ── Expansion events ─────────────────────────────────────────────────────
@@ -161,7 +160,20 @@ public partial class CodeSnippetPanel : UserControl
         else
             _vm.CancelEdit();
 
-        _vm.SelectedSnippet = clickedSnippet;
+        if (IsDescendantOfButton(e.OriginalSource as DependencyObject))
+            _vm.BeginEdit(clickedSnippet);
+        else
+            _vm.SelectedSnippet = clickedSnippet;
+    }
+
+    private static bool IsDescendantOfButton(DependencyObject? element)
+    {
+        while (element != null)
+        {
+            if (element is System.Windows.Controls.Button) return true;
+            element = VisualTreeHelper.GetParent(element);
+        }
+        return false;
     }
 
     // ── Drag-drop ────────────────────────────────────────────────────────────
@@ -175,7 +187,7 @@ public partial class CodeSnippetPanel : UserControl
         if (item == null) return;
 
         var snippet = item.DataContext as CodeSnippetItemViewModel;
-        if (snippet == null) return;
+        if (snippet == null || snippet.IsSystem) return;
 
         _draggedItem = snippet;
         var dataObject = new WpfDataObject();

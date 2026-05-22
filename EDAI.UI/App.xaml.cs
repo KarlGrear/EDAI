@@ -46,6 +46,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Set before any windows open so closing splash/terms never triggers auto-shutdown.
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
         var showSplash = TryApplyEarlyAppearance();
 
         SplashWindow? splash = null;
@@ -85,6 +88,29 @@ public partial class App : Application
             var categoryRepo = _services.GetRequiredService<ICategoryRepository>();
             await ImportPresetsAsync(exportService, configRepo, categoryRepo);
             settings.PresetsImported = true;
+            await settingsRepo.SaveAsync(settings);
+        }
+
+        // First-run terms acceptance — show before the main window appears.
+        if (!settings.TermsAccepted)
+        {
+            await splashMinimum;
+            splash?.Close();
+            splash = null;
+
+            var termsWindow = _services.GetRequiredService<TermsWindow>();
+            App.ApplyFontToWindow(termsWindow);
+            CenterOnPrimaryMonitor(termsWindow);
+            termsWindow.ShowDialog();
+
+            if (!termsWindow.Accepted)
+            {
+                BeginShutdown();
+                return;
+            }
+
+            settings.TermsAccepted   = true;
+            settings.TermsAcceptedAt = DateTime.UtcNow;
             await settingsRepo.SaveAsync(settings);
         }
 
@@ -193,16 +219,17 @@ public partial class App : Application
         }
 
         mainWindow.Topmost = settings.AlwaysOnTop;
-        if (settings.IsMaximized) mainWindow.WindowState = WindowState.Maximized;
 
         // Splash closes first, then main window appears.
         await splashMinimum;
         splash?.Close();
-        // Must be OnExplicitShutdown: closing the main window hides it to tray
-        // instead of exiting; only the tray "Exit" option calls BeginShutdown().
-        ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
+        ApplyFontToWindow(mainWindow);
         mainWindow.Show();
+
+        // Maximize AFTER Show so the window has an HWND and monitor association;
+        // setting WindowState before Show always maximizes to the primary monitor.
+        if (settings.IsMaximized) mainWindow.WindowState = WindowState.Maximized;
     }
 
     private async void OnResponseReceived(object? sender, AiResponseReceivedEventArgs e)
@@ -295,8 +322,12 @@ public partial class App : Application
         sc.AddSingleton<IResponseLogRepository, ResponseLogRepository>();
         sc.AddSingleton<IVoiceCacheRepository, VoiceCacheRepository>();
         sc.AddSingleton<ICodeSnippetRepository, CodeSnippetRepository>();
+        sc.AddSingleton<IGlobalScriptRepository, GlobalScriptRepository>();
 
         // Core services
+        sc.AddSingleton<IJournalEventService>(sp => new JournalEventService(
+            Path.Combine(AppContext.BaseDirectory, "Data"),
+            sp.GetRequiredService<ILogger<JournalEventService>>()));
         sc.AddSingleton<IErrorService, ErrorService>();
         sc.AddSingleton<JournalPathOptions>();
         sc.AddSingleton<IJournalParser, JournalParser>();
@@ -310,6 +341,7 @@ public partial class App : Application
         sc.AddSingleton<ITriggerMatcher, TriggerMatcher>();
         sc.AddSingleton<IPromptBuilder, PromptBuilder>();
         sc.AddSingleton<IOpenAIService, OpenAIService>();
+        sc.AddSingleton<IClaudeService, ClaudeService>();
         sc.AddSingleton<IResponseParser, ResponseParser>();
         sc.AddSingleton<TtsService>();
         sc.AddSingleton<EdgeTtsService>();
@@ -328,10 +360,16 @@ public partial class App : Application
         sc.AddSingleton<IPipelineOrchestrator, PipelineOrchestrator>();
         sc.AddSingleton<IConfigExportService, ConfigExportService>();
         sc.AddSingleton<IScriptingService, ScriptingService>();
+        sc.AddSingleton<IPresetImportService>(sp => new PresetImportService(
+            sp.GetRequiredService<IConfigExportService>(),
+            sp.GetRequiredService<IEventConfigurationRepository>(),
+            sp.GetRequiredService<ICategoryRepository>(),
+            Path.Combine(AppContext.BaseDirectory, "Presets")));
 
         // UI — navigation, ViewModels, Windows
         sc.AddSingleton<INavigationService, NavigationService>();
         sc.AddSingleton<IFileDialogService, FileDialogService>();
+        sc.AddSingleton<IDialogService, DialogService>();
         sc.AddSingleton<MainWindowViewModel>();
         sc.AddSingleton<MainWindow>();
 
@@ -351,6 +389,7 @@ public partial class App : Application
         sc.AddTransient<ThemeViewModel>();
         sc.AddTransient<ThemeWindow>();
         sc.AddTransient<AboutWindow>();
+        sc.AddTransient<TermsWindow>();
         sc.AddTransient<HistoryViewModel>();
         sc.AddTransient<HistoryWindow>();
 
@@ -525,6 +564,8 @@ public partial class App : Application
     {
         if (_currentFontFamily != null)
             TextElement.SetFontFamily(w, new FontFamily(_currentFontFamily));
+        else
+            w.ClearValue(TextElement.FontFamilyProperty);
         TextElement.SetFontSize(w, _currentFontSize);
     }
 
@@ -571,32 +612,36 @@ public partial class App : Application
 
                 var model = new EventConfigurationModel
                 {
-                    Title                   = payload.Title,
-                    Description             = payload.Description,
-                    CategoryId              = categoryId,
-                    CategoryName            = payload.CategoryName,
-                    IsEnabled               = payload.IsEnabled,
-                    TriggeringEvents        = payload.TriggeringEvents,
-                    TriggerCondition        = payload.TriggerCondition,
-                    TriggerTimeoutMs        = payload.TriggerTimeoutMs,
-                    SecondaryEvents         = payload.SecondaryEvents,
-                    SecondaryWaitTimeMs     = payload.SecondaryWaitTimeMs,
-                    SendToAi                = payload.SendToAi,
-                    ProcessingType          = payload.ProcessingType,
-                    ProcessScript           = payload.ProcessScript,
-                    Prompt                  = payload.Prompt,
-                    ExpectedResultsSchema   = payload.ExpectedResultsSchema,
-                    ModelOverride           = payload.ModelOverride,
-                    TriggerConditionScript  = payload.TriggerConditionScript,
-                    DisplayTitle            = payload.DisplayTitle,
-                    DisplayFields           = payload.DisplayFields,
-                    DisplayCondition        = payload.DisplayCondition,
-                    DisplayConditionScript  = payload.DisplayConditionScript,
-                    AnnounceTitle           = payload.AnnounceTitle,
-                    AnnounceFields          = payload.AnnounceFields,
-                    AnnounceCondition       = payload.AnnounceCondition,
-                    AnnounceConditionScript = payload.AnnounceConditionScript,
-                    ShowTrayNotification    = payload.ShowTrayNotification,
+                    Title                  = payload.Title,
+                    Description            = payload.Description,
+                    CategoryId             = categoryId,
+                    CategoryName           = payload.CategoryName,
+                    IsEnabled              = payload.IsEnabled,
+                    TriggerEvent           = payload.TriggerEvent,
+                    TriggerConditionScript = payload.TriggerConditionScript,
+                    TriggerTimeoutMs       = payload.TriggerTimeoutMs,
+                    ProcessingType         = payload.ProcessingType,
+                    ProcessScript          = payload.ProcessScript,
+                    Prompt                 = payload.Prompt,
+                    ModelOverride          = payload.ModelOverride,
+                    DisplayTitle           = payload.DisplayTitle,
+                    AnnounceTitle          = payload.AnnounceTitle,
+                    ShowTrayNotification   = payload.ShowTrayNotification,
+                    TtsVoiceMode           = payload.TtsVoiceMode,
+                    TtsVoiceOverride       = payload.TtsVoiceOverride,
+                    TtsRateBase            = payload.TtsRateBase,
+                    TtsRateVariability     = payload.TtsRateVariability,
+                    TtsPitchBase           = payload.TtsPitchBase,
+                    TtsPitchVariability    = payload.TtsPitchVariability,
+                    AiIncludeStatus        = payload.AiIncludeStatus,
+                    AiIncludeNavRoute      = payload.AiIncludeNavRoute,
+                    AiIncludeMarket        = payload.AiIncludeMarket,
+                    AiIncludeOutfitting    = payload.AiIncludeOutfitting,
+                    AiIncludeShipyard      = payload.AiIncludeShipyard,
+                    AiIncludeShipLocker    = payload.AiIncludeShipLocker,
+                    AiIncludeModulesInfo   = payload.AiIncludeModulesInfo,
+                    AiSessionKeys          = [.. payload.AiSessionKeys],
+                    Priority               = payload.Priority,
                 };
                 await configRepo.AddAsync(model);
             }

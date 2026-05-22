@@ -2,31 +2,28 @@ namespace EDAI.Tests.Pipeline;
 
 public sealed class PromptBuilderTests
 {
-    private static PromptBuilder MakeBuilder(Func<string, string?>? auxProvider = null)
+    private static PromptBuilder MakeBuilder()
     {
         var auxReader = new Mock<IJournalAuxFileReader>();
-        auxReader.Setup(a => a.Read(It.IsAny<string>()))
-                 .Returns<string>(id => auxProvider?.Invoke(id));
-        return new PromptBuilder(auxReader.Object);
+        auxReader.Setup(r => r.Read(It.IsAny<string>())).Returns((string?)null);
+        var sessionSvc = new Mock<ISessionService>();
+        sessionSvc.Setup(s => s.ReadJson()).Returns((string?)null);
+        return new PromptBuilder(auxReader.Object, sessionSvc.Object);
     }
 
     private static PipelineContext SimpleContext(
         string prompt = "Analyze this event.",
-        string triggerRaw = """{"event":"FSDJump","StarSystem":"Sol"}""",
-        string? schema = null,
-        IReadOnlyList<ParsedJournalEvent>? secondary = null)
+        string triggerRaw = """{"event":"FSDJump","StarSystem":"Sol"}""")
     {
         var config = new EventConfigurationModel
         {
             Title = "Test",
             Prompt = prompt,
-            ExpectedResultsSchema = schema,
         };
         return new PipelineContext
         {
             Config = config,
             TriggeringEvent = new ParsedJournalEvent("FSDJump", triggerRaw),
-            SecondaryEvents = secondary ?? [],
         };
     }
 
@@ -38,57 +35,26 @@ public sealed class PromptBuilderTests
     }
 
     [Fact]
-    public void Build_PromptWithTriggerToken_TokenResolved()
+    public void Build_AutoInjectsTriggerJson()
     {
-        var result = MakeBuilder().Build(SimpleContext("Jump to |trigger.StarSystem|."));
-        Assert.Contains("Jump to Sol.", result);
+        var ctx = SimpleContext(triggerRaw: """{"event":"FSDJump","StarSystem":"Sol"}""");
+        var result = MakeBuilder().Build(ctx);
+        Assert.Contains("""{"event":"FSDJump","StarSystem":"Sol"}""", result);
     }
 
     [Fact]
-    public void Build_WithSchema_IncludesSchemaInstruction()
-    {
-        var result = MakeBuilder().Build(SimpleContext(schema: """{"threat_level":"string"}"""));
-        Assert.Contains("Respond with a JSON object matching exactly this schema:", result);
-        Assert.Contains("""{"threat_level":"string"}""", result);
-    }
-
-    [Fact]
-    public void Build_NoSchema_SchemaInstructionAbsent()
+    public void Build_IncludesJournalEventDataLabel()
     {
         var result = MakeBuilder().Build(SimpleContext());
-        Assert.DoesNotContain("Respond with a JSON object", result);
+        Assert.Contains("Journal event data:", result);
     }
 
     [Fact]
-    public void Build_WithSecondaryEvents_IncludesContextSection()
-    {
-        var secondary = new List<ParsedJournalEvent>
-        {
-            new("Scan", """{"event":"Scan","Body":"Sol 1"}"""),
-        };
-        var result = MakeBuilder().Build(SimpleContext(secondary: secondary));
-        Assert.Contains("Additional context events:", result);
-        Assert.Contains("""{"event":"Scan","Body":"Sol 1"}""", result);
-    }
-
-    [Fact]
-    public void Build_NoSecondaryEvents_ContextSectionAbsent()
+    public void Build_IncludesSchemaInstruction()
     {
         var result = MakeBuilder().Build(SimpleContext());
-        Assert.DoesNotContain("Additional context events:", result);
-    }
-
-    [Fact]
-    public void Build_MultipleSecondaryEvents_AllIncluded()
-    {
-        var secondary = new List<ParsedJournalEvent>
-        {
-            new("Scan", """{"event":"Scan"}"""),
-            new("Docked", """{"event":"Docked"}"""),
-        };
-        var result = MakeBuilder().Build(SimpleContext(secondary: secondary));
-        Assert.Contains("""{"event":"Scan"}""", result);
-        Assert.Contains("""{"event":"Docked"}""", result);
+        Assert.Contains("Display", result);
+        Assert.Contains("Announcement", result);
     }
 
     [Fact]
@@ -110,27 +76,22 @@ public sealed class PromptBuilderTests
     }
 
     [Fact]
-    public void Build_PromptWithAuxToken_AuxProviderInvoked()
-    {
-        int auxCallCount = 0;
-        string? Provider(string id) { auxCallCount++; return """{"FireGroup":3}"""; }
-        var ctx = SimpleContext("Fire group: |status.FireGroup|");
-        MakeBuilder(Provider).Build(ctx);
-        Assert.True(auxCallCount > 0);
-    }
-
-    [Fact]
-    public void Build_EmptyPrompt_DoesNotIncludeBlankLines()
+    public void Build_EmptyPrompt_StillIncludesTriggerJson()
     {
         var ctx = SimpleContext(prompt: "");
         var result = MakeBuilder().Build(ctx);
-        Assert.True(string.IsNullOrWhiteSpace(result) || !result.StartsWith(Environment.NewLine));
+        Assert.Contains("Journal event data:", result);
     }
 
     [Fact]
-    public void SystemPersona_HasExpectedContent()
+    public void SystemPersona_ContainsEliteDangerous()
     {
         Assert.Contains("Elite Dangerous", PromptBuilder.SystemPersona);
+    }
+
+    [Fact]
+    public void SystemPersona_InstructsJsonOnlyResponse()
+    {
         Assert.Contains("JSON", PromptBuilder.SystemPersona);
     }
 }

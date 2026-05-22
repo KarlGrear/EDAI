@@ -4,18 +4,23 @@
         xmlns:materialDesign="clr-namespace:MaterialDesignThemes.Wpf;assembly=MaterialDesignThemes.Wpf"
         xmlns:controls="clr-namespace:EDAI.UI.Controls"
         Title="Application Settings — Elite Dangerous AI"
-        Width="560" Height="700"
+        Width="640" Height="780"
+        MinWidth="560" MinHeight="500"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize"
+        ResizeMode="CanResizeWithGrip"
         TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
         Background="{DynamicResource MaterialDesign.Brush.Background}"
         FontFamily="{materialDesign:MaterialDesignFont}">
 
     <DockPanel Margin="24">
 
-        <!-- Save / Cancel -->
+        <!-- Apply / Save / Cancel -->
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
                     HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Apply"
+                    Command="{Binding ApplyCommand}"
+                    Style="{StaticResource MaterialDesignOutlinedButton}"
+                    Margin="0,0,8,0" />
             <Button Content="Save"
                     Command="{Binding SaveCommand}"
                     Style="{StaticResource EDAI.Button.Primary}"
@@ -62,12 +67,22 @@
                         </DockPanel>
 
                         <!-- Tray notifications -->
-                        <DockPanel Margin="0,0,0,24">
+                        <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
                                                HelpText="Global override for tray notifications. When disabled, no balloon notifications are shown regardless of per-configuration settings. When enabled, each configuration's own 'Show Tray Notification' checkbox controls whether it notifies." />
                             <CheckBox Content="Tray Notifications Enabled"
                                       IsChecked="{Binding TrayNotificationsEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </DockPanel>
+
+                        <!-- Reset window positions -->
+                        <DockPanel Margin="0,0,0,24">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Resets the saved size and position of the main window, Test Runner, and Script Designer to their defaults. Changes take effect the next time each window is opened." />
+                            <Button Content="Reset All Window Positions"
+                                    Command="{Binding ResetWindowPositionsCommand}"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}"
+                                    HorizontalAlignment="Left" />
                         </DockPanel>
 
                         <!-- Journal -->
@@ -87,6 +102,17 @@
                                      Style="{StaticResource EDAI.Form.TextBox}" />
                         </DockPanel>
 
+                        <!-- History log retention -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Maximum number of response log entries kept in the database. After each new entry is saved the oldest entries beyond this limit are automatically deleted. Minimum effective value is 1. Default: 500." />
+                            <TextBlock Text="History Log Limit" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBox materialDesign:HintAssist.Hint="e.g. 500"
+                                 Text="{Binding ResponseLogRetentionLimit, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource EDAI.Form.TextBox}"
+                                 Margin="0,0,0,16" />
+
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -98,29 +124,64 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
                     <StackPanel Margin="0,14,0,0">
 
-                        <!-- API Key -->
+                        <!-- OpenAI section -->
+                        <TextBlock Text="OpenAI"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
                                                HelpText="Your secret OpenAI API key from platform.openai.com. Stored encrypted on this PC using Windows DPAPI — never written in plain text. Never shared or transmitted except in direct API calls to OpenAI." />
                             <TextBlock Text="API Key" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
-                        <TextBox materialDesign:HintAssist.Hint="Paste your OpenAI API key here"
-                                 Text="{Binding OpenAiApiKey, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource EDAI.Form.TextBox}"
-                                 Margin="0,0,0,12" />
+                        <PasswordBox x:Name="OpenAiApiKeyBox"
+                                     materialDesign:HintAssist.Hint="Paste your OpenAI API key here (sk-…)"
+                                     Style="{StaticResource EDAI.Form.PasswordBox}"
+                                     PasswordChanged="OpenAiApiKeyBox_PasswordChanged"
+                                     Margin="0,0,0,16" />
 
-                        <!-- Model -->
+                        <Separator Margin="0,0,0,16" />
+
+                        <!-- Claude section -->
+                        <TextBlock Text="Anthropic Claude"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="The OpenAI model used to process your events. GPT-4o gives the richest, most accurate responses. GPT-4o-mini is faster and cheaper. Type any valid model ID to use an unlisted model." />
-                            <TextBlock Text="Model" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                               HelpText="Your Anthropic API key from console.anthropic.com. Stored encrypted on this PC using Windows DPAPI — never written in plain text. Never shared or transmitted except in direct API calls to Anthropic." />
+                            <TextBlock Text="API Key" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
-                        <ComboBox materialDesign:HintAssist.Hint="Model"
-                                  ItemsSource="{Binding OpenAiModels}"
-                                  SelectedItem="{Binding OpenAiModel}"
+                        <PasswordBox x:Name="ClaudeApiKeyBox"
+                                     materialDesign:HintAssist.Hint="Paste your Anthropic API key here (sk-ant-…)"
+                                     Style="{StaticResource EDAI.Form.PasswordBox}"
+                                     PasswordChanged="ClaudeApiKeyBox_PasswordChanged"
+                                     Margin="0,0,0,16" />
+
+                        <Separator Margin="0,0,0,16" />
+
+                        <!-- Default Model -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="The default AI model used when an event configuration has no model override. Models are shown for whichever API keys are configured above. Type any valid model ID to use an unlisted model." />
+                            <TextBlock Text="Default Model" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ComboBox materialDesign:HintAssist.Hint="Default model (e.g. gpt-4o or claude-sonnet-4-6)"
+                                  ItemsSource="{Binding AvailableAiModels}"
+                                  Text="{Binding OpenAiModel, UpdateSourceTrigger=PropertyChanged}"
                                   IsEditable="True"
                                   Style="{StaticResource EDAI.Form.ComboBox}"
-                                  Margin="0,0,0,16" />
+                                  Margin="0,0,0,4">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,16"
+                                   Text="Only models for configured API keys are listed. Enter any model ID directly if not listed." />
+
+                        <Separator Margin="0,0,0,16" />
 
                         <!-- System Persona -->
                         <DockPanel Margin="0,0,0,4">
@@ -347,6 +408,65 @@
                                     Minimum="8" Maximum="32"
                                     TickFrequency="1" IsSnapToTickEnabled="True" />
                         </DockPanel>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ══════════════════════════════════════════════════════════════ -->
+            <!-- PRESETS                                                         -->
+            <!-- ══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="Presets">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
+                    <StackPanel Margin="0,14,0,0">
+
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,16"
+                                   Text="EDAI ships with a library of preset configurations. These settings control whether preset configurations are automatically checked and imported when the application loads." />
+
+                        <!-- Auto-import on load toggle -->
+                        <DockPanel Margin="0,0,0,20">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="When enabled, EDAI scans the Presets directory on each startup and applies the New Configs and Updated Configs rules below. The Add/Update Presets toolbar button always runs the scan regardless of this setting." />
+                            <CheckBox Content="Add and update configs from presets on load"
+                                      IsChecked="{Binding PresetAutoImportEnabled}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </DockPanel>
+
+                        <Separator Margin="0,0,0,20" />
+
+                        <!-- New configs -->
+                        <TextBlock Text="New Configurations"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Controls what happens when a preset configuration is found that does not yet exist in your database. Never: silently skip. Automatic: import without prompting. Prompt: show a confirmation dialog for each new preset." />
+                            <TextBlock Text="When new preset configs are available" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ComboBox ItemsSource="{Binding PresetImportBehaviors}"
+                                  SelectedItem="{Binding SelectedPresetNewBehavior}"
+                                  DisplayMemberPath="Display"
+                                  Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Margin="0,0,0,20" />
+
+                        <Separator Margin="0,0,0,20" />
+
+                        <!-- Updated configs -->
+                        <TextBlock Text="Updated Configurations"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Controls what happens when a preset configuration exists in your database but the preset file has a newer LastModified timestamp. Never: silently skip. Automatic: update without prompting. Prompt: show a confirmation dialog for each updated preset." />
+                            <TextBlock Text="When updated preset configs are available" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ComboBox ItemsSource="{Binding PresetImportBehaviors}"
+                                  SelectedItem="{Binding SelectedPresetUpdatedBehavior}"
+                                  DisplayMemberPath="Display"
+                                  Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Margin="0,0,0,8" />
 
                     </StackPanel>
                 </ScrollViewer>

@@ -46,8 +46,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Presets\**\*.edai.json">
+    <Content Include="..\presets\**\*.edai.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <Link>Presets\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </Content>
+    <Content Include="Data\**\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
 

@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340023",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Thargoid Surface Presence",
+    "description": "Dedicated urgent alert when a detailed surface scan confirms Thargoid biosignatures. Separate from the biological signals config so it can be given a distinct TTS voice or rate.",
+    "categoryName": "Scanning",
+    "isEnabled": true,
+    "triggerEvent": "SAASignalsFound",
+    "triggerConditionScript": "// Passes only SAASignalsFound events where the signal list contains Thargoid biosignatures.\nvar signals = Trigger?[\"Signals\"]?.AsArray();\nif (signals == null) return false;\nforeach (var sig in signals)\n{\n    if ((sig?[\"Type\"]?.GetValue<string>() ?? \"\").Contains(\"Thargoid\")) return true;\n}\nreturn false;",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// Announces Thargoid biosignature confirmation on the scanned body with extreme-caution message.\nvar bodyName = Trigger?[\"BodyName\"]?.GetValue<string>() ?? \"Unknown body\";\nResult.Announcement = $\"Thargoid biosignatures confirmed on {bodyName}. Exercise extreme caution.\";\nResult.Display = $\"THARGOID PRESENCE\\n{bodyName}\";",
+    "prompt": "",
+    "displayTitle": true,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 20,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -10,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": true
+  }
+}

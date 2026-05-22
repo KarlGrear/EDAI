@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340033",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Liftoff Confirmed",
+    "description": "Short liftoff acknowledgment. Skips SRV auto-pilot liftoffs.",
+    "categoryName": "Surface",
+    "isEnabled": true,
+    "triggerEvent": "Liftoff",
+    "triggerConditionScript": "// Passes only player-controlled liftoffs; skips SRV autopilot events.\nreturn Trigger?[\"PlayerControlled\"]?.GetValue<bool>() ?? true;",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// Announces liftoff confirmation and the body being departed.\nvar body = Trigger?[\"Body\"]?.GetValue<string>() ?? \"surface\";\nResult.Announcement = $\"Liftoff confirmed. Departing {body}.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

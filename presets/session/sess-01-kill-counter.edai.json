@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340101",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Session Kill Counter",
+    "description": "Tracks combat kills this session and announces milestones at 5, 10, 25, 50, 100, then every 100. Separate from combat-09 so kill counting is self-contained. Requires f2-session-baseline to initialise the counter.",
+    "categoryName": "Session",
+    "isEnabled": true,
+    "triggerEvent": "Bounty",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On Bounty: increments session kill count and fires milestone announcements at 5, 10, 25, 50, 100, then every 100.\nvar kills = (Session?[\"session_kills\"]?.GetValue<int>() ?? 0) + 1;\nSetSession(\"session_kills\", JsonValue.Create(kills));\n\nint[] milestones = { 5, 10, 25, 50, 100 };\nbool isMilestone = milestones.Contains(kills) || (kills > 100 && kills % 100 == 0);\nif (!isMilestone) return;\n\nResult.Announcement = $\"{kills} kills this session.\";\nResult.Display = $\"Session Kills: {kills}\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 5,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

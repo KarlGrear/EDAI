@@ -6,8 +6,8 @@ using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Highlighting;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using EDAI.Core.Interfaces;
+using EDAI.Core.Scripting;
 using EDAI.UI.Services;
 using EDAI.UI.ViewModels;
 
@@ -24,13 +24,35 @@ public partial class ScriptDesignerWindow : Window
     private bool _snippetOverlayVisible = false;
     private bool _expandedEditorSyncing = false;
 
-    public ScriptDesignerWindow(ScriptDesignerViewModel viewModel, CodeSnippetsViewModel snippetsViewModel, ISettingsRepository settingsRepo)
+    // Prevents re-entrant ComboBox selection change handling
+    private bool _switchingScript = false;
+
+    public ScriptDesignerWindow(
+        ScriptDesignerViewModel viewModel,
+        CodeSnippetsViewModel snippetsViewModel,
+        ISettingsRepository settingsRepo)
     {
-        _viewModel           = viewModel;
-        _snippetsViewModel   = snippetsViewModel;
-        _settingsRepo        = settingsRepo;
-        DataContext          = viewModel;
+        _viewModel         = viewModel;
+        _snippetsViewModel = snippetsViewModel;
+        _settingsRepo      = settingsRepo;
+        DataContext        = viewModel;
         InitializeComponent();
+
+        // Wire ViewModel delegates
+        _viewModel.ShowConfirmation = (title, msg) =>
+        {
+            var r = MessageBox.Show(msg, title, MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            return r == MessageBoxResult.Yes ? (bool?)true : r == MessageBoxResult.No ? false : null;
+        };
+
+        _viewModel.RequestScriptName = prompt =>
+        {
+            var dialog = new TextInputDialog(prompt) { Owner = this };
+            return dialog.ShowDialog() == true ? dialog.InputText : null;
+        };
+
+        _viewModel.GlobalScriptsChanged += (_, _) => _snippetsViewModel.RefreshGlobalFunctionsAsync();
+
         Loaded += OnLoaded;
     }
 
@@ -43,27 +65,27 @@ public partial class ScriptDesignerWindow : Window
         ScriptEditorHighlighting.ApplyToEditor(ExpandedSnippetEditor);
         ExpandedSnippetEditor.TextChanged += OnExpandedSnippetEditorTextChanged;
 
-        ScriptEditor.Text = _viewModel.ScriptText;
-
         var globalsRef = ScriptDesignerViewModel.BuildGlobalsReference();
         var headerOnly = ExtractGlobalsHeader(globalsRef);
         SnippetPanel.Initialize(_snippetsViewModel, headerOnly);
         SnippetPanel.EditorExpansionRequested += (_, _) => ShowSnippetOverlay();
         SnippetPanel.EditorCollapseRequested  += (_, _) => HideSnippetOverlay();
 
-        ScriptEditor.TextChanged += (_, _) => _viewModel.ScriptText = ScriptEditor.Text;
-
-        _viewModel.PropertyChanged += (_, args) =>
+        // Two-way sync between editor and ViewModel
+        ScriptEditor.TextChanged += (_, _) =>
         {
-            if (args.PropertyName == nameof(ScriptDesignerViewModel.ScriptText)
-                && ScriptEditor.Text != _viewModel.ScriptText)
-            {
-                ScriptEditor.Text = _viewModel.ScriptText;
-            }
+            if (_viewModel.ScriptText != ScriptEditor.Text)
+                _viewModel.ScriptText = ScriptEditor.Text;
         };
 
-        var settings = await _settingsRepo.GetAsync();
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
+        await _viewModel.InitialiseAsync();
+
+        // Populate editor after init
+        ScriptEditor.Text = _viewModel.ScriptText;
+
+        var settings = await _settingsRepo.GetAsync();
         Width  = settings.ScriptDesignerWidth  > 0 ? settings.ScriptDesignerWidth  : 960;
         Height = settings.ScriptDesignerHeight > 0 ? settings.ScriptDesignerHeight : 700;
 
@@ -71,16 +93,13 @@ public partial class ScriptDesignerWindow : Window
         {
             double left = settings.ScriptDesignerLeft.Value;
             double top  = settings.ScriptDesignerTop.Value;
-
             double vLeft   = SystemParameters.VirtualScreenLeft;
             double vTop    = SystemParameters.VirtualScreenTop;
             double vRight  = vLeft + SystemParameters.VirtualScreenWidth;
             double vBottom = vTop  + SystemParameters.VirtualScreenHeight;
-
-            bool onScreen = left + 100 <= vRight  && left + Width  >= vLeft
-                         && top  + 50  <= vBottom && top  + Height >= vTop;
-
-            if (onScreen)
+            double xVisible = Math.Min(left + Width,  vRight)  - Math.Max(left, vLeft);
+            double yVisible = Math.Min(top  + Height, vBottom) - Math.Max(top,  vTop);
+            if (xVisible >= 100 && yVisible >= 50)
             {
                 WindowStartupLocation = WindowStartupLocation.Manual;
                 Left = left;
@@ -88,47 +107,114 @@ public partial class ScriptDesignerWindow : Window
             }
         }
 
+        // Sync ComboBox to current selection
+        SyncScriptSelector();
         ScriptEditor.Focus();
     }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(ScriptDesignerViewModel.ScriptText)
+            && ScriptEditor.Text != _viewModel.ScriptText)
+        {
+            ScriptEditor.Text = _viewModel.ScriptText;
+        }
+        if (args.PropertyName == nameof(ScriptDesignerViewModel.CurrentScript))
+        {
+            SyncScriptSelector();
+        }
+    }
+
+    private void SyncScriptSelector()
+    {
+        _switchingScript = true;
+        ScriptSelectorCombo.SelectedItem = _viewModel.CurrentScript;
+        _switchingScript = false;
+    }
+
+    // ── Script selector ComboBox ─────────────────────────────────────────────
+
+    private async void OnScriptSelectorChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_switchingScript) return;
+        if (ScriptSelectorCombo.SelectedItem is not ScriptSelectorItem target) return;
+        if (target == _viewModel.CurrentScript) return;
+
+        _switchingScript = true;
+        var ok = await _viewModel.TrySwitchToAsync(target);
+        if (!ok)
+            ScriptSelectorCombo.SelectedItem = _viewModel.CurrentScript; // revert
+        _switchingScript = false;
+    }
+
+    // ── Window setup helpers ─────────────────────────────────────────────────
+
+    public void SetupStandalone() => _viewModel.SetupStandalone();
 
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        _viewModel.CommitEventScript();
         SavePositionAsync();
     }
 
     private async void SavePositionAsync()
     {
         var settings = await _settingsRepo.GetAsync();
-        settings.ScriptDesignerLeft   = Left;
-        settings.ScriptDesignerTop    = Top;
-        settings.ScriptDesignerWidth  = ActualWidth;
-        settings.ScriptDesignerHeight = ActualHeight;
+        if (WindowState == WindowState.Normal)
+        {
+            settings.ScriptDesignerLeft   = Left;
+            settings.ScriptDesignerTop    = Top;
+            settings.ScriptDesignerWidth  = ActualWidth;
+            settings.ScriptDesignerHeight = ActualHeight;
+        }
+        else
+        {
+            settings.ScriptDesignerLeft   = RestoreBounds.Left;
+            settings.ScriptDesignerTop    = RestoreBounds.Top;
+            settings.ScriptDesignerWidth  = RestoreBounds.Width  > 0 ? RestoreBounds.Width  : ActualWidth;
+            settings.ScriptDesignerHeight = RestoreBounds.Height > 0 ? RestoreBounds.Height : ActualHeight;
+        }
         await _settingsRepo.SaveAsync(settings);
     }
+
+    // ── OK / Cancel ──────────────────────────────────────────────────────────
+
+    private void OkButton_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.CommitEventScript();
+        if (_viewModel.IsStandalone)
+            Close();
+        else
+            DialogResult = true;
+    }
+
+    private void CancelButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.IsStandalone)
+            Close();
+        else
+            DialogResult = false;
+    }
+
+    public string? ResultScript  => DialogResult == true ? _viewModel.ResultScript  : null;
+    public string? ResultTestJson => DialogResult == true ? _viewModel.ResultTestJson : null;
 
     // ── Snippet editor overlay ───────────────────────────────────────────────
 
     private void ShowSnippetOverlay()
     {
         if (_snippetOverlayVisible) return;
-
-        // Get the bottom of the small SnippetEditor in WindowRootGrid coordinates.
-        var smallEditor = SnippetPanel.SnippetEditorElement;
-        var transform = smallEditor.TransformToAncestor(WindowRootGrid);
+        var smallEditor  = SnippetPanel.SnippetEditorElement;
+        var transform    = smallEditor.TransformToAncestor(WindowRootGrid);
         var editorBottom = transform.Transform(new System.Windows.Point(0, smallEditor.ActualHeight)).Y;
-
-        // Overlay spans from window center (top-left) to editor bottom / grid right edge.
-        double centerX = WindowRootGrid.ActualWidth  / 2;
-        double centerY = WindowRootGrid.ActualHeight / 2;
+        double centerX     = WindowRootGrid.ActualWidth  / 2;
+        double centerY     = WindowRootGrid.ActualHeight / 2;
         double bottomMargin = Math.Max(0, WindowRootGrid.ActualHeight - editorBottom);
-
         SnippetExpandedOverlay.Margin = new Thickness(centerX, centerY, 0, bottomMargin);
-
         _expandedEditorSyncing = true;
         ExpandedSnippetEditor.Text = _snippetsViewModel.EditCode;
         _expandedEditorSyncing = false;
-
         SnippetExpandedOverlay.Visibility = Visibility.Visible;
         _snippetOverlayVisible = true;
         ExpandedSnippetEditor.Focus();
@@ -149,48 +235,20 @@ public partial class ScriptDesignerWindow : Window
         _expandedEditorSyncing = false;
     }
 
-    /// <summary>
-    /// Prepares the window for standalone (non-dialog) use from the main toolbar.
-    /// Must be called before Show() — not ShowDialog().
-    /// </summary>
-    public void SetupStandalone() => _viewModel.SetupStandalone();
-
-    private void OkButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_viewModel.IsStandalone)
-            Close();
-        else
-            DialogResult = true;
-    }
-
-    private void CancelButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_viewModel.IsStandalone)
-            Close();
-        else
-            DialogResult = false;
-    }
-
-    /// <summary>Returns the script text if OK was clicked; null if cancelled.</summary>
-    public string? ResultScript => DialogResult == true ? _viewModel.ScriptText : null;
-
-    /// <summary>Returns the test trigger JSON if OK was clicked; null if cancelled.</summary>
-    public string? ResultTestJson => DialogResult == true ? _viewModel.TestTriggerJson : null;
+    // ── Code formatting ──────────────────────────────────────────────────────
 
     private void OnFormatCode(object sender, RoutedEventArgs e)
     {
         try
         {
-            var tree = CSharpSyntaxTree.ParseText(ScriptEditor.Text);
-            var root = tree.GetRoot();
-            var formatted = root.NormalizeWhitespace().ToFullString();
+            var tree      = CSharpSyntaxTree.ParseText(ScriptEditor.Text);
+            var formatted = tree.GetRoot().NormalizeWhitespace().ToFullString();
             ScriptEditor.Text = formatted;
         }
-        catch
-        {
-            // Silently fail if formatting doesn't work
-        }
+        catch { }
     }
+
+    // ── Find / Replace ───────────────────────────────────────────────────────
 
     private void OnScriptEditorKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
@@ -215,12 +273,12 @@ public partial class ScriptDesignerWindow : Window
 
     private void CloseScriptFindBar()
     {
-        ScriptFindBar.Visibility = Visibility.Collapsed;
+        ScriptFindBar.Visibility    = Visibility.Collapsed;
         ScriptReplaceRow.Visibility = Visibility.Collapsed;
         _scriptReplaceVisible = false;
         ScriptToggleReplaceButton.Content = "⊕";
         ScriptEditor.Focus();
-        ScriptEditor.Select(0, 0); // Clear any selection highlights
+        ScriptEditor.Select(0, 0);
     }
 
     private void OnScriptToggleReplace(object sender, RoutedEventArgs e)
@@ -228,12 +286,10 @@ public partial class ScriptDesignerWindow : Window
         _scriptReplaceVisible = !_scriptReplaceVisible;
         ScriptReplaceRow.Visibility = _scriptReplaceVisible ? Visibility.Visible : Visibility.Collapsed;
         ScriptToggleReplaceButton.Content = _scriptReplaceVisible ? "⊖" : "⊕";
-        if (_scriptReplaceVisible)
-            ScriptReplaceBox.Focus();
+        if (_scriptReplaceVisible) ScriptReplaceBox.Focus();
     }
 
     private void OnScriptFindTextChanged(object sender, TextChangedEventArgs e) => UpdateScriptSearch();
-
     private void OnScriptSearchOptionsChanged(object sender, RoutedEventArgs e) => UpdateScriptSearch();
 
     private void UpdateScriptSearch()
@@ -241,52 +297,38 @@ public partial class ScriptDesignerWindow : Window
         _scriptMatches.Clear();
         _scriptCurrentMatch = -1;
         var term = ScriptFindBox.Text;
-
         if (!string.IsNullOrEmpty(term))
         {
             var comparison = ScriptCaseSensitiveCheck.IsChecked == true
-                ? StringComparison.Ordinal
-                : StringComparison.OrdinalIgnoreCase;
+                ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             int pos = 0;
             while ((pos = ScriptEditor.Text.IndexOf(term, pos, comparison)) >= 0)
             {
                 _scriptMatches.Add(pos);
                 pos += term.Length;
             }
-
-            if (_scriptMatches.Count > 0)
-            {
-                _scriptCurrentMatch = 0;
-                HighlightScriptCurrent();
-            }
+            if (_scriptMatches.Count > 0) { _scriptCurrentMatch = 0; HighlightScriptCurrent(); }
         }
         else
         {
-            // Clear selection when search term is empty
             ScriptEditor.Select(0, 0);
         }
-
         UpdateScriptMatchLabel();
     }
 
     private void UpdateScriptMatchLabel()
     {
-        if (_scriptMatches.Count == 0)
-            ScriptMatchCount.Text = string.Empty;
-        else
-            ScriptMatchCount.Text = $"{_scriptCurrentMatch + 1} of {_scriptMatches.Count}";
+        ScriptMatchCount.Text = _scriptMatches.Count == 0
+            ? string.Empty
+            : $"{_scriptCurrentMatch + 1} of {_scriptMatches.Count}";
     }
 
     private void HighlightScriptCurrent()
     {
-        if (_scriptCurrentMatch < 0 || _scriptCurrentMatch >= _scriptMatches.Count)
-            return;
-
-        var matchPos = _scriptMatches[_scriptCurrentMatch];
-        var matchLen = ScriptFindBox.Text.Length;
-
-        ScriptEditor.Select(matchPos, matchLen);
-        ScriptEditor.ScrollToLine(ScriptEditor.Document.GetLineByOffset(matchPos).LineNumber);
+        if (_scriptCurrentMatch < 0 || _scriptCurrentMatch >= _scriptMatches.Count) return;
+        var pos = _scriptMatches[_scriptCurrentMatch];
+        ScriptEditor.Select(pos, ScriptFindBox.Text.Length);
+        ScriptEditor.ScrollToLine(ScriptEditor.Document.GetLineByOffset(pos).LineNumber);
         ScriptFindBox.Focus();
     }
 
@@ -312,10 +354,8 @@ public partial class ScriptDesignerWindow : Window
         {
             case Key.Return:
                 e.Handled = true;
-                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
-                    OnScriptFindPrev(null, null);
-                else
-                    OnScriptFindNext(null, null);
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) OnScriptFindPrev(null, null);
+                else OnScriptFindNext(null, null);
                 break;
             case Key.Escape:
                 e.Handled = true;
@@ -326,11 +366,9 @@ public partial class ScriptDesignerWindow : Window
 
     private void OnScriptReplace(object sender, RoutedEventArgs e)
     {
-        if (_scriptCurrentMatch < 0 || _scriptCurrentMatch >= _scriptMatches.Count)
-            return;
-
-        var text = ScriptEditor.Text;
-        int pos = _scriptMatches[_scriptCurrentMatch];
+        if (_scriptCurrentMatch < 0 || _scriptCurrentMatch >= _scriptMatches.Count) return;
+        var text    = ScriptEditor.Text;
+        int pos     = _scriptMatches[_scriptCurrentMatch];
         var newText = text.Remove(pos, ScriptFindBox.Text.Length).Insert(pos, ScriptReplaceBox.Text);
         ScriptEditor.Text = newText;
         UpdateScriptSearch();
@@ -339,30 +377,13 @@ public partial class ScriptDesignerWindow : Window
     private void OnScriptReplaceAll(object sender, RoutedEventArgs e)
     {
         var comparison = ScriptCaseSensitiveCheck.IsChecked == true
-            ? StringComparison.Ordinal
-            : StringComparison.OrdinalIgnoreCase;
-
+            ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
         var newText = ScriptEditor.Text.Replace(ScriptFindBox.Text, ScriptReplaceBox.Text, comparison);
-        if (newText != ScriptEditor.Text)
-            ScriptEditor.Text = newText;
-
+        if (newText != ScriptEditor.Text) ScriptEditor.Text = newText;
         UpdateScriptSearch();
     }
 
-    private static string ExtractGlobalsHeader(string globalsRef)
-    {
-        var lines = globalsRef.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-        var result = new System.Text.StringBuilder();
-
-        foreach (var line in lines)
-        {
-            if (line.Contains("Process scripts only"))
-                break;
-            result.AppendLine(line);
-        }
-
-        return result.ToString().TrimEnd();
-    }
+    // ── Drag-drop from snippets ──────────────────────────────────────────────
 
     private void OnScriptEditorDragOver(object sender, System.Windows.DragEventArgs e)
     {
@@ -372,45 +393,35 @@ public partial class ScriptDesignerWindow : Window
             e.Handled = true;
             return;
         }
-
         var pos = e.GetPosition(ScriptEditor);
         var offset = GetOffsetFromPoint(pos);
-        if (offset >= 0)
-        {
-            ScriptEditor.CaretOffset = offset;
-            ScriptEditor.Focus();
-        }
+        if (offset >= 0) { ScriptEditor.CaretOffset = offset; ScriptEditor.Focus(); }
         e.Effects = System.Windows.DragDropEffects.Copy;
         e.Handled = true;
     }
 
     private int GetOffsetFromPoint(System.Windows.Point point)
     {
-        var line = ScriptEditor.Document.GetLineByNumber(1);
-        if (line == null) return 0;
-
         var textViewPosition = ScriptEditor.GetPositionFromPoint(point);
         if (!textViewPosition.HasValue) return ScriptEditor.CaretOffset;
-
         try
         {
             var offset = ScriptEditor.Document.GetOffset(textViewPosition.Value.Line, textViewPosition.Value.Column);
             return Math.Max(0, Math.Min(offset, ScriptEditor.Document.TextLength));
         }
-        catch
-        {
-            return ScriptEditor.CaretOffset;
-        }
+        catch { return ScriptEditor.CaretOffset; }
     }
 
     private void OnSnippetDropped(object sender, System.Windows.DragEventArgs e)
     {
-        string? code = null;
+        string? code      = null;
+        string? className = null;
 
         if (e.Data.GetData(typeof(CodeSnippetItemViewModel)) is CodeSnippetItemViewModel snippet)
         {
             if (snippet.IsSeparator) return;
-            code = snippet.Code;
+            code      = snippet.Code;
+            className = snippet.GlobalClassName; // non-null only for auto-generated global snippets
         }
         else if (e.Data.GetDataPresent(System.Windows.DataFormats.Text))
         {
@@ -419,7 +430,29 @@ public partial class ScriptDesignerWindow : Window
 
         if (string.IsNullOrEmpty(code)) return;
 
+        // Auto-insert using static if this is a global function snippet
+        if (!string.IsNullOrEmpty(className))
+        {
+            var updated = GlobalScriptInjector.InsertUsingStatic(ScriptEditor.Text, className);
+            if (updated != ScriptEditor.Text)
+                ScriptEditor.Text = updated;
+        }
+
         ScriptEditor.Document.Insert(ScriptEditor.CaretOffset, code);
         e.Handled = true;
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private static string ExtractGlobalsHeader(string globalsRef)
+    {
+        var lines  = globalsRef.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+        var result = new System.Text.StringBuilder();
+        foreach (var line in lines)
+        {
+            if (line.Contains("Process scripts only")) break;
+            result.AppendLine(line);
+        }
+        return result.ToString().TrimEnd();
     }
 }

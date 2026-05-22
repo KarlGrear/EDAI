@@ -10,12 +10,12 @@ public sealed class TriggerMatcherTests
         return new TriggerMatcher(repo.Object, NullLogger<TriggerMatcher>.Instance);
     }
 
-    private static EventConfigurationModel Config(int id, params string[] events) => new()
+    private static EventConfigurationModel Config(int id, string triggerEvent) => new()
     {
         Id = id,
         Title = $"Config {id}",
         IsEnabled = true,
-        TriggeringEvents = [.. events],
+        TriggerEvent = triggerEvent,
     };
 
     [Fact]
@@ -59,20 +59,6 @@ public sealed class TriggerMatcherTests
         Assert.Equal(2, results.Count);
         Assert.Contains(results, r => r.Id == 1);
         Assert.Contains(results, r => r.Id == 2);
-    }
-
-    [Fact]
-    public async Task FindMatchesAsync_ConfigWithMultipleTriggers_MatchesAny()
-    {
-        var matcher = MakeMatcher(Config(1, "FSDJump", "Docked", "Scan"));
-
-        var fsd = await matcher.FindMatchesAsync(new ParsedJournalEvent("FSDJump", "{}"));
-        var docked = await matcher.FindMatchesAsync(new ParsedJournalEvent("Docked", "{}"));
-        var scan = await matcher.FindMatchesAsync(new ParsedJournalEvent("Scan", "{}"));
-
-        Assert.Single(fsd);
-        Assert.Single(docked);
-        Assert.Single(scan);
     }
 
     [Fact]

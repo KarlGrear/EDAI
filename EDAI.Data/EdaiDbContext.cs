@@ -17,6 +17,7 @@ public sealed class EdaiDbContext : DbContext
     public DbSet<ResponseLogEntity> ResponseLogs => Set<ResponseLogEntity>();
     public DbSet<VoiceCacheEntity> VoiceCache => Set<VoiceCacheEntity>();
     public DbSet<CodeSnippetEntity> CodeSnippets => Set<CodeSnippetEntity>();
+    public DbSet<GlobalScriptEntity> GlobalScripts => Set<GlobalScriptEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,11 +32,6 @@ public sealed class EdaiDbContext : DbContext
              .WithMany(c => c.EventConfigurations)
              .HasForeignKey(e => e.CategoryId)
              .OnDelete(DeleteBehavior.SetNull);
-
-            ConfigureJsonList(b.Property(e => e.TriggeringEvents));
-            ConfigureJsonList(b.Property(e => e.SecondaryEvents));
-            ConfigureJsonList(b.Property(e => e.DisplayFields));
-            ConfigureJsonList(b.Property(e => e.AnnounceFields));
         });
 
         modelBuilder.Entity<ResponseLogEntity>(b =>

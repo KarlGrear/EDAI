@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340001",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Feeder — Ship Loadout Snapshot",
+    "description": "Captures fuel capacity (main + reserve), cargo capacity, ship type, ship name, and max jump range into session on every Loadout event. No output. Required prerequisite for fuel-% and cargo-% configs.",
+    "categoryName": "Feeders",
+    "isEnabled": true,
+    "triggerEvent": "Loadout",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On Loadout: captures fuel capacity, cargo capacity, ship type/name, max jump range, and hull health into session.\nvar fuelMain = Trigger?[\"FuelCapacity\"]?[\"Main\"]?.GetValue<double>() ?? 0.0;\nvar fuelReserve = Trigger?[\"FuelCapacity\"]?[\"Reserve\"]?.GetValue<double>() ?? 0.0;\nvar cargoCapacity = Trigger?[\"CargoCapacity\"]?.GetValue<int>() ?? 0;\nvar shipType = Trigger?[\"Ship\"]?.GetValue<string>() ?? \"\";\nvar shipName = Trigger?[\"ShipName\"]?.GetValue<string>() ?? \"\";\nvar maxJumpRange = Trigger?[\"MaxJumpRange\"]?.GetValue<double>() ?? 0.0;\nvar hullHealth = Trigger?[\"HullHealth\"]?.GetValue<double>() ?? 1.0;\n\nSetSession(\"ship_fuel_capacity_main\", JsonValue.Create(fuelMain));\nSetSession(\"ship_fuel_capacity_reserve\", JsonValue.Create(fuelReserve));\nSetSession(\"ship_cargo_capacity\", JsonValue.Create(cargoCapacity));\nSetSession(\"ship_type\", JsonValue.Create(shipType));\nSetSession(\"ship_name\", JsonValue.Create(shipName));\nSetSession(\"ship_max_jump_range\", JsonValue.Create(maxJumpRange));\nSetSession(\"ship_hull_health\", JsonValue.Create((int)(hullHealth * 100)));\nSetSession(\"cargo_threshold_announced\", JsonValue.Create(0));",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340004",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Feeder — Material Stockpile",
+    "description": "Flattens all Raw, Manufactured and Encoded material counts from the Materials event (fires at game load) into a single session object keyed by lowercased material name. No output.",
+    "categoryName": "Feeders",
+    "isEnabled": true,
+    "triggerEvent": "Materials",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On Materials: flattens Raw/Manufactured/Encoded material counts into a single session object keyed by lowercase name.\nvar matObj = new JsonObject();\n\nvoid ProcessList(JsonArray? arr)\n{\n    if (arr == null) return;\n    foreach (var m in arr)\n    {\n        var name = m?[\"Name\"]?.GetValue<string>();\n        var count = m?[\"Count\"]?.GetValue<int>() ?? 0;\n        if (name != null) matObj[name.ToLower()] = JsonValue.Create(count);\n    }\n}\n\nProcessList(Trigger?[\"Raw\"]?.AsArray());\nProcessList(Trigger?[\"Manufactured\"]?.AsArray());\nProcessList(Trigger?[\"Encoded\"]?.AsArray());\n\nSetSession(\"materials\", matObj);",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

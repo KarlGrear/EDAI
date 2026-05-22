@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340044",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Interdiction Detected",
+    "description": "Fires when pulled out of supercruise by an interdiction. Distinguishes player vs NPC attacker with different urgency levels.",
+    "categoryName": "Combat",
+    "isEnabled": true,
+    "triggerEvent": "Interdicted",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On Interdicted: distinguishes player vs NPC with different urgency; uses interdictor name and faction.\nvar isPlayer = Trigger?[\"IsPlayer\"]?.GetValue<bool>() ?? false;\nvar interdictor = Trigger?[\"Interdictor\"]?.GetValue<string>() ?? \"unknown\";\nvar faction = Trigger?[\"Faction\"]?.GetValue<string>() ?? \"\";\n\nif (isPlayer)\n{\n    Result.Announcement = $\"Player interdiction by commander {interdictor}. Hostile contact.\";\n    Result.Display = $\"PLAYER INTERDICTION\\nCMDR {interdictor}\";\n}\nelse\n{\n    var factionNote = !string.IsNullOrEmpty(faction) ? $\" {faction}.\" : \".\";\n    Result.Announcement = $\"Interdicted by NPC{factionNote}\";\n    Result.Display = $\"Interdicted\\n{faction}\";\n}",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 20,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -5,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

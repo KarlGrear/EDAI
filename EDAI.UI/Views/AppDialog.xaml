@@ -1,0 +1,56 @@
+<Window x:Class="EDAI.UI.Views.AppDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="clr-namespace:MaterialDesignThemes.Wpf;assembly=MaterialDesignThemes.Wpf"
+        SizeToContent="Height"
+        Width="460"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
+        Background="{DynamicResource MaterialDesign.Brush.Background}"
+        FontFamily="{materialDesign:MaterialDesignFont}">
+
+    <StackPanel Margin="24">
+
+        <!-- Header -->
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+            <materialDesign:PackIcon x:Name="HeaderIcon"
+                                     Width="28" Height="28"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,10,0" />
+            <TextBlock x:Name="HeaderText"
+                       Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                       VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Message card -->
+        <materialDesign:Card Margin="0,0,0,20" Padding="14">
+            <TextBlock x:Name="MessageText"
+                       TextWrapping="Wrap"
+                       FontSize="13"
+                       LineHeight="20" />
+        </materialDesign:Card>
+
+        <!-- YesNo buttons (Confirm type) -->
+        <UniformGrid x:Name="ConfirmButtons" Columns="2" Visibility="Collapsed">
+            <Button Content="Yes"
+                    Style="{StaticResource EDAI.Button.Primary}"
+                    Margin="0,0,4,0"
+                    Click="BtnYes_Click" />
+            <Button Content="No"
+                    Style="{StaticResource MaterialDesignOutlinedButton}"
+                    Margin="4,0,0,0"
+                    Click="BtnNo_Click" />
+        </UniformGrid>
+
+        <!-- OK button (Info / Warning / Error types) -->
+        <Button x:Name="OkButton"
+                Content="OK"
+                Style="{StaticResource EDAI.Button.Primary}"
+                HorizontalAlignment="Right"
+                MinWidth="88"
+                Visibility="Collapsed"
+                Click="BtnOk_Click" />
+
+    </StackPanel>
+</Window>

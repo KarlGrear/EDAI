@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340046",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Cockpit Breach — CRITICAL",
+    "description": "Maximum urgency alert for cockpit hull breach. No subtlety — loud, fast, immediate.",
+    "categoryName": "Combat",
+    "isEnabled": true,
+    "triggerEvent": "CockpitBreached",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On CockpitBreached: fixed critical alert text; no branching logic.\nResult.Announcement = \"Warning! Cockpit breach detected. Hull exposure imminent. Emergency systems activated.\";\nResult.Display = \"COCKPIT BREACH\";",
+    "prompt": "",
+    "displayTitle": true,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 30,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -15,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": true
+  }
+}

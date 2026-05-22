@@ -35,6 +35,21 @@ public sealed class ResponseLogRepository : IResponseLogRepository
         }).ToList();
     }
 
+    public async Task TrimToLimitAsync(int maxRows)
+    {
+        if (maxRows <= 0) return;
+        await using var context = await _factory.CreateDbContextAsync();
+        var cutoffId = await context.ResponseLogs
+            .OrderByDescending(r => r.Id)
+            .Skip(maxRows)
+            .Select(r => (int?)r.Id)
+            .FirstOrDefaultAsync();
+        if (cutoffId == null) return;
+        await context.ResponseLogs
+            .Where(r => r.Id <= cutoffId)
+            .ExecuteDeleteAsync();
+    }
+
     public async Task<ResponseLogModel> AddAsync(ResponseLogModel model)
     {
         await using var context = await _factory.CreateDbContextAsync();

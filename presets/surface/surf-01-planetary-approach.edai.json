@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340031",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Planetary Approach",
+    "description": "Announces the body name when entering approach vector for a planet or moon. Filtered to Planet/Moon types only so stellar approaches do not trigger it.",
+    "categoryName": "Surface",
+    "isEnabled": true,
+    "triggerEvent": "ApproachBody",
+    "triggerConditionScript": "// Passes only Planet and Moon body types; skips stellar approach events.\nvar bodyType = Trigger?[\"BodyType\"]?.GetValue<string>() ?? \"\";\nreturn bodyType == \"Planet\" || bodyType == \"Moon\";",
+    "triggerTimeoutMs": 30000,
+    "processingType": 2,
+    "processScript": "// Announces the approaching body name.\nvar body = Trigger?[\"Body\"]?.GetValue<string>() ?? \"Unknown\";\nResult.Announcement = $\"Approaching {body}.\";\nResult.Display = $\"Approach: {body}\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

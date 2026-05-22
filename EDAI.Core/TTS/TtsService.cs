@@ -11,7 +11,7 @@ public sealed class TtsService : ITtsService, IDisposable
     private readonly SpeechSynthesizer _synth = new();
 
     // Each item carries the text and an optional TCS. When TCS is non-null the worker
-    // signals it after Speak() returns, allowing SpeakAndWaitAsync callers to await
+    // signals it after the utterance finishes, allowing SpeakAndWaitAsync callers to await
     // completion of that specific utterance.
     private readonly BlockingCollection<(string Text, TaskCompletionSource<bool>? Tcs)> _queue =
         new(new ConcurrentQueue<(string, TaskCompletionSource<bool>?)>());
@@ -28,9 +28,11 @@ public sealed class TtsService : ITtsService, IDisposable
         _worker.Start();
     }
 
+    private static readonly string[] AllowedCultures = ["en-US", "en-GB"];
+
     public IReadOnlyList<string> GetAvailableVoices()
         => _synth.GetInstalledVoices()
-                 .Where(v => v.Enabled)
+                 .Where(v => v.Enabled && AllowedCultures.Contains(v.VoiceInfo.Culture.Name))
                  .Select(v => v.VoiceInfo.Name)
                  .ToList();
 
@@ -38,6 +40,13 @@ public sealed class TtsService : ITtsService, IDisposable
     {
         try { _synth.SelectVoice(voiceName); }
         catch (Exception ex) { _logger.LogWarning(ex, "Could not select TTS voice '{Voice}'", voiceName); }
+    }
+
+    public void SetProsody(int ratePercent, int pitchHz)
+    {
+        // SAPI Rate is -10 to +10; map percent offset at ~10% per unit.
+        _synth.Rate = Math.Clamp(ratePercent / 10, -10, 10);
+        // SAPI has no Hz pitch API — pitch is ignored.
     }
 
     /// <inheritdoc/>
@@ -54,10 +63,12 @@ public sealed class TtsService : ITtsService, IDisposable
 
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        // If the caller cancels, unblock them immediately. The worker will still
-        // speak the item (speech cannot be aborted mid-queue cleanly) but the
-        // awaiting task transitions to cancelled so the action queue can move on.
-        ct.Register(() => tcs.TrySetCanceled(ct), useSynchronizationContext: false);
+        // If the caller cancels, unblock the awaiter immediately and stop hardware speech.
+        ct.Register(() =>
+        {
+            if (tcs.TrySetCanceled(ct))
+                _synth.SpeakAsyncCancelAll();
+        }, useSynchronizationContext: false);
 
         if (!_queue.TryAdd((text, tcs)))
             tcs.TrySetCanceled(); // queue completed (app shutting down)
@@ -65,14 +76,29 @@ public sealed class TtsService : ITtsService, IDisposable
         return tcs.Task;
     }
 
+    /// <inheritdoc/>
+    public void Stop() => _synth.SpeakAsyncCancelAll();
+
     private void Consume()
     {
         foreach (var (text, tcs) in _queue.GetConsumingEnumerable())
         {
             try
             {
-                _synth.Speak(text);      // blocking — returns when utterance is done
-                tcs?.TrySetResult(true); // signal awaiting caller
+                // Use async speech so that SpeakAsyncCancelAll() can interrupt mid-word.
+                using var speechDone = new ManualResetEventSlim(false);
+
+                void OnCompleted(object? sender, SpeakCompletedEventArgs e)
+                {
+                    _synth.SpeakCompleted -= OnCompleted;
+                    speechDone.Set();
+                }
+
+                _synth.SpeakCompleted += OnCompleted;
+                _synth.SpeakAsync(text);
+                speechDone.Wait(); // blocks until utterance finishes or is cancelled
+
+                tcs?.TrySetResult(true); // no-op if already cancelled
             }
             catch (Exception ex)
             {

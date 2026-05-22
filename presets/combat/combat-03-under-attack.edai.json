@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340043",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Under Attack Warning",
+    "description": "Fires when the ship, fighter, or SRV takes incoming fire. Identifies the target from the event and announces accordingly.",
+    "categoryName": "Combat",
+    "isEnabled": true,
+    "triggerEvent": "UnderAttack",
+    "triggerTimeoutMs": 8000,
+    "processingType": 2,
+    "processScript": "// On UnderAttack: reads Target field to produce specific attack warnings for Ship, Fighter, or SRV.\nvar target = Trigger?[\"Target\"]?.GetValue<string>() ?? \"unknown target\";\nvar msg = target switch\n{\n    \"Ship\" => \"Hull taking fire. Evasive action recommended.\",\n    \"Fighter\" => \"Fighter under attack.\",\n    \"SRV\" => \"SRV under attack.\",\n    _ => $\"{target} under attack.\"\n};\nResult.Announcement = msg;\nResult.Display = $\"UNDER ATTACK\\n{target}\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 25,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -5,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

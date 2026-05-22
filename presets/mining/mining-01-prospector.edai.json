@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340071",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Asteroid Prospector",
+    "description": "After prospecting, announces yield grade (Low/Medium/High), motherlode material if present, and top 2 material percentages. Silent on Low-grade asteroids with no motherlode.",
+    "categoryName": "Mining",
+    "isEnabled": true,
+    "triggerEvent": "ProspectedAsteroid",
+    "triggerConditionScript": "// Passes Medium/High yield asteroids and any asteroid with a motherlode; skips Low-yield with no motherlode.\nvar content = Trigger?[\"Content_Localised\"]?.GetValue<string>()\n    ?? Trigger?[\"Content\"]?.GetValue<string>() ?? \"\";\nvar motherlode = Trigger?[\"MotherlodeMaterial\"]?.GetValue<string>();\nreturn content != \"Low\" || motherlode != null;",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// Formats content grade, motherlode material, and the top-2 material percentages from the Materials array.\nvar content = Trigger?[\"Content_Localised\"]?.GetValue<string>()\n    ?? (Trigger?[\"Content\"]?.GetValue<string>() ?? \"\")\n        .Replace(\"$AsteroidMaterialContent_\", \"\").Replace(\";\", \"\")\n    ?? \"Unknown\";\n\nvar motherlode = Trigger?[\"MotherlodeMaterial_Localised\"]?.GetValue<string>()\n    ?? Trigger?[\"MotherlodeMaterial\"]?.GetValue<string>();\n\nvar materials = Trigger?[\"Materials\"]?.AsArray();\nvar topMats = new List<string>();\nif (materials != null)\n{\n    var sorted = materials\n        .Select(m => new {\n            Name = m?[\"Name_Localised\"]?.GetValue<string>() ?? m?[\"Name\"]?.GetValue<string>() ?? \"Unknown\",\n            Pct = (int)((m?[\"Proportion\"]?.GetValue<double>() ?? 0.0) * 100)\n        })\n        .OrderByDescending(m => m.Pct)\n        .Take(2);\n    foreach (var m in sorted)\n        topMats.Add($\"{m.Pct}% {m.Name}\");\n}\n\nvar motherlodeNote = motherlode != null ? $\"{motherlode} motherlode. \" : \"\";\nvar matsNote = topMats.Count > 0 ? string.Join(\", \", topMats) + \".\" : \"\";\n\nResult.Announcement = $\"{content} yield. {motherlodeNote}{matsNote}\";\nResult.Display = $\"Asteroid: {content}\\n{(motherlode != null ? motherlode + \" motherlode | \" : \"\")}{string.Join(\", \", topMats)}\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 5,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

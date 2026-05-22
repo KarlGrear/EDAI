@@ -50,6 +50,16 @@
                 </Style.Triggers>
             </Style>
 
+            <Style x:Key="EDAI.Form.PasswordBox" TargetType="{x:Type PasswordBox}"
+                   BasedOn="{StaticResource MaterialDesignOutlinedPasswordBox}">
+                <Setter Property="BorderBrush" Value="{DynamicResource EDAI.Brush.ControlBorder}" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="BorderBrush" Value="{DynamicResource EDAI.Brush.ControlHover}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
             <Style x:Key="EDAI.Form.ComboBox" TargetType="{x:Type ComboBox}"
                    BasedOn="{StaticResource MaterialDesignOutlinedComboBox}">
                 <Setter Property="BorderBrush" Value="{DynamicResource EDAI.Brush.ControlBorder}" />
@@ -195,9 +205,9 @@
                         <ControlTemplate TargetType="ComboBox">
                             <Grid>
                                 <!--
-                                    Border is a direct Grid child so it always spans the full
-                                    declared Width of the ComboBox, regardless of how the
-                                    ToolBar sizes the ToggleButton inside it.
+                                    Visual border + arrow. As a direct Grid child with default
+                                    HorizontalAlignment="Stretch" this always spans the full
+                                    declared Width of the ComboBox.
                                 -->
                                 <Border x:Name="Bd"
                                         Background="{TemplateBinding Background}"
@@ -220,14 +230,17 @@
                                 </Border>
 
                                 <!--
-                                    Transparent click-catcher. OverridesDefaultStyle="True"
-                                    prevents the ToolBar's implicit ToggleButton style from
-                                    constraining the button to auto/icon size, so
-                                    HorizontalAlignment="Stretch" can fill the full border.
+                                    Transparent click-catcher. Width is bound directly to the
+                                    ComboBox's declared Width so it always covers the full control
+                                    area regardless of how the ToolBar panel sizes its children.
+                                    HorizontalAlignment="Stretch" is unreliable here because the
+                                    ToggleButton's empty template gives it zero desired width,
+                                    which ToolBarPanel can treat as the arrange constraint.
                                 -->
                                 <ToggleButton x:Name="ToggleButton"
                                               OverridesDefaultStyle="True"
-                                              HorizontalAlignment="Stretch"
+                                              Width="{TemplateBinding Width}"
+                                              HorizontalAlignment="Left"
                                               VerticalAlignment="Stretch"
                                               Focusable="False"
                                               ClickMode="Press"
@@ -319,6 +332,20 @@
                    BasedOn="{StaticResource MaterialDesignRaisedButton}">
                 <Setter Property="Background" Value="{DynamicResource EDAI.Brush.ButtonBackground}"/>
                 <Setter Property="Foreground" Value="{DynamicResource EDAI.Brush.ButtonForeground}"/>
+            </Style>
+
+            <Style x:Key="EDAI.Toolbar.Separator" TargetType="{x:Type Separator}">
+                <Setter Property="Width" Value="1" />
+                <Setter Property="Margin" Value="4,4" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type Separator}">
+                            <Rectangle Width="1"
+                                       Fill="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                                       Opacity="0.45" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

@@ -1,8 +1,11 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using EDAI.Core.Interfaces;
+using EDAI.Core.Models;
 using EDAI.UI.ViewModels;
+using EDAI.UI.Views;
 
 namespace EDAI.UI;
 
@@ -10,20 +13,131 @@ public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel _viewModel;
     private readonly ISettingsRepository _settingsRepo;
+    private readonly IPresetImportService _presetImportService;
 
-    public MainWindow(MainWindowViewModel viewModel, ISettingsRepository settingsRepo)
+    public MainWindow(
+        MainWindowViewModel viewModel,
+        ISettingsRepository settingsRepo,
+        IPresetImportService presetImportService)
     {
-        _viewModel = viewModel;
-        _settingsRepo = settingsRepo;
+        _viewModel           = viewModel;
+        _settingsRepo        = settingsRepo;
+        _presetImportService = presetImportService;
         DataContext = viewModel;
         InitializeComponent();
         Loaded += OnLoaded;
+        ImportPresetsButton.Click += async (_, _) => await RunPresetImportAsync(checkEnabled: false);
+    }
+
+    private void EventLog_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is EventLogItem item)
+        {
+            ((System.Windows.Controls.ListView)sender).SelectedItem = null;
+            _viewModel.ShowHistoryForEventCommand.Execute(item);
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         await _viewModel.LoadSettingsAsync();
+        await RunPresetImportAsync(checkEnabled: true);
     }
+
+    // ── Preset import ─────────────────────────────────────────────────────────
+
+    private async Task RunPresetImportAsync(bool checkEnabled)
+    {
+        var settings = await _settingsRepo.GetAsync();
+
+        if (checkEnabled && !settings.PresetAutoImportEnabled)
+            return;
+
+        var (newConfigs, updatedConfigs) = await _presetImportService.ScanAsync();
+
+        await ProcessCandidatesAsync(
+            newConfigs,
+            settings.PresetNewConfigBehavior,
+            isUpdate: false);
+
+        await ProcessCandidatesAsync(
+            updatedConfigs,
+            settings.PresetUpdatedConfigBehavior,
+            isUpdate: true);
+    }
+
+    private async Task ProcessCandidatesAsync(
+        List<PresetCandidate> candidates,
+        PresetImportBehavior behavior,
+        bool isUpdate)
+    {
+        if (candidates.Count == 0 || behavior == PresetImportBehavior.Never)
+            return;
+
+        if (behavior == PresetImportBehavior.Automatic)
+        {
+            foreach (var candidate in candidates)
+                await _presetImportService.ApplyAsync(candidate.Payload, candidate.ExistingId);
+            return;
+        }
+
+        // Prompt mode — iterate with Yes / Yes to All / No / No to All
+        bool importAll = false;
+        bool skipAll   = false;
+
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (skipAll) break;
+
+            var candidate = candidates[i];
+
+            if (importAll)
+            {
+                await _presetImportService.ApplyAsync(candidate.Payload, candidate.ExistingId);
+                continue;
+            }
+
+            string header = isUpdate
+                ? "Updated Preset Available"
+                : "New Preset Available";
+
+            int remaining = candidates.Count - i;
+
+            var dialog = new PresetImportChoiceDialog(
+                header,
+                candidate.Payload.Title,
+                candidate.Payload.CategoryName,
+                candidate.Payload.Description,
+                remaining)
+            {
+                Owner = this
+            };
+
+            App.ApplyFontToWindow(dialog);
+            dialog.ShowDialog();
+
+            switch (dialog.Choice)
+            {
+                case PresetImportChoice.Yes:
+                    await _presetImportService.ApplyAsync(candidate.Payload, candidate.ExistingId);
+                    break;
+
+                case PresetImportChoice.YesToAll:
+                    importAll = true;
+                    await _presetImportService.ApplyAsync(candidate.Payload, candidate.ExistingId);
+                    break;
+
+                case PresetImportChoice.No:
+                    break;
+
+                case PresetImportChoice.NoToAll:
+                    skipAll = true;
+                    break;
+            }
+        }
+    }
+
+    // ── Window state / close ──────────────────────────────────────────────────
 
     protected override void OnStateChanged(EventArgs e)
     {
@@ -44,15 +158,12 @@ public partial class MainWindow : Window
 
         if (shiftHeld || !_viewModel.MinimizeToTray)
         {
-            // Cancel the close so the window stays alive while we save state,
-            // then call BeginShutdown which will re-enter OnClosing with IsShuttingDown=true.
             e.Cancel = true;
             base.OnClosing(e);
             _ = SaveThenExitAsync();
             return;
         }
 
-        // Hide to tray instead of closing.
         e.Cancel = true;
         base.OnClosing(e);
         HideToTray();
@@ -84,7 +195,7 @@ public partial class MainWindow : Window
             l = Left;
             t = Top;
         }
-        else // Minimized or Maximized — RestoreBounds holds last normal size/position
+        else
         {
             w = RestoreBounds.Width  > 0 ? RestoreBounds.Width  : ActualWidth;
             h = RestoreBounds.Height > 0 ? RestoreBounds.Height : ActualHeight;

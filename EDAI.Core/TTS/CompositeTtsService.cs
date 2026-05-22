@@ -58,6 +58,14 @@ public sealed class CompositeTtsService : ITtsService, IDisposable
             _sapi.SetVoice(voiceName);
     }
 
+    public void SetProsody(int ratePercent, int pitchHz)
+    {
+        if (ActiveProvider == ProviderEdge)
+            _edge.SetProsody(ratePercent, pitchHz);
+        else
+            _sapi.SetProsody(ratePercent, pitchHz);
+    }
+
     public void Enqueue(string text)
     {
         if (ActiveProvider == ProviderEdge)
@@ -70,6 +78,14 @@ public sealed class CompositeTtsService : ITtsService, IDisposable
         => ActiveProvider == ProviderEdge
             ? SpeakEdgeCachedAsync(text, ct)
             : _sapi.SpeakAndWaitAsync(text, ct);
+
+    public void Stop()
+    {
+        if (ActiveProvider == ProviderEdge)
+            _edge.Stop();
+        else
+            _sapi.Stop();
+    }
 
     // ── Configuration ──────────────────────────────────────────────────────────
 

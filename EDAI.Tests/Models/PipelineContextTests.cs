@@ -5,57 +5,6 @@ public sealed class PipelineContextTests
     private static EventConfigurationModel DefaultConfig => new() { Title = "Test" };
 
     [Fact]
-    public void SecondaryJson_NoEvents_ReturnsNull()
-    {
-        var ctx = new PipelineContext
-        {
-            Config = DefaultConfig,
-            TriggeringEvent = new ParsedJournalEvent("FSDJump", "{}"),
-        };
-        Assert.Null(ctx.SecondaryJson);
-    }
-
-    [Fact]
-    public void SecondaryJson_OneEvent_WrapsInJsonArray()
-    {
-        var ctx = new PipelineContext
-        {
-            Config = DefaultConfig,
-            TriggeringEvent = new ParsedJournalEvent("FSDJump", "{}"),
-            SecondaryEvents = [new ParsedJournalEvent("Scan", """{"event":"Scan"}""")],
-        };
-        Assert.Equal("""[{"event":"Scan"}]""", ctx.SecondaryJson);
-    }
-
-    [Fact]
-    public void SecondaryJson_MultipleEvents_ConcatenatedWithComma()
-    {
-        var ctx = new PipelineContext
-        {
-            Config = DefaultConfig,
-            TriggeringEvent = new ParsedJournalEvent("FSDJump", "{}"),
-            SecondaryEvents =
-            [
-                new ParsedJournalEvent("Scan", """{"event":"Scan"}"""),
-                new ParsedJournalEvent("Docked", """{"event":"Docked"}"""),
-            ],
-        };
-        Assert.Equal("""[{"event":"Scan"},{"event":"Docked"}]""", ctx.SecondaryJson);
-    }
-
-    [Fact]
-    public void SecondaryJson_PropertyIsRecomputedEachAccess()
-    {
-        var ctx = new PipelineContext
-        {
-            Config = DefaultConfig,
-            TriggeringEvent = new ParsedJournalEvent("FSDJump", "{}"),
-        };
-        Assert.Null(ctx.SecondaryJson);
-        Assert.Null(ctx.SecondaryJson);
-    }
-
-    [Fact]
     public void ParsedJournalEvent_IsRecord_EqualsOnValues()
     {
         var a = new ParsedJournalEvent("FSDJump", "{}");
@@ -92,5 +41,29 @@ public sealed class PipelineContextTests
         };
         ctx.BuiltPrompt = "Hello";
         Assert.Equal("Hello", ctx.BuiltPrompt);
+    }
+
+    [Fact]
+    public void PipelineContext_RawAiResponse_CanBeSet()
+    {
+        var ctx = new PipelineContext
+        {
+            Config = DefaultConfig,
+            TriggeringEvent = new ParsedJournalEvent("FSDJump", "{}"),
+        };
+        ctx.RawAiResponse = """{"Display":"Hi"}""";
+        Assert.Equal("""{"Display":"Hi"}""", ctx.RawAiResponse);
+    }
+
+    [Fact]
+    public void PipelineContext_ParsedResponse_CanBeSet()
+    {
+        var ctx = new PipelineContext
+        {
+            Config = DefaultConfig,
+            TriggeringEvent = new ParsedJournalEvent("FSDJump", "{}"),
+        };
+        ctx.ParsedResponse = new AiResponse { DisplayedOutput = "Hi" };
+        Assert.Equal("Hi", ctx.ParsedResponse.DisplayedOutput);
     }
 }

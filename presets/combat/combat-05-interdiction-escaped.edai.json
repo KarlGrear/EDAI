@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340045",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Interdiction Escaped",
+    "description": "Calm confirmation when interdiction is successfully broken and supercruise is restored.",
+    "categoryName": "Combat",
+    "isEnabled": true,
+    "triggerEvent": "EscapeInterdiction",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On EscapeInterdiction: varies message based on whether the attacker was a player commander.\nvar isPlayer = Trigger?[\"IsPlayer\"]?.GetValue<bool>() ?? false;\nResult.Announcement = isPlayer\n    ? \"Player interdiction broken. Supercruise restored.\"\n    : \"Interdiction broken. Supercruise restored.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

@@ -41,10 +41,10 @@ public partial class TestWindow : Window
             double vRight  = vLeft + SystemParameters.VirtualScreenWidth;
             double vBottom = vTop  + SystemParameters.VirtualScreenHeight;
 
-            bool onScreen = left + 100 <= vRight  && left + Width  >= vLeft
-                         && top  + 50  <= vBottom && top  + Height >= vTop;
+            double xVisible = Math.Min(left + Width,  vRight)  - Math.Max(left, vLeft);
+            double yVisible = Math.Min(top  + Height, vBottom) - Math.Max(top,  vTop);
 
-            if (onScreen)
+            if (xVisible >= 100 && yVisible >= 50)
             {
                 WindowStartupLocation = WindowStartupLocation.Manual;
                 Left = left;
@@ -62,10 +62,22 @@ public partial class TestWindow : Window
     private async void SavePositionAsync()
     {
         var settings = await _settingsRepo.GetAsync();
-        settings.TestWindowLeft   = Left;
-        settings.TestWindowTop    = Top;
-        settings.TestWindowWidth  = ActualWidth;
-        settings.TestWindowHeight = ActualHeight;
+
+        if (WindowState == WindowState.Normal)
+        {
+            settings.TestWindowLeft   = Left;
+            settings.TestWindowTop    = Top;
+            settings.TestWindowWidth  = ActualWidth;
+            settings.TestWindowHeight = ActualHeight;
+        }
+        else
+        {
+            settings.TestWindowLeft   = RestoreBounds.Left;
+            settings.TestWindowTop    = RestoreBounds.Top;
+            settings.TestWindowWidth  = RestoreBounds.Width  > 0 ? RestoreBounds.Width  : ActualWidth;
+            settings.TestWindowHeight = RestoreBounds.Height > 0 ? RestoreBounds.Height : ActualHeight;
+        }
+
         await _settingsRepo.SaveAsync(settings);
     }
 }

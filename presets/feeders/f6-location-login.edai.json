@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340006",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Feeder — Login Location",
+    "description": "Stores the starting system and station (if docked) into session on the Location event (fires at game load). Used by session-context configs. No output.",
+    "categoryName": "Feeders",
+    "isEnabled": true,
+    "triggerEvent": "Location",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On Location: stores login system and docked station (if any) into session; removes current_station when not docked.\nvar system = Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"\";\nvar docked = Trigger?[\"Docked\"]?.GetValue<bool>() ?? false;\nvar stationName = Trigger?[\"StationName\"]?.GetValue<string>() ?? \"\";\n\nSetSession(\"session_start_system\", JsonValue.Create(system));\nSetSession(\"current_system\", JsonValue.Create(system));\n\nif (docked && !string.IsNullOrEmpty(stationName))\n    SetSession(\"current_station\", JsonValue.Create(stationName));\nelse\n    DeleteSession(\"current_station\");",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

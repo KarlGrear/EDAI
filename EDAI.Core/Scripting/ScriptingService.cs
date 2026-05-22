@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using EDAI.Core.Interfaces;
+using EDAI.Core.Models;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Scripting;
@@ -17,6 +18,7 @@ public sealed class ScriptingService : IScriptingService
     private readonly ILogger<ScriptingService> _logger;
 
     private volatile ScriptingPermissions _permissions = new();
+    private volatile IReadOnlyList<GlobalScriptModel> _globalScripts = [];
 
     // Lazy<runner?> — null means compilation failed; cached so each unique script compiles once.
     private readonly ConcurrentDictionary<string, Lazy<ScriptRunner<bool>?>> _conditionCache = new();
@@ -32,6 +34,13 @@ public sealed class ScriptingService : IScriptingService
         _permissions = permissions;
         _conditionCache.Clear();
         _processCache.Clear();
+    }
+
+    public void UpdateGlobalScripts(IReadOnlyList<GlobalScriptModel> globals)
+    {
+        _globalScripts = globals;
+        // Cache keys include the assembled (globals-injected) script text, so stale
+        // entries are naturally orphaned — no explicit clear needed.
     }
 
     public IReadOnlyList<string> ValidateScript(string script)
@@ -75,12 +84,13 @@ public sealed class ScriptingService : IScriptingService
             return false;
         }
 
-        var key  = CacheKey(script);
+        var assembled = GlobalScriptInjector.Assemble(script, _globalScripts);
+        var key  = CacheKey(assembled);
         var lazy = _conditionCache.GetOrAdd(key, _ => new Lazy<ScriptRunner<bool>?>(() =>
         {
             try
             {
-                var compiled = CSharpScript.Create<bool>(script, BuildOptions(), typeof(ScriptGlobals));
+                var compiled = CSharpScript.Create<bool>(assembled, BuildOptions(), typeof(ScriptGlobals));
                 return compiled.CreateDelegate();
             }
             catch (CompilationErrorException ex)
@@ -117,12 +127,13 @@ public sealed class ScriptingService : IScriptingService
             return globals.Result;
         }
 
-        var key  = CacheKey(script);
+        var assembled = GlobalScriptInjector.Assemble(script, _globalScripts);
+        var key  = CacheKey(assembled);
         var lazy = _processCache.GetOrAdd(key, _ => new Lazy<ScriptRunner<object?>?>(() =>
         {
             try
             {
-                var compiled = CSharpScript.Create(script, BuildOptions(), typeof(ScriptGlobals));
+                var compiled = CSharpScript.Create(assembled, BuildOptions(), typeof(ScriptGlobals));
                 return compiled.CreateDelegate();
             }
             catch (CompilationErrorException ex)
@@ -159,7 +170,8 @@ public sealed class ScriptingService : IScriptingService
         if (violations.Count > 0)
             throw new InvalidOperationException("Security violations:\n" + string.Join("\n", violations));
 
-        var options = BuildOptions();
+        var assembled = GlobalScriptInjector.Assemble(script, _globalScripts);
+        var options   = BuildOptions();
 
         var consoleCapture = new StringWriter();
         var previousOut    = Console.Out;
@@ -169,13 +181,13 @@ public sealed class ScriptingService : IScriptingService
             string result;
             if (isProcessScript)
             {
-                await CSharpScript.RunAsync(script, options, globals, typeof(ScriptGlobals), ct)
+                await CSharpScript.RunAsync(assembled, options, globals, typeof(ScriptGlobals), ct)
                     .ConfigureAwait(false);
                 result = globals.Result.ToJson();
             }
             else
             {
-                var state = await CSharpScript.RunAsync<bool>(script, options, globals, typeof(ScriptGlobals), ct)
+                var state = await CSharpScript.RunAsync<bool>(assembled, options, globals, typeof(ScriptGlobals), ct)
                     .ConfigureAwait(false);
                 result = state.ReturnValue ? "true" : "false";
             }
@@ -185,6 +197,49 @@ public sealed class ScriptingService : IScriptingService
                 result += "\n\n--- Console Output ---\n" + captured.TrimEnd();
 
             return result;
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+        }
+    }
+
+    public async Task<string> RunGlobalTestAsync(
+        string classSource, string testExpression, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(classSource))
+            return "No script to run.";
+        if (string.IsNullOrWhiteSpace(testExpression))
+            return "Enter a test expression above.";
+
+        var violations = ValidateScript(classSource);
+        if (violations.Count > 0)
+            throw new InvalidOperationException("Security violations:\n" + string.Join("\n", violations));
+
+        // Wrap expression: define the class, then evaluate the expression and capture the result
+        var assembled = $"""
+            {classSource.TrimEnd()}
+
+            var __result = {testExpression.TrimEnd().TrimEnd(';')};
+            Result.Display = __result?.ToString() ?? "(null)";
+            """;
+
+        var options = BuildOptions();
+        var globals = new ScriptGlobals(null!);
+
+        var consoleCapture = new StringWriter();
+        var previousOut    = Console.Out;
+        Console.SetOut(consoleCapture);
+        try
+        {
+            await CSharpScript.RunAsync(assembled, options, globals, typeof(ScriptGlobals), ct)
+                .ConfigureAwait(false);
+
+            var output = globals.Result.Display ?? "(null)";
+            var captured = consoleCapture.ToString();
+            if (!string.IsNullOrEmpty(captured))
+                output += "\n\n--- Console Output ---\n" + captured.TrimEnd();
+            return output;
         }
         finally
         {

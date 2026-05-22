@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340048",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Systems Shutdown",
+    "description": "Fires on the SystemsShutdown event (EMP, shut-down missile, or similar). Brief critical alert before systems go quiet.",
+    "categoryName": "Combat",
+    "isEnabled": true,
+    "triggerEvent": "SystemsShutdown",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On SystemsShutdown: fixed shutdown message for EMP and shut-down missile events.\nResult.Announcement = \"Ship systems offline. All functions compromised. Rebooting.\";\nResult.Display = \"SYSTEMS SHUTDOWN\";",
+    "prompt": "",
+    "displayTitle": true,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 25,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -10,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": true
+  }
+}

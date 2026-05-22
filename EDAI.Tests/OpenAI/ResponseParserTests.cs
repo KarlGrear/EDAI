@@ -2,192 +2,131 @@ namespace EDAI.Tests.OpenAI;
 
 public sealed class ResponseParserTests
 {
-    private static ResponseParser MakeParser(Func<string, string?>? auxProvider = null)
-    {
-        var auxReader = new Mock<IJournalAuxFileReader>();
-        auxReader.Setup(a => a.Read(It.IsAny<string>()))
-                 .Returns<string>(id => auxProvider?.Invoke(id));
-        return new ResponseParser(auxReader.Object, NullLogger<ResponseParser>.Instance);
-    }
-
-    private static EventConfigurationModel BasicConfig => new() { Title = "Test" };
+    private static ResponseParser MakeParser()
+        => new(NullLogger<ResponseParser>.Instance);
 
     [Fact]
-    public void Parse_ValidJson_ExtractsStringFields()
+    public void Parse_ValidJson_ExtractsDisplayAndAnnouncement()
     {
         var parser = MakeParser();
-        var result = parser.Parse("""{"threat_level":"High","system":"Sol"}""", BasicConfig);
+        var result = parser.Parse("""{"Display":"Hello","Announcement":"Hi there"}""");
 
-        Assert.Equal("High", result.Fields["threat_level"]);
-        Assert.Equal("Sol", result.Fields["system"]);
+        Assert.Equal("Hello", result.DisplayedOutput);
+        Assert.Equal("Hi there", result.AnnouncedOutput);
     }
 
     [Fact]
-    public void Parse_NumericFieldValue_ExtractedAsString()
+    public void Parse_CaseInsensitiveKeys_DisplayAndAnnouncement()
     {
         var parser = MakeParser();
-        var result = parser.Parse("""{"score":42}""", BasicConfig);
-        Assert.Equal("42", result.Fields["score"]);
+        var result = parser.Parse("""{"display":"shown","announcement":"spoken"}""");
+
+        Assert.Equal("shown", result.DisplayedOutput);
+        Assert.Equal("spoken", result.AnnouncedOutput);
     }
 
     [Fact]
-    public void Parse_BooleanFieldValue_ExtractedAsString()
+    public void Parse_NullRawJson_ReturnsEmptyResponse()
     {
-        var parser = MakeParser();
-        var result = parser.Parse("""{"active":true}""", BasicConfig);
-        // JsonElement.ToString() for boolean values returns PascalCase ("True"/"False")
-        Assert.Equal("True", result.Fields["active"]);
-    }
-
-    [Fact]
-    public void Parse_NullRawJson_EmptyFields()
-    {
-        var parser = MakeParser();
-        var result = parser.Parse(null, BasicConfig);
-        Assert.Empty(result.Fields);
-    }
-
-    [Fact]
-    public void Parse_EmptyRawJson_EmptyFields()
-    {
-        var parser = MakeParser();
-        var result = parser.Parse("", BasicConfig);
-        Assert.Empty(result.Fields);
-    }
-
-    [Fact]
-    public void Parse_WhitespaceRawJson_EmptyFields()
-    {
-        var parser = MakeParser();
-        var result = parser.Parse("   ", BasicConfig);
-        Assert.Empty(result.Fields);
-    }
-
-    [Fact]
-    public void Parse_MalformedJson_EmptyFields()
-    {
-        var parser = MakeParser();
-        var result = parser.Parse("{bad json", BasicConfig);
-        Assert.Empty(result.Fields);
-    }
-
-    [Fact]
-    public void Parse_FieldLookup_IsCaseInsensitive()
-    {
-        var parser = MakeParser();
-        var result = parser.Parse("""{"ThreatLevel":"High"}""", BasicConfig);
-
-        Assert.True(result.Fields.ContainsKey("threatlevel"));
-        Assert.Equal("High", result.Fields["THREATLEVEL"]);
-    }
-
-    [Fact]
-    public void Parse_NoDisplayFields_DisplayedOutputIsNull()
-    {
-        var parser = MakeParser();
-        var result = parser.Parse("""{"threat_level":"High"}""", BasicConfig);
+        var result = MakeParser().Parse(null);
         Assert.Null(result.DisplayedOutput);
-    }
-
-    [Fact]
-    public void Parse_NoAnnounceFields_AnnouncedOutputIsNull()
-    {
-        var parser = MakeParser();
-        var result = parser.Parse("""{"threat_level":"High"}""", BasicConfig);
         Assert.Null(result.AnnouncedOutput);
     }
 
     [Fact]
-    public void Parse_DisplayFieldsSet_BuildsDisplayedOutput()
+    public void Parse_EmptyRawJson_ReturnsEmptyResponse()
     {
-        var parser = MakeParser();
-        var config = new EventConfigurationModel
-        {
-            Title = "Test",
-            DisplayFields = ["Threat: |result.threat_level|"],
-        };
-
-        var result = parser.Parse("""{"threat_level":"High"}""", config,
-            """{"event":"FSDJump"}""");
-
-        Assert.Equal("Threat: High", result.DisplayedOutput);
+        var result = MakeParser().Parse("");
+        Assert.Null(result.DisplayedOutput);
+        Assert.Null(result.AnnouncedOutput);
     }
 
     [Fact]
-    public void Parse_AnnounceFieldsSet_BuildsAnnouncedOutput()
+    public void Parse_WhitespaceRawJson_ReturnsEmptyResponse()
     {
-        var parser = MakeParser();
-        var config = new EventConfigurationModel
-        {
-            Title = "Test",
-            AnnounceFields = ["Threat level is |result.threat_level|"],
-        };
-
-        var result = parser.Parse("""{"threat_level":"High"}""", config,
-            """{"event":"FSDJump"}""");
-
-        Assert.Equal("Threat level is High", result.AnnouncedOutput);
+        var result = MakeParser().Parse("   ");
+        Assert.Null(result.DisplayedOutput);
+        Assert.Null(result.AnnouncedOutput);
     }
 
     [Fact]
-    public void Parse_MultipleDisplayFields_JoinedWithNewline()
+    public void Parse_MalformedJson_ReturnsEmptyResponse()
     {
-        var parser = MakeParser();
-        var config = new EventConfigurationModel
-        {
-            Title = "Test",
-            DisplayFields = ["Line 1: |result.field1|", "Line 2: |result.field2|"],
-        };
-
-        var result = parser.Parse("""{"field1":"A","field2":"B"}""", config);
-
-        Assert.Equal($"Line 1: A{Environment.NewLine}Line 2: B", result.DisplayedOutput);
+        var result = MakeParser().Parse("{bad json");
+        Assert.Null(result.DisplayedOutput);
+        Assert.Null(result.AnnouncedOutput);
     }
 
     [Fact]
-    public void Parse_DisplayFieldWithBlankOutput_SkippedInJoin()
+    public void Parse_OnlyDisplay_AnnouncementIsNull()
     {
-        var parser = MakeParser();
-        var config = new EventConfigurationModel
-        {
-            Title = "Test",
-            DisplayFields = ["   ", "Line 2: |result.field2|"],
-        };
-
-        var result = parser.Parse("""{"field2":"B"}""", config);
-
-        Assert.Equal("Line 2: B", result.DisplayedOutput);
+        var result = MakeParser().Parse("""{"Display":"Hello"}""");
+        Assert.Equal("Hello", result.DisplayedOutput);
+        Assert.Null(result.AnnouncedOutput);
     }
 
     [Fact]
-    public void Parse_TriggerTokenInDisplayField_Resolved()
+    public void Parse_OnlyAnnouncement_DisplayIsNull()
     {
-        var parser = MakeParser();
-        var config = new EventConfigurationModel
-        {
-            Title = "Test",
-            DisplayFields = ["Jumped to |trigger.StarSystem|"],
-        };
-
-        var result = parser.Parse(null, config,
-            """{"event":"FSDJump","StarSystem":"Sol"}""");
-
-        Assert.Equal("Jumped to Sol", result.DisplayedOutput);
+        var result = MakeParser().Parse("""{"Announcement":"Spoken"}""");
+        Assert.Null(result.DisplayedOutput);
+        Assert.Equal("Spoken", result.AnnouncedOutput);
     }
 
     [Fact]
-    public void Parse_SecondaryJsonPassedThrough_TemplateResolved()
+    public void Parse_EmptyStringDisplayField_TreatedAsNull()
     {
-        var parser = MakeParser();
-        var config = new EventConfigurationModel
-        {
-            Title = "Test",
-            DisplayFields = ["Count: |count(secondary)|"],
-        };
+        var result = MakeParser().Parse("""{"Display":"","Announcement":"Hello"}""");
+        Assert.Null(result.DisplayedOutput);
+        Assert.Equal("Hello", result.AnnouncedOutput);
+    }
 
-        var result = parser.Parse(null, config, null,
-            """[{"event":"Scan"},{"event":"Docked"}]""");
+    [Fact]
+    public void Parse_EmptyStringAnnouncementField_TreatedAsNull()
+    {
+        var result = MakeParser().Parse("""{"Display":"Hello","Announcement":""}""");
+        Assert.Equal("Hello", result.DisplayedOutput);
+        Assert.Null(result.AnnouncedOutput);
+    }
 
-        Assert.Equal("Count: 2", result.DisplayedOutput);
+    [Fact]
+    public void Parse_NonStringFieldValues_Ignored()
+    {
+        var result = MakeParser().Parse("""{"Display":"Hello","score":42,"active":true}""");
+        Assert.Equal("Hello", result.DisplayedOutput);
+        Assert.Null(result.AnnouncedOutput);
+    }
+
+    [Fact]
+    public void Parse_ExtraUnknownFields_DoNotAffectResult()
+    {
+        var result = MakeParser().Parse("""{"Display":"Hi","Announcement":"Hey","extra":"ignored"}""");
+        Assert.Equal("Hi", result.DisplayedOutput);
+        Assert.Equal("Hey", result.AnnouncedOutput);
+    }
+
+    [Fact]
+    public void Parse_MarkdownJsonCodeFence_Stripped()
+    {
+        var raw = "```json\n{\"Display\":\"Hello\",\"Announcement\":\"Hi\"}\n```";
+        var result = MakeParser().Parse(raw);
+        Assert.Equal("Hello", result.DisplayedOutput);
+        Assert.Equal("Hi", result.AnnouncedOutput);
+    }
+
+    [Fact]
+    public void Parse_MarkdownPlainCodeFence_Stripped()
+    {
+        var raw = "```\n{\"Display\":\"Hello\"}\n```";
+        var result = MakeParser().Parse(raw);
+        Assert.Equal("Hello", result.DisplayedOutput);
+    }
+
+    [Fact]
+    public void Parse_MarkdownCodeFenceWithWhitespace_Stripped()
+    {
+        var raw = "  ```json\n  {\"Display\":\"Hello\"}\n  ```  ";
+        var result = MakeParser().Parse(raw);
+        Assert.Equal("Hello", result.DisplayedOutput);
     }
 }

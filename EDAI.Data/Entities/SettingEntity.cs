@@ -4,6 +4,7 @@ public sealed class SettingEntity
 {
     public int Id { get; set; }
     public string? OpenAiApiKeyEncrypted { get; set; }
+    public string? ClaudeApiKeyEncrypted { get; set; }
     public string OpenAiModel { get; set; } = "gpt-4o";
     public string? SystemPersona { get; set; }
     public string? TtsVoiceName { get; set; }
@@ -49,6 +50,12 @@ public sealed class SettingEntity
     public bool ScriptingAllowProcessExecution { get; set; }
     public bool ScriptingAllowReflection { get; set; }
     public bool PresetsImported { get; set; }
+    public bool PresetAutoImportEnabled { get; set; } = true;
+    public int ResponseLogRetentionLimit { get; set; } = 500;
+    public string PresetNewConfigBehavior { get; set; } = "Prompt";
+    public string PresetUpdatedConfigBehavior { get; set; } = "Prompt";
+    public bool TermsAccepted { get; set; }
+    public DateTime? TermsAcceptedAt { get; set; }
     public string? SyntaxComment        { get; set; }
     public string? SyntaxString         { get; set; }
     public string? SyntaxKeyword        { get; set; }

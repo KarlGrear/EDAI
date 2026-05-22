@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 namespace EDAI.UI.ViewModels;
 
 public sealed record TtsLanguageOption(string Display, string Locale);
+public sealed record PresetImportBehaviorOption(string Display, PresetImportBehavior Value);
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
@@ -31,13 +32,28 @@ public sealed partial class SettingsViewModel : ObservableObject
     // Set by the view to open the theme customization window.
     public Action? OpenThemeRequested { get; set; }
 
+    // Set by the view to immediately resize/reposition all open windows to their defaults.
+    public Action? ResetWindowsRequested { get; set; }
+
     // Captured on LoadAsync so Cancel can restore the composite to its pre-edit state.
     private string _originalProvider = CompositeTtsService.ProviderSapi;
 
-    // ── OpenAI ──────────────────────────────────────────────────────────────
-    [ObservableProperty] private string _openAiApiKey    = string.Empty;
-    [ObservableProperty] private string _openAiModel     = "gpt-4o";
-    [ObservableProperty] private string _systemPersona   = SettingsModel.DefaultSystemPersona;
+    // ── AI providers ────────────────────────────────────────────────────────
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AvailableAiModels))]
+    private string _openAiApiKey = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AvailableAiModels))]
+    private string _claudeApiKey = string.Empty;
+
+    [ObservableProperty] private string _openAiModel   = "gpt-4o";
+    [ObservableProperty] private string _systemPersona = SettingsModel.DefaultSystemPersona;
+
+    public IEnumerable<AiModelItem> AvailableAiModels =>
+        AiModelItem.All.Where(m =>
+            (m.Provider == "OpenAI" && !string.IsNullOrWhiteSpace(OpenAiApiKey)) ||
+            (m.Provider == "Claude" && !string.IsNullOrWhiteSpace(ClaudeApiKey)));
 
     // ── TTS engine ──────────────────────────────────────────────────────────
     [ObservableProperty]
@@ -87,6 +103,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _scriptingAllowProcessExecution;
     [ObservableProperty] private bool _scriptingAllowReflection;
 
+    // ── History retention ────────────────────────────────────────────────────
+    [ObservableProperty] private int _responseLogRetentionLimit = 500;
+
+    // ── Preset auto-import ───────────────────────────────────────────────────
+    [ObservableProperty] private bool _presetAutoImportEnabled = true;
+    [ObservableProperty] private PresetImportBehaviorOption? _selectedPresetNewBehavior;
+    [ObservableProperty] private PresetImportBehaviorOption? _selectedPresetUpdatedBehavior;
+
     // ── Collections ─────────────────────────────────────────────────────────
     public ObservableCollection<string> TtsEngines { get; } =
         ["Windows Speech (SAPI)", "Edge Neural Voices (Online)"];
@@ -101,11 +125,13 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<EdgeVoiceInfo> FilteredEdgeVoices { get; } = [];
 
-    public ObservableCollection<string> FontFamilies   { get; } = [];
-    public ObservableCollection<string> OpenAiModels   { get; } =
+    public ObservableCollection<string> FontFamilies { get; } = [];
+
+    public ObservableCollection<PresetImportBehaviorOption> PresetImportBehaviors { get; } =
     [
-        "gpt-5", "gpt-5-mini", "gpt-5-nano",
-        "gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "gpt-4", "gpt-3.5-turbo",
+        new("Never — don't prompt, don't import",    PresetImportBehavior.Never),
+        new("Automatic — don't prompt, always import", PresetImportBehavior.Automatic),
+        new("Prompt — ask for each one",               PresetImportBehavior.Prompt),
     ];
 
     public event EventHandler? CloseRequested;
@@ -145,6 +171,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var s = await _repo.GetAsync();
 
         OpenAiApiKey             = s.OpenAiApiKey ?? string.Empty;
+        ClaudeApiKey             = s.ClaudeApiKey ?? string.Empty;
         OpenAiModel              = s.OpenAiModel;
         SystemPersona            = s.SystemPersona;
         TtsEnabled               = s.TtsEnabled;
@@ -160,6 +187,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         ScriptingAllowNetwork          = s.ScriptingAllowNetwork;
         ScriptingAllowProcessExecution = s.ScriptingAllowProcessExecution;
         ScriptingAllowReflection       = s.ScriptingAllowReflection;
+
+        ResponseLogRetentionLimit = s.ResponseLogRetentionLimit > 0 ? s.ResponseLogRetentionLimit : 500;
+
+        PresetAutoImportEnabled      = s.PresetAutoImportEnabled;
+        SelectedPresetNewBehavior    = PresetImportBehaviors.FirstOrDefault(o => o.Value == s.PresetNewConfigBehavior)
+                                       ?? PresetImportBehaviors.Last();
+        SelectedPresetUpdatedBehavior = PresetImportBehaviors.FirstOrDefault(o => o.Value == s.PresetUpdatedConfigBehavior)
+                                        ?? PresetImportBehaviors.Last();
 
         // Engine
         _originalProvider   = s.TtsProvider;
@@ -250,12 +285,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         _tts.Enqueue("EDAI systems online, Commander.");
     }
 
-    [RelayCommand]
-    private async Task Save()
+    private async Task SaveCore()
     {
         var settings = await _repo.GetAsync();
 
         settings.OpenAiApiKey             = OpenAiApiKey;
+        settings.ClaudeApiKey             = ClaudeApiKey;
         settings.OpenAiModel              = OpenAiModel;
         settings.SystemPersona            = SystemPersona;
         settings.TtsEnabled               = TtsEnabled;
@@ -286,6 +321,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.ScriptingAllowProcessExecution = ScriptingAllowProcessExecution;
         settings.ScriptingAllowReflection       = ScriptingAllowReflection;
 
+        settings.ResponseLogRetentionLimit = ResponseLogRetentionLimit > 0 ? ResponseLogRetentionLimit : 500;
+
+        settings.PresetAutoImportEnabled     = PresetAutoImportEnabled;
+        settings.PresetNewConfigBehavior     = SelectedPresetNewBehavior?.Value     ?? PresetImportBehavior.Prompt;
+        settings.PresetUpdatedConfigBehavior = SelectedPresetUpdatedBehavior?.Value ?? PresetImportBehavior.Prompt;
+
         await _repo.SaveAsync(settings);
 
         _scriptingService.UpdatePermissions(new ScriptingPermissions
@@ -314,8 +355,17 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _journalOptions.Path = JournalPath;
         App.ApplyAppearance(settings);
+    }
+
+    [RelayCommand]
+    private async Task Save()
+    {
+        await SaveCore();
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
+
+    [RelayCommand]
+    private async Task Apply() => await SaveCore();
 
     [RelayCommand]
     private void BrowseJournalPath()
@@ -349,6 +399,36 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _sessionService.Clear();
         _logger.LogInformation("Session cleared.");
+    }
+
+    [RelayCommand]
+    private async Task ResetWindowPositions()
+    {
+        var confirmed = ShowConfirmation?.Invoke(
+            "This will reset all window sizes and positions to their defaults. Open windows are repositioned immediately. Continue?",
+            "Reset Window Positions") ?? false;
+        if (!confirmed) return;
+
+        var settings = await _repo.GetAsync();
+        settings.WindowLeft   = null;
+        settings.WindowTop    = null;
+        settings.WindowWidth  = 900;
+        settings.WindowHeight = 600;
+        settings.IsMaximized  = false;
+
+        settings.TestWindowLeft   = null;
+        settings.TestWindowTop    = null;
+        settings.TestWindowWidth  = 900;
+        settings.TestWindowHeight = 680;
+
+        settings.ScriptDesignerLeft   = null;
+        settings.ScriptDesignerTop    = null;
+        settings.ScriptDesignerWidth  = 960;
+        settings.ScriptDesignerHeight = 700;
+
+        await _repo.SaveAsync(settings);
+        ResetWindowsRequested?.Invoke();
+        _logger.LogInformation("Window positions reset to defaults.");
     }
 
     [RelayCommand]

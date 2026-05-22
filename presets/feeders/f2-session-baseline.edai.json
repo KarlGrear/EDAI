@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340002",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Feeder — Session Baseline",
+    "description": "Captures commander name, starting credits, starting fuel level, and initialises session counters (kills, earnings, exploration value) to zero on LoadGame. No output.",
+    "categoryName": "Feeders",
+    "isEnabled": true,
+    "triggerEvent": "LoadGame",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On LoadGame: initialises session with commander info, starting credits, fuel level, ship info, and zeroes all session counters.\nvar commander = Trigger?[\"Commander\"]?.GetValue<string>() ?? \"\";\nvar credits = Trigger?[\"Credits\"]?.GetValue<long>() ?? 0L;\nvar fuelLevel = Trigger?[\"FuelLevel\"]?.GetValue<double>() ?? 0.0;\nvar fuelCapacity = Trigger?[\"FuelCapacity\"]?.GetValue<double>() ?? 0.0;\nvar ship = Trigger?[\"Ship\"]?.GetValue<string>() ?? \"\";\nvar shipName = Trigger?[\"ShipName\"]?.GetValue<string>() ?? \"\";\n\nSetSession(\"session_commander\", JsonValue.Create(commander));\nSetSession(\"session_credits_start\", JsonValue.Create(credits));\nSetSession(\"session_credits_current\", JsonValue.Create(credits));\nSetSession(\"session_start_time\", JsonValue.Create(DateTime.UtcNow.ToString(\"o\")));\nSetSession(\"session_kills\", JsonValue.Create(0));\nSetSession(\"session_earnings\", JsonValue.Create(0L));\nSetSession(\"session_exploration_value\", JsonValue.Create(0L));\nSetSession(\"session_fuel_level\", JsonValue.Create(fuelLevel));\nSetSession(\"fss_announced_system\", JsonValue.Create(0L));\nSetSession(\"cargo_threshold_announced\", JsonValue.Create(0));\n\nif (fuelCapacity > 0)\n    SetSession(\"ship_fuel_capacity_main\", JsonValue.Create(fuelCapacity));\nif (!string.IsNullOrEmpty(ship))\n    SetSession(\"ship_type\", JsonValue.Create(ship));\nif (!string.IsNullOrEmpty(shipName))\n    SetSession(\"ship_name\", JsonValue.Create(shipName));",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

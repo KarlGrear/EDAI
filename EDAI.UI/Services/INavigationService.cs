@@ -10,5 +10,6 @@ public interface INavigationService
     void ShowScriptDesigner();
     void ShowTheme();
     void ShowAbout();
-    void ShowHistory();
+    void ShowTerms();
+    void ShowHistory(DateTime? scrollToTimestamp = null, string? scrollToEventType = null);
 }

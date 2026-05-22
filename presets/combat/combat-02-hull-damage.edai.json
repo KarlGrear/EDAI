@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340042",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Hull Damage Report",
+    "description": "Grades hull integrity into minor/significant/moderate/severe/critical and announces with appropriate urgency. Silent above 90% to avoid noise from glancing blows.",
+    "categoryName": "Combat",
+    "isEnabled": true,
+    "triggerEvent": "HullDamage",
+    "triggerConditionScript": "// Fires only when hull health drops below 90%; ignores glancing blows.\nvar health = Trigger?[\"Health\"]?.GetValue<double>() ?? 1.0;\nreturn health < 0.90;",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// Maps hull % to severity tiers (minor/significant/moderate/severe/critical) with escalating urgency messages.\nvar health = Trigger?[\"Health\"]?.GetValue<double>() ?? 1.0;\nvar pct = (int)(health * 100);\n\nstring severity, urgency;\nif (pct < 15) { severity = \"critical\"; urgency = \" Abandon ship protocols recommended.\"; }\nelse if (pct < 30) { severity = \"severe\"; urgency = \" Seek immediate repairs.\"; }\nelse if (pct < 50) { severity = \"moderate\"; urgency = \" Disengage and repair.\"; }\nelse if (pct < 75) { severity = \"significant\"; urgency = \"\"; }\nelse { severity = \"minor\"; urgency = \"\"; }\n\nResult.Announcement = $\"{char.ToUpper(severity[0]) + severity[1..]} hull damage. Integrity at {pct}%.{urgency}\";\nResult.Display = $\"Hull: {pct}% — {severity.ToUpper()}\";",
+    "prompt": "",
+    "displayTitle": true,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 20,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -10,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": true
+  }
+}

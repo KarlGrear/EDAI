@@ -11,23 +11,47 @@ public partial class EventConfigEditWindow : Window
     private readonly ISessionService _sessionService;
     private readonly ISettingsRepository _settingsRepo;
     private readonly ICodeSnippetRepository _codeSnippetRepo;
+    private readonly IGlobalScriptRepository _globalScriptRepo;
+    private readonly IEventConfigurationRepository _eventConfigRepo;
 
-    public EventConfigEditWindow(EventConfigEditViewModel viewModel, IScriptingService scriptingService, ISessionService sessionService, ISettingsRepository settingsRepo, ICodeSnippetRepository codeSnippetRepo)
+    public EventConfigEditWindow(
+        EventConfigEditViewModel viewModel,
+        IScriptingService scriptingService,
+        ISessionService sessionService,
+        ISettingsRepository settingsRepo,
+        ICodeSnippetRepository codeSnippetRepo,
+        IGlobalScriptRepository globalScriptRepo,
+        IEventConfigurationRepository eventConfigRepo)
     {
         _viewModel        = viewModel;
         _scriptingService = scriptingService;
         _sessionService   = sessionService;
         _settingsRepo     = settingsRepo;
         _codeSnippetRepo  = codeSnippetRepo;
+        _globalScriptRepo = globalScriptRepo;
+        _eventConfigRepo  = eventConfigRepo;
         DataContext       = viewModel;
         InitializeComponent();
         _viewModel.CloseRequested += (_, _) => Close();
 
         viewModel.OpenScriptDesigner = (isProcessScript, existingScript, testTriggerJson) =>
         {
-            var designerVm = new ScriptDesignerViewModel(_scriptingService, _sessionService);
-            var snippetsVm = new CodeSnippetsViewModel(_codeSnippetRepo);
+            var designerVm = new ScriptDesignerViewModel(
+                _scriptingService, _sessionService, _globalScriptRepo, _eventConfigRepo);
+            var snippetsVm = new CodeSnippetsViewModel(_codeSnippetRepo, _globalScriptRepo);
             designerVm.Setup(isProcessScript, existingScript, testTriggerJson);
+
+            // Apply button updates the parent form live without closing the designer
+            designerVm.OnApplyEventScript = (script, testJson) =>
+            {
+                if (isProcessScript)
+                    viewModel.ProcessScript = string.IsNullOrWhiteSpace(script) ? null : script;
+                else
+                    viewModel.TriggerConditionScript = string.IsNullOrWhiteSpace(script) ? null : script;
+                if (!string.IsNullOrWhiteSpace(testJson))
+                    viewModel.TestTriggerJson = testJson;
+            };
+
             var window = new ScriptDesignerWindow(designerVm, snippetsVm, _settingsRepo) { Owner = this };
             if (window.ShowDialog() == true)
                 return (window.ResultScript, window.ResultTestJson);

@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340065",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Mission Failed",
+    "description": "Resigned alert when a mission fails. Announces the mission name.",
+    "categoryName": "Station",
+    "isEnabled": true,
+    "triggerEvent": "MissionFailed",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On MissionFailed: announces mission failure using localised mission name.\nvar missionName = Trigger?[\"LocalisedName\"]?.GetValue<string>()\n    ?? Trigger?[\"Name\"]?.GetValue<string>()\n    ?? \"Mission\";\nResult.Announcement = $\"Mission failed: {missionName}.\";\nResult.Display = $\"Mission Failed\\n{missionName}\";",
+    "prompt": "",
+    "displayTitle": true,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": -5,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -5,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

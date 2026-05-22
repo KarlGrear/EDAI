@@ -1,61 +1,59 @@
 using System.Text.Json;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
-using EDAI.Core.Pipeline;
 using Microsoft.Extensions.Logging;
 
 namespace EDAI.Core.OpenAI;
 
 public sealed class ResponseParser : IResponseParser
 {
-    private readonly IJournalAuxFileReader _auxReader;
     private readonly ILogger<ResponseParser> _logger;
 
-    public ResponseParser(IJournalAuxFileReader auxReader, ILogger<ResponseParser> logger)
+    public ResponseParser(ILogger<ResponseParser> logger)
     {
-        _auxReader = auxReader;
-        _logger    = logger;
+        _logger = logger;
     }
 
-    public AiResponse Parse(string? rawJson, EventConfigurationModel config, string? triggerJson = null, string? secondaryJson = null)
+    public AiResponse Parse(string? rawJson)
     {
-        Dictionary<string, string> fields = new(StringComparer.OrdinalIgnoreCase);
+        var response = new AiResponse();
 
-        if (!string.IsNullOrWhiteSpace(rawJson))
+        if (string.IsNullOrWhiteSpace(rawJson))
+            return response;
+
+        var json = StripMarkdownCodeFence(rawJson);
+
+        try
         {
-            try
+            using var doc = JsonDocument.Parse(json);
+            foreach (var prop in doc.RootElement.EnumerateObject())
             {
-                using var doc = JsonDocument.Parse(rawJson);
-                foreach (var prop in doc.RootElement.EnumerateObject())
-                {
-                    var value = prop.Value.ValueKind == JsonValueKind.String
-                        ? prop.Value.GetString() ?? string.Empty
-                        : prop.Value.ToString();
-                    fields[prop.Name] = value;
-                }
-            }
-            catch (JsonException ex)
-            {
-                _logger.LogWarning(ex, "Failed to parse AI response JSON");
+                if (prop.Value.ValueKind != JsonValueKind.String) continue;
+                var value = prop.Value.GetString();
+                if (string.IsNullOrEmpty(value)) continue;
+
+                if (prop.Name.Equals("Display", StringComparison.OrdinalIgnoreCase))
+                    response.DisplayedOutput = value;
+                else if (prop.Name.Equals("Announcement", StringComparison.OrdinalIgnoreCase))
+                    response.AnnouncedOutput = value;
             }
         }
-
-        var response = new AiResponse { Fields = fields };
-
-        if (config.DisplayFields.Count > 0)
-            response.DisplayedOutput = ApplyTemplates(config.DisplayFields, triggerJson, rawJson, secondaryJson);
-
-        if (config.AnnounceFields.Count > 0)
-            response.AnnouncedOutput = ApplyTemplates(config.AnnounceFields, triggerJson, rawJson, secondaryJson);
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Failed to parse AI response JSON");
+        }
 
         return response;
     }
 
-    private string ApplyTemplates(IList<string> templates, string? triggerJson, string? resultJson, string? secondaryJson)
+    private static string StripMarkdownCodeFence(string raw)
     {
-        var lines = templates
-            .Select(t => TemplateEngine.Apply(t, triggerJson, resultJson, _auxReader.Read, secondaryJson))
-            .Where(l => !string.IsNullOrWhiteSpace(l));
-        return string.Join(Environment.NewLine, lines);
+        var trimmed = raw.Trim();
+        if (!trimmed.StartsWith("```")) return raw;
+        var firstNewline = trimmed.IndexOf('\n');
+        if (firstNewline < 0) return raw;
+        var body = trimmed[(firstNewline + 1)..];
+        var closingFence = body.LastIndexOf("```");
+        return closingFence >= 0 ? body[..closingFence].Trim() : body.Trim();
     }
 }

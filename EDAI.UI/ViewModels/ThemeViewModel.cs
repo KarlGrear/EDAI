@@ -104,6 +104,13 @@ public sealed partial class ThemeViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task Apply()
+    {
+        await _repo.SaveAsync(_preview);
+        _original = CopySettings(_preview);
+    }
+
+    [RelayCommand]
     private async Task Save()
     {
         await _repo.SaveAsync(_preview);

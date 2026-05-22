@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
 using EDAI.Data.Entities;
@@ -40,12 +41,23 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
         return entity is not null ? ToModel(entity) : null;
     }
 
+    public async Task<EventConfigurationModel?> GetByPipelineIdAsync(Guid pipelineId)
+    {
+        await using var context = await _factory.CreateDbContextAsync();
+        var entity = await context.EventConfigurations
+            .Include(e => e.Category)
+            .FirstOrDefaultAsync(e => e.PipelineId == pipelineId);
+        return entity is not null ? ToModel(entity) : null;
+    }
+
     public async Task<EventConfigurationModel> AddAsync(EventConfigurationModel model)
     {
         await using var context = await _factory.CreateDbContextAsync();
         var entity = ToEntity(model);
         entity.CreatedAt = DateTime.UtcNow;
         entity.UpdatedAt = DateTime.UtcNow;
+        if (entity.PipelineId == Guid.Empty) entity.PipelineId = Guid.NewGuid();
+        if (entity.LastModified == default) entity.LastModified = DateTime.UtcNow;
         context.EventConfigurations.Add(entity);
         await context.SaveChangesAsync();
         return await GetByIdAsync(entity.Id) ?? ToModel(entity);
@@ -58,6 +70,7 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
             ?? throw new InvalidOperationException($"EventConfiguration {model.Id} not found.");
         ApplyToEntity(model, entity);
         entity.UpdatedAt = DateTime.UtcNow;
+        // LastModified is set from model via ApplyToEntity — caller controls whether it's UtcNow or a preserved import timestamp
         await context.SaveChangesAsync();
     }
 
@@ -88,36 +101,42 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
 
     private static EventConfigurationModel ToModel(EventConfigurationEntity e) => new()
     {
-        Id = e.Id,
-        Title = e.Title,
-        Description = e.Description,
-        CategoryId = e.CategoryId,
-        CategoryName = e.Category?.Name,
-        IsEnabled = e.IsEnabled,
-        TriggeringEvents = e.TriggeringEvents,
-        SecondaryEvents = e.SecondaryEvents,
-        SecondaryWaitTimeMs = e.SecondaryWaitTimeMs,
-        Prompt = e.Prompt,
-        ExpectedResultsSchema = e.ExpectedResultsSchema,
-        DisplayTitle = e.DisplayTitle,
-        AnnounceTitle = e.AnnounceTitle,
-        DisplayFields = e.DisplayFields,
-        AnnounceFields = e.AnnounceFields,
-        ShowTrayNotification = e.ShowTrayNotification,
-        SendToAi = e.SendToAi,
-        ProcessingType = Enum.TryParse<ScriptProcessingType>(e.ProcessingType, out var pt) ? pt : ScriptProcessingType.None,
-        ProcessScript = e.ProcessScript,
-        ModelOverride = e.ModelOverride,
-        TestTriggerJson = e.TestTriggerJson,
-        TriggerCondition = e.TriggerCondition,
+        Id                     = e.Id,
+        Title                  = e.Title,
+        Description            = e.Description,
+        CategoryId             = e.CategoryId,
+        CategoryName           = e.Category?.Name,
+        IsEnabled              = e.IsEnabled,
+        TriggerEvent           = e.TriggerEvent,
+        Prompt                 = e.Prompt,
+        DisplayTitle           = e.DisplayTitle,
+        AnnounceTitle          = e.AnnounceTitle,
+        ShowTrayNotification   = e.ShowTrayNotification,
+        ProcessingType         = Enum.TryParse<ScriptProcessingType>(e.ProcessingType, out var pt) ? pt : ScriptProcessingType.None,
+        ProcessScript          = e.ProcessScript,
+        ModelOverride          = e.ModelOverride,
+        TestTriggerJson        = e.TestTriggerJson,
         TriggerConditionScript = e.TriggerConditionScript,
-        DisplayCondition = e.DisplayCondition,
-        DisplayConditionScript = e.DisplayConditionScript,
-        AnnounceCondition = e.AnnounceCondition,
-        AnnounceConditionScript = e.AnnounceConditionScript,
-        TriggerTimeoutMs = e.TriggerTimeoutMs,
-        CreatedAt = e.CreatedAt,
-        UpdatedAt = e.UpdatedAt,
+        TriggerTimeoutMs       = e.TriggerTimeoutMs,
+        TtsVoiceMode           = Enum.TryParse<TtsVoiceMode>(e.TtsVoiceMode, out var vm) ? vm : TtsVoiceMode.SystemDefault,
+        TtsVoiceOverride       = e.TtsVoiceOverride,
+        TtsRateBase            = e.TtsRateBase,
+        TtsRateVariability     = e.TtsRateVariability,
+        TtsPitchBase           = e.TtsPitchBase,
+        TtsPitchVariability    = e.TtsPitchVariability,
+        AiIncludeStatus        = e.AiIncludeStatus,
+        AiIncludeNavRoute      = e.AiIncludeNavRoute,
+        AiIncludeMarket        = e.AiIncludeMarket,
+        AiIncludeOutfitting    = e.AiIncludeOutfitting,
+        AiIncludeShipyard      = e.AiIncludeShipyard,
+        AiIncludeShipLocker    = e.AiIncludeShipLocker,
+        AiIncludeModulesInfo   = e.AiIncludeModulesInfo,
+        AiSessionKeys          = ParseStringList(e.AiSessionKeys),
+        Priority               = Enum.TryParse<AnnouncementPriority>(e.Priority, out var pri) ? pri : AnnouncementPriority.Low,
+        PipelineId             = e.PipelineId,
+        LastModified           = e.LastModified,
+        CreatedAt              = e.CreatedAt,
+        UpdatedAt              = e.UpdatedAt,
     };
 
     private static EventConfigurationEntity ToEntity(EventConfigurationModel m)
@@ -129,31 +148,47 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
 
     private static void ApplyToEntity(EventConfigurationModel m, EventConfigurationEntity e)
     {
-        e.Title = m.Title;
-        e.Description = m.Description;
-        e.CategoryId = m.CategoryId;
-        e.IsEnabled = m.IsEnabled;
-        e.TriggeringEvents = [.. m.TriggeringEvents];
-        e.SecondaryEvents = [.. m.SecondaryEvents];
-        e.SecondaryWaitTimeMs = m.SecondaryWaitTimeMs;
-        e.Prompt = m.Prompt;
-        e.ExpectedResultsSchema = m.ExpectedResultsSchema;
-        e.DisplayTitle = m.DisplayTitle;
-        e.AnnounceTitle = m.AnnounceTitle;
-        e.DisplayFields = [.. m.DisplayFields];
-        e.AnnounceFields = [.. m.AnnounceFields];
-        e.ShowTrayNotification = m.ShowTrayNotification;
-        e.SendToAi = m.SendToAi;
-        e.ProcessingType = m.ProcessingType.ToString();
-        e.ProcessScript = m.ProcessScript;
-        e.ModelOverride = m.ModelOverride;
-        e.TestTriggerJson = m.TestTriggerJson;
-        e.TriggerCondition = m.TriggerCondition;
+        e.Title                  = m.Title;
+        e.Description            = m.Description;
+        e.CategoryId             = m.CategoryId;
+        e.IsEnabled              = m.IsEnabled;
+        e.TriggerEvent           = m.TriggerEvent;
+        e.Prompt                 = m.Prompt;
+        e.DisplayTitle           = m.DisplayTitle;
+        e.AnnounceTitle          = m.AnnounceTitle;
+        e.ShowTrayNotification   = m.ShowTrayNotification;
+        e.ProcessingType         = m.ProcessingType.ToString();
+        e.ProcessScript          = m.ProcessScript;
+        e.ModelOverride          = m.ModelOverride;
+        e.TestTriggerJson        = m.TestTriggerJson;
         e.TriggerConditionScript = m.TriggerConditionScript;
-        e.DisplayCondition = m.DisplayCondition;
-        e.DisplayConditionScript = m.DisplayConditionScript;
-        e.AnnounceCondition = m.AnnounceCondition;
-        e.AnnounceConditionScript = m.AnnounceConditionScript;
-        e.TriggerTimeoutMs = m.TriggerTimeoutMs;
+        e.TriggerTimeoutMs       = m.TriggerTimeoutMs;
+        e.TtsVoiceMode           = m.TtsVoiceMode.ToString();
+        e.TtsVoiceOverride       = m.TtsVoiceOverride;
+        e.TtsRateBase            = m.TtsRateBase;
+        e.TtsRateVariability     = m.TtsRateVariability;
+        e.TtsPitchBase           = m.TtsPitchBase;
+        e.TtsPitchVariability    = m.TtsPitchVariability;
+        e.AiIncludeStatus        = m.AiIncludeStatus;
+        e.AiIncludeNavRoute      = m.AiIncludeNavRoute;
+        e.AiIncludeMarket        = m.AiIncludeMarket;
+        e.AiIncludeOutfitting    = m.AiIncludeOutfitting;
+        e.AiIncludeShipyard      = m.AiIncludeShipyard;
+        e.AiIncludeShipLocker    = m.AiIncludeShipLocker;
+        e.AiIncludeModulesInfo   = m.AiIncludeModulesInfo;
+        e.AiSessionKeys          = SerializeStringList(m.AiSessionKeys);
+        e.Priority               = m.Priority.ToString();
+        e.PipelineId             = m.PipelineId;
+        e.LastModified           = m.LastModified;
     }
+
+    private static List<string> ParseStringList(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<List<string>>(json) ?? []; }
+        catch { return []; }
+    }
+
+    private static string? SerializeStringList(List<string> list)
+        => list.Count == 0 ? null : JsonSerializer.Serialize(list);
 }

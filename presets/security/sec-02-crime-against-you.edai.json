@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340052",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Crime Committed Against You",
+    "description": "Announces when another player or NPC commits a crime against you, including the offender name, crime type, and any bounty or fine issued.",
+    "categoryName": "Security",
+    "isEnabled": true,
+    "triggerEvent": "CrimeVictim",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On CrimeVictim: maps raw crime type to readable description; appends bounty or fine amount.\nvar offender = Trigger?[\"Offender\"]?.GetValue<string>() ?? \"Unknown\";\nvar crimeType = Trigger?[\"CrimeType\"]?.GetValue<string>() ?? \"crime\";\nvar bounty = Trigger?[\"Bounty\"]?.GetValue<long>() ?? 0L;\nvar fine = Trigger?[\"Fine\"]?.GetValue<long>() ?? 0L;\n\nvar crimeDesc = crimeType switch\n{\n    \"assault\" => \"assault\",\n    \"murder\" => \"murder\",\n    \"piracy\" => \"piracy\",\n    \"interdiction\" => \"illegal interdiction\",\n    \"collidedAtSpeedInNoFireZone\" => \"collision in no-fire zone\",\n    _ => crimeType.Replace(\"_\", \" \")\n};\n\nvar penalty = bounty > 0\n    ? $\" {bounty:N0} credit bounty issued.\"\n    : fine > 0 ? $\" {fine:N0} credit fine issued.\" : \"\";\n\nResult.Announcement = $\"Commander {offender} has committed {crimeDesc} against you.{penalty}\";\nResult.Display = $\"Crime: {crimeDesc}\\nOffender: {offender}\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 10,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -5,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": true
+  }
+}

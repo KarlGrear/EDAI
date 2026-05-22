@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340025",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "FSS Near Complete",
+    "description": "Nudges you to finish the FSS scan when progress hits 90%+. Uses the system address to fire once per system only, not once per scan tick. Requires f2-session-baseline to initialise the suppression key.",
+    "categoryName": "Scanning",
+    "isEnabled": true,
+    "triggerEvent": "FSSDiscoveryScan",
+    "triggerConditionScript": "// Fires at 90–99% FSS progress; uses SystemAddress in session to suppress re-announcement within the same system.\nvar progress = Trigger?[\"Progress\"]?.GetValue<double>() ?? 0.0;\nif (progress < 0.9 || progress >= 1.0) return false;\nvar sysAddr = Trigger?[\"SystemAddress\"]?.GetValue<long>() ?? 0L;\nvar lastSysAddr = Session?[\"fss_announced_system\"]?.GetValue<long>() ?? 0L;\nreturn sysAddr != lastSysAddr;",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// Stores current system address to prevent repeat announcements, then reports FSS progress % and body count.\nvar progress = Trigger?[\"Progress\"]?.GetValue<double>() ?? 0.0;\nvar bodyCount = Trigger?[\"BodyCount\"]?.GetValue<int>() ?? 0;\nvar pct = (int)(progress * 100);\nvar sysAddr = Trigger?[\"SystemAddress\"]?.GetValue<long>() ?? 0L;\nSetSession(\"fss_announced_system\", JsonValue.Create(sysAddr));\nResult.Announcement = $\"System scan {pct}% complete. {bodyCount} bodies detected. Keep going.\";\nResult.Display = $\"FSS: {pct}%\\n{bodyCount} bodies\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

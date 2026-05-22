@@ -41,6 +41,10 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <Button Content="Apply"
+                            Command="{Binding ApplyCommand}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Margin="0,0,8,0" />
                     <Button Content="Save"
                             Command="{Binding SaveCommand}"
                             Style="{StaticResource EDAI.Button.Primary}"
@@ -87,6 +91,11 @@
                         <TextBox materialDesign:HintAssist.Hint="Description (optional)"
                                  Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
                                  Style="{StaticResource EDAI.Form.TextBox}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 Height="72"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
                                  Margin="0,0,0,16" />
 
                         <DockPanel Margin="0,0,0,4">
@@ -120,23 +129,11 @@
 
                         <DockPanel Margin="0,0,0,20">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="When unchecked, this configuration is completely inactive — no AI calls are made even when matching events are received. You can also toggle this from the selection screen." />
+                                               HelpText="When unchecked, this configuration is completely inactive — no processing occurs even when matching events are received. You can also toggle this from the selection screen." />
                             <CheckBox Content="Enabled"
                                       IsChecked="{Binding IsEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
                         </DockPanel>
-
-                        <DockPanel Margin="0,0,0,4">
-                            <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Override the AI model for this configuration only. Leave empty to use the model configured in Application Settings. Example: gpt-4o-mini" />
-                            <TextBlock Text="Model Override" FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-                        </DockPanel>
-                        <ComboBox materialDesign:HintAssist.Hint="Leave empty to use Application Settings model"
-                                  ItemsSource="{Binding OpenAiModels}"
-                                  Text="{Binding ModelOverride, UpdateSourceTrigger=PropertyChanged}"
-                                  IsEditable="True"
-                                  Style="{StaticResource EDAI.Form.ComboBox}" />
 
                     </StackPanel>
                 </ScrollViewer>
@@ -151,7 +148,23 @@
                     </StackPanel>
                 </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="24">
+                    <StackPanel Margin="24" MaxWidth="560" HorizontalAlignment="Left">
+
+                        <!-- Trigger Event -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="The Elite Dangerous journal event type that activates this pipeline. Select from the list or type a custom event name. The list is loaded from Data\journal_events.json next to the executable — edit that file to add new events." />
+                            <TextBlock Text="Trigger Event"
+                                       Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
+                        </DockPanel>
+                        <ComboBox IsEditable="True"
+                                  StaysOpenOnEdit="True"
+                                  Text="{Binding TriggerEvent, UpdateSourceTrigger=PropertyChanged}"
+                                  ItemsSource="{Binding JournalEvents}"
+                                  materialDesign:HintAssist.Hint="Select or type an event (e.g. FSDJump)"
+                                  Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Margin="0,0,0,24" />
 
                         <!-- Trigger Cooldown -->
                         <DockPanel Margin="0,0,0,4">
@@ -176,83 +189,14 @@
                                       Style="{StaticResource EDAI.Form.ComboBox}" />
                         </Grid>
 
-                        <!-- Triggering Events -->
-                        <DockPanel Margin="0,0,0,8">
+                        <!-- Trigger Condition Script -->
+                        <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="The Elite Dangerous journal event types that activate this pipeline. If any one of the listed types is received (OR logic), the full pipeline runs. Common examples: FSDJump, Docked, ScanDetailed, MissionCompleted." />
-                            <TextBlock Text="Triggering Events"
+                                               HelpText="Optional C# script that must return true for this pipeline to fire. If no script is set, the pipeline always fires when the trigger event is received. Use the Trigger and Status globals to inspect the event and game state." />
+                            <TextBlock Text="Trigger Condition Script (optional)"
                                        Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
-
-                        <ItemsControl ItemsSource="{Binding TriggeringEvents}" Margin="0,0,0,8">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border CornerRadius="12"
-                                            Background="{DynamicResource MaterialDesign.Brush.Primary}"
-                                            Padding="10,3,2,3"
-                                            Margin="0,2,6,2">
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding}"
-                                                       VerticalAlignment="Center"
-                                                       FontSize="12"
-                                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary.Foreground}" />
-                                            <Button Command="{Binding DataContext.RemoveTriggeringEventCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                    CommandParameter="{Binding}"
-                                                    Style="{StaticResource MaterialDesignIconButton}"
-                                                    Foreground="{DynamicResource MaterialDesign.Brush.Primary.Foreground}"
-                                                    Width="20" Height="20" Padding="2">
-                                                <materialDesign:PackIcon Kind="Close" Width="10" Height="10" />
-                                            </Button>
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
-                        <Grid Margin="0,0,0,24">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="8" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0"
-                                     materialDesign:HintAssist.Hint="Add event type (e.g. FSDJump)"
-                                     Text="{Binding NewTriggeringEvent, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource EDAI.Form.TextBox}" />
-                            <Button Grid.Column="2"
-                                    Content="Add"
-                                    Command="{Binding AddTriggeringEventCommand}"
-                                    Style="{StaticResource MaterialDesignOutlinedButton}" />
-                        </Grid>
-
-                        <!-- Trigger Condition -->
-                        <DockPanel Margin="0,0,0,4">
-                            <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Optional condition that must be true for this pipeline to fire. Leave blank to always fire. Supports token replacement and comparison operators: == != &gt; &lt; &gt;= &lt;=&#x0a;&#x0a;Examples:&#x0a;  |trigger.SystemAllegiance| == &quot;Independent&quot;&#x0a;  |trigger.Population| &gt; 1000000" />
-                            <TextBlock Text="Trigger Condition (optional)" FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-                        </DockPanel>
-                        <controls:ScriptEditor Text="{Binding TriggerCondition}"
-                                              CompletionTokens="{Binding ResultTokenList}"
-                                              IsReadOnly="{Binding HasTriggerConditionScript}"
-                                              MinHeight="30"
-                                              Margin="0,0,0,4">
-                            <controls:ScriptEditor.Style>
-                                <Style TargetType="{x:Type controls:ScriptEditor}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasTriggerConditionScript}" Value="True">
-                                            <Setter Property="Opacity" Value="0.45" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </controls:ScriptEditor.Style>
-                        </controls:ScriptEditor>
                         <Grid Margin="0,0,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -261,21 +205,28 @@
                                 <ColumnDefinition Width="4" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="11">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="C# script: none" />
-                                        <Setter Property="Opacity" Value="0.5" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasTriggerConditionScript}" Value="True">
-                                                <Setter Property="Text" Value="C# script: configured (overrides text condition)" />
-                                                <Setter Property="Opacity" Value="1" />
-                                                <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Primary}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                            <Border Grid.Column="0"
+                                    Background="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
+                                    CornerRadius="4"
+                                    Padding="8,6"
+                                    MinHeight="36">
+                                <TextBlock Text="{Binding TriggerConditionScriptSummary}"
+                                           FontSize="11"
+                                           FontFamily="Consolas"
+                                           TextWrapping="Wrap"
+                                           VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Opacity" Value="0.5" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasTriggerConditionScript}" Value="True">
+                                                    <Setter Property="Opacity" Value="1" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
                             <Button Grid.Column="2"
                                     Content="Script..."
                                     Command="{Binding EditTriggerConditionScriptCommand}"
@@ -286,73 +237,6 @@
                                     IsEnabled="{Binding HasTriggerConditionScript}"
                                     Style="{StaticResource MaterialDesignOutlinedButton}" />
                         </Grid>
-
-                        <!-- Secondary Events -->
-                        <StackPanel IsEnabled="{Binding IsSecondaryEventsEnabled}" Margin="0,24,0,0">
-                            <DockPanel Margin="0,0,0,8">
-                                <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="Optional events to collect after the trigger fires. EDAI waits up to the configured milliseconds gathering any matching events, then includes them all in the AI prompt for richer context." />
-                                <TextBlock Text="Secondary Events"
-                                           Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
-                                           Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-                            </DockPanel>
-
-                            <ItemsControl ItemsSource="{Binding SecondaryEvents}" Margin="0,0,0,8">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border CornerRadius="12"
-                                                Background="{DynamicResource MaterialDesign.Brush.Primary}"
-                                                Padding="10,3,2,3"
-                                                Margin="0,2,6,2">
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding}"
-                                                           VerticalAlignment="Center"
-                                                           FontSize="12"
-                                                           Foreground="{DynamicResource MaterialDesign.Brush.Primary.Foreground}" />
-                                                <Button Command="{Binding DataContext.RemoveSecondaryEventCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        CommandParameter="{Binding}"
-                                                        Style="{StaticResource MaterialDesignIconButton}"
-                                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary.Foreground}"
-                                                        Width="20" Height="20" Padding="2">
-                                                    <materialDesign:PackIcon Kind="Close" Width="10" Height="10" />
-                                                </Button>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="8" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0"
-                                         materialDesign:HintAssist.Hint="Add secondary event type"
-                                         Text="{Binding NewSecondaryEvent, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{StaticResource EDAI.Form.TextBox}" />
-                                <Button Grid.Column="2"
-                                        Content="Add"
-                                        Command="{Binding AddSecondaryEventCommand}"
-                                        Style="{StaticResource MaterialDesignOutlinedButton}" />
-                            </Grid>
-
-                            <DockPanel Margin="0,0,0,4">
-                                <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="How many milliseconds to wait after the trigger fires before building the AI prompt. During this window, matching secondary events are collected. Set to 0 to skip secondary event collection." />
-                                <TextBlock Text="Secondary Wait (ms)" FontSize="12" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-                            </DockPanel>
-                            <TextBox materialDesign:HintAssist.Hint="Milliseconds to wait (e.g. 1000)"
-                                     Text="{Binding SecondaryWaitTimeMs, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource EDAI.Form.TextBox}" />
-                        </StackPanel>
 
                     </StackPanel>
                 </ScrollViewer>
@@ -372,79 +256,186 @@
                         <!-- Processing Mode -->
                         <DockPanel Margin="0,0,0,8">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="None: event is detected but no processing occurs. AI: sends a prompt to OpenAI and uses the response for display and announcements. Script: runs a custom C# script to produce the output." />
+                                               HelpText="None: event is detected but no processing occurs. AI: sends a prompt to OpenAI — the AI determines what to display and announce. Script: runs a custom C# script that populates Result.Display and Result.Announcement." />
                             <TextBlock Text="Processing Mode"
                                        Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <RadioButton Content="None"
                                          IsChecked="{Binding ProcessingType, Converter={StaticResource EnumToBool}, ConverterParameter=None}"
                                          Style="{StaticResource MaterialDesignRadioButton}"
                                          Margin="0,0,20,0" />
                             <RadioButton Content="AI"
                                          IsChecked="{Binding ProcessingType, Converter={StaticResource EnumToBool}, ConverterParameter=Ai}"
+                                         IsEnabled="{Binding IsAiAvailable}"
                                          Style="{StaticResource MaterialDesignRadioButton}"
                                          Margin="0,0,20,0" />
                             <RadioButton Content="Script"
                                          IsChecked="{Binding ProcessingType, Converter={StaticResource EnumToBool}, ConverterParameter=Script}"
                                          Style="{StaticResource MaterialDesignRadioButton}" />
                         </StackPanel>
+                        <TextBlock FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,16"
+                                   Text="AI mode requires at least one API key configured in Application Settings.">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAiAvailable}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
 
                         <!-- AI section -->
                         <StackPanel Visibility="{Binding IsAiMode, Converter={StaticResource BoolToVis}}">
-
-                            <!-- Prompt -->
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="The instruction sent to OpenAI. Use |trigger.fieldName| tokens to embed specific trigger values. Example: 'Analyse the system |trigger.StarSystem| and assess threats.'" />
+                                                   HelpText="The instruction sent to OpenAI. The full journal event JSON is automatically included as context — you do not need to reference specific fields. The AI will populate Display and Announcement based on this prompt." />
                                 <TextBlock Text="Prompt"
                                            Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                            Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                             </DockPanel>
-                            <controls:ScriptEditor Text="{Binding Prompt}"
-                                                  CompletionTokens="{Binding ResultTokenList}"
-                                                  MinHeight="80" MaxHeight="200"
-                                                  Margin="0,0,0,20" />
+                            <TextBox materialDesign:HintAssist.Hint="Describe what the AI should say when this event fires…"
+                                     Text="{Binding Prompt, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource EDAI.Form.TextBox}"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     MinHeight="80"
+                                     MaxHeight="200"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Margin="0,0,0,16" />
 
-                            <!-- Expected Results Schema -->
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText='A JSON template defining the structure of the AI response. Example: {"system_name": "", "threat_level": "", "recommendation": ""}&#x0a;&#x0a;Keys defined here become available as |result.key| tokens on the Action tab.' />
-                                <TextBlock Text="Expected Results Schema (JSON)"
+                                                   HelpText="Override the AI model for this configuration only. Leave empty to use the default model from Application Settings. Models are listed for configured API keys only. Type any valid model ID to use an unlisted model." />
+                                <TextBlock Text="Model Override" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
+                            </DockPanel>
+                            <ComboBox materialDesign:HintAssist.Hint="Leave empty to use Application Settings model"
+                                      ItemsSource="{Binding AvailableAiModels}"
+                                      Text="{Binding ModelOverride, UpdateSourceTrigger=PropertyChanged}"
+                                      IsEditable="True"
+                                      Style="{StaticResource EDAI.Form.ComboBox}"
+                                      Margin="0,0,0,16">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding DisplayName}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <Separator Margin="0,0,0,16" />
+
+                            <!-- Additional Context -->
+                            <DockPanel Margin="0,0,0,8">
+                                <controls:HelpIcon DockPanel.Dock="Right"
+                                                   HelpText="Select which Elite Dangerous companion files to include as additional context with the AI prompt. Only files that exist on disk at trigger time are included." />
+                                <TextBlock Text="Additional Context"
                                            Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                            Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                             </DockPanel>
-                            <controls:JsonTextBox HintText="Paste JSON schema here"
-                                                  Text="{Binding ExpectedResultsSchema, UpdateSourceTrigger=LostFocus, ValidatesOnNotifyDataErrors=True}"
-                                               AcceptsReturn="True"
-                                               TextWrapping="Wrap"
-                                               MinHeight="60"
-                                               MaxHeight="120"
-                                               Margin="0,0,0,8" />
+                            <WrapPanel Margin="0,0,0,16">
+                                <CheckBox Content="Status.json"
+                                          IsChecked="{Binding AiIncludeStatus}"
+                                          Style="{StaticResource EDAI.Form.CheckBox}"
+                                          Margin="0,0,20,8" />
+                                <CheckBox Content="NavRoute.json"
+                                          IsChecked="{Binding AiIncludeNavRoute}"
+                                          Style="{StaticResource EDAI.Form.CheckBox}"
+                                          Margin="0,0,20,8" />
+                                <CheckBox Content="Market.json"
+                                          IsChecked="{Binding AiIncludeMarket}"
+                                          Style="{StaticResource EDAI.Form.CheckBox}"
+                                          Margin="0,0,20,8" />
+                                <CheckBox Content="Outfitting.json"
+                                          IsChecked="{Binding AiIncludeOutfitting}"
+                                          Style="{StaticResource EDAI.Form.CheckBox}"
+                                          Margin="0,0,20,8" />
+                                <CheckBox Content="Shipyard.json"
+                                          IsChecked="{Binding AiIncludeShipyard}"
+                                          Style="{StaticResource EDAI.Form.CheckBox}"
+                                          Margin="0,0,20,8" />
+                                <CheckBox Content="ShipLocker.json"
+                                          IsChecked="{Binding AiIncludeShipLocker}"
+                                          Style="{StaticResource EDAI.Form.CheckBox}"
+                                          Margin="0,0,20,8" />
+                                <CheckBox Content="ModulesInfo.json"
+                                          IsChecked="{Binding AiIncludeModulesInfo}"
+                                          Style="{StaticResource EDAI.Form.CheckBox}"
+                                          Margin="0,0,0,8" />
+                            </WrapPanel>
 
-                            <!-- Available tokens -->
-                            <Border Background="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
-                                    CornerRadius="4"
-                                    Padding="12,8">
-                                <StackPanel>
-                                    <TextBlock Text="Available Tokens" FontSize="11"
-                                               Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
-                                               Margin="0,0,0,4" />
-                                    <TextBlock Text="{Binding AvailableTokens}"
-                                               FontSize="11" FontFamily="Consolas"
-                                               TextWrapping="Wrap"
-                                               Opacity="0.85" />
-                                </StackPanel>
-                            </Border>
+                            <Separator Margin="0,0,0,16" />
 
+                            <!-- Session Variables -->
+                            <DockPanel Margin="0,0,0,8">
+                                <controls:HelpIcon DockPanel.Dock="Right"
+                                                   HelpText="Inject specific session variable values into the AI prompt. Type a key name and press Add or Enter. Only keys that exist in session.json at trigger time are included." />
+                                <TextBlock Text="Session Variables"
+                                           Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
+                                           Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
+                            </DockPanel>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         materialDesign:HintAssist.Hint="Session key name"
+                                         Text="{Binding SessionKeyInput, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource EDAI.Form.TextBox}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Return" Command="{Binding AddSessionKeyCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                                <Button Grid.Column="2"
+                                        Content="Add"
+                                        Command="{Binding AddSessionKeyCommand}"
+                                        Style="{StaticResource MaterialDesignOutlinedButton}" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding AiSessionKeys}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                                CornerRadius="12"
+                                                Margin="0,0,6,6"
+                                                Padding="10,3,4,3">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding}"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource EDAI.Brush.ButtonForeground}"
+                                                           FontSize="12" />
+                                                <Button Command="{Binding DataContext.RemoveSessionKeyCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{StaticResource MaterialDesignIconButton}"
+                                                        Width="20"
+                                                        Height="20"
+                                                        Padding="0"
+                                                        Margin="4,0,0,0"
+                                                        Foreground="{DynamicResource EDAI.Brush.ButtonForeground}">
+                                                    <materialDesign:PackIcon Kind="Close" Width="12" Height="12" />
+                                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
 
                         <!-- Script section -->
                         <StackPanel Visibility="{Binding IsScriptMode, Converter={StaticResource BoolToVis}}">
                             <DockPanel Margin="0,0,0,8">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="A C# script that runs when this event fires and returns a result object. Use globals.Trigger and globals.Secondary to access event data. The script result is used as-is for display and announcements." />
+                                                   HelpText="A C# script that runs when this event fires. Populate Result.Display and Result.Announcement to produce output. Access the trigger via the Trigger global (JsonNode). Return without setting either to suppress output." />
                                 <TextBlock Text="Process Script"
                                            Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                            Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
@@ -457,11 +448,28 @@
                                     <ColumnDefinition Width="4" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0"
-                                           Text="{Binding ProcessScriptSummary}"
-                                           VerticalAlignment="Center"
-                                           FontSize="12"
-                                           Opacity="0.7" />
+                                <Border Grid.Column="0"
+                                        Background="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
+                                        CornerRadius="4"
+                                        Padding="8,6"
+                                        MinHeight="36">
+                                    <TextBlock Text="{Binding ProcessScriptSummary}"
+                                               FontSize="11"
+                                               FontFamily="Consolas"
+                                               TextWrapping="Wrap"
+                                               VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Opacity" Value="0.5" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasProcessScript}" Value="True">
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Border>
                                 <Button Grid.Column="2"
                                         Content="Edit Script..."
                                         Command="{Binding EditProcessScriptCommand}"
@@ -487,246 +495,137 @@
                     </StackPanel>
                 </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="24">
+                    <StackPanel Margin="24" MaxWidth="560" HorizontalAlignment="Left">
 
-                        <!-- Display | Announce side by side -->
+                        <!-- Announcement Priority -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Controls how this event competes with others when announcements overlap. Critical pre-empts and stops Medium and Low announcements in progress. High pre-empts Medium and Low. Medium pre-empts Low. Low never pre-empts. Higher priorities also clear pending announcements of the levels they interrupt from the queue." />
+                            <TextBlock Text="Announcement Priority" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
+                        </DockPanel>
+                        <ComboBox materialDesign:HintAssist.Hint="Priority"
+                                  ItemsSource="{Binding AnnouncementPriorities}"
+                                  SelectedItem="{Binding Priority}"
+                                  Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Margin="0,0,0,20" />
+
+                        <Separator Margin="0,0,0,20" />
+
+                        <!-- Display section -->
+                        <TextBlock Text="Display"
+                                   Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
+                                   Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
+                                   Margin="0,0,0,8" />
+                        <DockPanel Margin="0,0,0,20">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="When checked, the configuration title is shown as a heading above the response in the EDAI display panel." />
+                            <CheckBox Content="Show Title in Display"
+                                      IsChecked="{Binding DisplayTitle}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </DockPanel>
+
+                        <Separator Margin="0,0,0,20" />
+
+                        <!-- Announce section -->
+                        <TextBlock Text="Announce (TTS)"
+                                   Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
+                                   Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
+                                   Margin="0,0,0,8" />
+                        <DockPanel Margin="0,0,0,16">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="When checked, the configuration title is spoken aloud before the announcement text. Requires TTS enabled in Application Settings." />
+                            <CheckBox Content="Speak Title"
+                                      IsChecked="{Binding AnnounceTitle}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </DockPanel>
+
+                        <!-- TTS Voice Override -->
+                        <DockPanel Margin="0,0,0,8">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Override the TTS voice for this configuration only. System Default uses whatever is configured in Application Settings. Random picks a different available voice each time this event fires. Specific Voice always uses the selected voice." />
+                            <TextBlock Text="Voice Override" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <RadioButton Content="System Default"
+                                         IsChecked="{Binding TtsVoiceMode, Converter={StaticResource EnumToBool}, ConverterParameter=SystemDefault}"
+                                         Style="{StaticResource MaterialDesignRadioButton}"
+                                         Margin="0,0,20,0" />
+                            <RadioButton Content="Random"
+                                         IsChecked="{Binding TtsVoiceMode, Converter={StaticResource EnumToBool}, ConverterParameter=Random}"
+                                         Style="{StaticResource MaterialDesignRadioButton}"
+                                         Margin="0,0,20,0" />
+                            <RadioButton Content="Specific Voice"
+                                         IsChecked="{Binding TtsVoiceMode, Converter={StaticResource EnumToBool}, ConverterParameter=Specific}"
+                                         Style="{StaticResource MaterialDesignRadioButton}" />
+                        </StackPanel>
+
+                        <ComboBox materialDesign:HintAssist.Hint="Select a voice"
+                                  ItemsSource="{Binding AvailableTtsVoices}"
+                                  SelectedItem="{Binding TtsVoiceOverride}"
+                                  Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Visibility="{Binding IsSpecificVoice, Converter={StaticResource BoolToVis}}"
+                                  Margin="0,0,0,8" />
+
+                        <Button Content="Test Voice"
+                                Command="{Binding TestAnnounceCommand}"
+                                Style="{StaticResource MaterialDesignOutlinedButton}"
+                                HorizontalAlignment="Left"
+                                Margin="0,0,0,16" />
+
+                        <!-- Rate / Pitch variability -->
                         <Grid Margin="0,0,0,16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="16" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-
-                            <!-- ── Display ─────────────────────────── -->
-                            <Border Grid.Column="0"
-                                    BorderBrush="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
-                                    BorderThickness="1"
-                                    CornerRadius="4"
-                                    Padding="16">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,12">
-                                        <controls:HelpIcon DockPanel.Dock="Right"
-                                                           HelpText="Controls what appears in the EDAI response panel when this event fires. Use |fieldname| tokens in each line to insert AI response values." />
-                                        <TextBlock Text="Display"
-                                                   Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
-                                                   Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-                                    </DockPanel>
-
-                                    <DockPanel Margin="0,0,0,12">
-                                        <controls:HelpIcon DockPanel.Dock="Right"
-                                                           HelpText="When checked, the configuration title is shown as a heading above the response in the EDAI display panel." />
-                                        <CheckBox Content="Show Title"
-                                                  IsChecked="{Binding DisplayTitle}"
-                                                  Style="{StaticResource EDAI.Form.CheckBox}" />
-                                    </DockPanel>
-
-                                    <TextBlock Text="Display Lines" FontSize="12" Margin="0,0,0,4"
+                            <StackPanel Grid.Column="0">
+                                <DockPanel Margin="0,0,0,4">
+                                    <controls:HelpIcon DockPanel.Dock="Right"
+                                                       HelpText="Base speaking rate offset in percent. 0 = no change from voice default. Positive values speak faster, negative slower." />
+                                    <TextBlock Text="Rate Base (%)" FontSize="12" VerticalAlignment="Center"
                                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-
-                                    <ItemsControl ItemsSource="{Binding DisplayFields}" Margin="0,0,0,4">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
-                                                        CornerRadius="4"
-                                                        Padding="8,4"
-                                                        Margin="0,2">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBlock Grid.Column="0" Text="{Binding}"
-                                                                   VerticalAlignment="Center"
-                                                                   FontFamily="Consolas" FontSize="11"
-                                                                   TextWrapping="Wrap" />
-                                                        <Button Grid.Column="1"
-                                                                Command="{Binding DataContext.RemoveDisplayFieldCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding}"
-                                                                Style="{StaticResource MaterialDesignIconButton}"
-                                                                Width="24" Height="24">
-                                                            <materialDesign:PackIcon Kind="Close" Width="12" Height="12" />
-                                                        </Button>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <Grid Margin="0,4,0,12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="4" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <controls:ScriptEditor Grid.Column="0"
-                                                           Text="{Binding NewDisplayField}"
-                                                           CompletionTokens="{Binding ResultTokenList}"
-                                                           MinHeight="30" />
-                                        <Button Grid.Column="2"
-                                                Content="Add"
-                                                Command="{Binding AddDisplayFieldCommand}"
-                                                Style="{StaticResource MaterialDesignOutlinedButton}" />
-                                    </Grid>
-
-                                    <TextBlock Text="Display Condition (optional)" FontSize="12" Margin="0,0,0,4"
+                                </DockPanel>
+                                <TextBox materialDesign:HintAssist.Hint="0"
+                                         Text="{Binding TtsRateBase, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource EDAI.Form.TextBox}"
+                                         Margin="0,0,0,12" />
+                                <DockPanel Margin="0,0,0,4">
+                                    <controls:HelpIcon DockPanel.Dock="Right"
+                                                       HelpText="Random ± variation added to the base rate each time this event fires. For example, base 0 with variability 10 gives a range of -10% to +10% per announcement." />
+                                    <TextBlock Text="Rate Variability (±%)" FontSize="12" VerticalAlignment="Center"
                                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-                                    <controls:ScriptEditor Text="{Binding DisplayCondition}"
-                                                          CompletionTokens="{Binding ResultTokenList}"
-                                                          MinHeight="30"
-                                                          Margin="0,0,0,4" />
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="4" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="2" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="10">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="Script: none" />
-                                                    <Setter Property="Opacity" Value="0.5" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding HasDisplayConditionScript}" Value="True">
-                                                            <Setter Property="Text" Value="Script: configured" />
-                                                            <Setter Property="Opacity" Value="1" />
-                                                            <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Primary}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <Button Grid.Column="2"
-                                                Content="Script..."
-                                                Command="{Binding EditDisplayConditionScriptCommand}"
-                                                Style="{StaticResource MaterialDesignOutlinedButton}"
-                                                Padding="8,4" FontSize="11" />
-                                        <Button Grid.Column="4"
-                                                Content="Clear"
-                                                Command="{Binding ClearDisplayConditionScriptCommand}"
-                                                IsEnabled="{Binding HasDisplayConditionScript}"
-                                                Style="{StaticResource MaterialDesignOutlinedButton}"
-                                                Padding="8,4" FontSize="11" />
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- ── Announce ────────────────────────── -->
-                            <Border Grid.Column="2"
-                                    BorderBrush="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
-                                    BorderThickness="1"
-                                    CornerRadius="4"
-                                    Padding="16">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,12">
-                                        <controls:HelpIcon DockPanel.Dock="Right"
-                                                           HelpText="Controls what EDAI speaks aloud when this event fires. Use |fieldname| tokens in each line to insert AI response values. Requires TTS enabled in Application Settings." />
-                                        <TextBlock Text="Announce (TTS)"
-                                                   Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
-                                                   Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-                                    </DockPanel>
-
-                                    <DockPanel Margin="0,0,0,12">
-                                        <controls:HelpIcon DockPanel.Dock="Right"
-                                                           HelpText="When checked, the configuration title is spoken aloud before the announcement text." />
-                                        <CheckBox Content="Speak Title"
-                                                  IsChecked="{Binding AnnounceTitle}"
-                                                  Style="{StaticResource EDAI.Form.CheckBox}" />
-                                    </DockPanel>
-
-                                    <TextBlock Text="Announce Lines" FontSize="12" Margin="0,0,0,4"
+                                </DockPanel>
+                                <TextBox materialDesign:HintAssist.Hint="0"
+                                         Text="{Binding TtsRateVariability, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource EDAI.Form.TextBox}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <DockPanel Margin="0,0,0,4">
+                                    <controls:HelpIcon DockPanel.Dock="Right"
+                                                       HelpText="Base pitch offset in Hz. 0 = no change from voice default. Positive values raise pitch, negative values lower it." />
+                                    <TextBlock Text="Pitch Base (Hz)" FontSize="12" VerticalAlignment="Center"
                                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-
-                                    <ItemsControl ItemsSource="{Binding AnnounceFields}" Margin="0,0,0,4">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
-                                                        CornerRadius="4"
-                                                        Padding="8,4"
-                                                        Margin="0,2">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBlock Grid.Column="0" Text="{Binding}"
-                                                                   VerticalAlignment="Center"
-                                                                   FontFamily="Consolas" FontSize="11"
-                                                                   TextWrapping="Wrap" />
-                                                        <Button Grid.Column="1"
-                                                                Command="{Binding DataContext.RemoveAnnounceFieldCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding}"
-                                                                Style="{StaticResource MaterialDesignIconButton}"
-                                                                Width="24" Height="24">
-                                                            <materialDesign:PackIcon Kind="Close" Width="12" Height="12" />
-                                                        </Button>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <Grid Margin="0,4,0,12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="4" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <controls:ScriptEditor Grid.Column="0"
-                                                           Text="{Binding NewAnnounceField}"
-                                                           CompletionTokens="{Binding ResultTokenList}"
-                                                           MinHeight="30" />
-                                        <Button Grid.Column="2"
-                                                Content="Add"
-                                                Command="{Binding AddAnnounceFieldCommand}"
-                                                Style="{StaticResource MaterialDesignOutlinedButton}" />
-                                    </Grid>
-
-                                    <TextBlock Text="Announce Condition (optional)" FontSize="12" Margin="0,0,0,4"
+                                </DockPanel>
+                                <TextBox materialDesign:HintAssist.Hint="0"
+                                         Text="{Binding TtsPitchBase, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource EDAI.Form.TextBox}"
+                                         Margin="0,0,0,12" />
+                                <DockPanel Margin="0,0,0,4">
+                                    <controls:HelpIcon DockPanel.Dock="Right"
+                                                       HelpText="Random ± variation added to the base pitch each time this event fires. For example, base 0 with variability 5 gives a range of -5 Hz to +5 Hz per announcement." />
+                                    <TextBlock Text="Pitch Variability (±Hz)" FontSize="12" VerticalAlignment="Center"
                                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
-                                    <controls:ScriptEditor Text="{Binding AnnounceCondition}"
-                                                          CompletionTokens="{Binding ResultTokenList}"
-                                                          MinHeight="30"
-                                                          Margin="0,0,0,4" />
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="4" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="2" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="10">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="Script: none" />
-                                                    <Setter Property="Opacity" Value="0.5" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding HasAnnounceConditionScript}" Value="True">
-                                                            <Setter Property="Text" Value="Script: configured" />
-                                                            <Setter Property="Opacity" Value="1" />
-                                                            <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Primary}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <Button Grid.Column="2"
-                                                Content="Script..."
-                                                Command="{Binding EditAnnounceConditionScriptCommand}"
-                                                Style="{StaticResource MaterialDesignOutlinedButton}"
-                                                Padding="8,4" FontSize="11" />
-                                        <Button Grid.Column="4"
-                                                Content="Clear"
-                                                Command="{Binding ClearAnnounceConditionScriptCommand}"
-                                                IsEnabled="{Binding HasAnnounceConditionScript}"
-                                                Style="{StaticResource MaterialDesignOutlinedButton}"
-                                                Padding="8,4" FontSize="11" />
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
+                                </DockPanel>
+                                <TextBox materialDesign:HintAssist.Hint="0"
+                                         Text="{Binding TtsPitchVariability, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource EDAI.Form.TextBox}" />
+                            </StackPanel>
                         </Grid>
+
+                        <Separator Margin="0,0,0,20" />
 
                         <!-- Tray Notification -->
                         <DockPanel>

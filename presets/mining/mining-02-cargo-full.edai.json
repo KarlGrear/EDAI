@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340072",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Cargo Hold Threshold",
+    "description": "Fires on each mining refine and announces at 80%, 95%, and 100% cargo fill. Uses per-threshold suppression via session so each level speaks once per mining run. Requires f1-loadout-snapshot for capacity.",
+    "categoryName": "Mining",
+    "isEnabled": true,
+    "triggerEvent": "MiningRefined",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On MiningRefined: reads live cargo count from Status.json; fires threshold alerts at 80%, 95%, and 100% fill once each per run.\nvar cargoStatus = Status?[\"Cargo\"]?.GetValue<int>() ?? -1;\nvar cargoCapacity = Session?[\"ship_cargo_capacity\"]?.GetValue<int>() ?? 0;\n\nif (cargoCapacity <= 0 || cargoStatus < 0) return;\n\nvar pct = (int)((double)cargoStatus / cargoCapacity * 100);\nvar lastThreshold = Session?[\"cargo_threshold_announced\"]?.GetValue<int>() ?? 0;\n\nif (pct >= 100 && lastThreshold < 100)\n{\n    SetSession(\"cargo_threshold_announced\", JsonValue.Create(100));\n    Result.Announcement = $\"Cargo hold full. {cargoStatus} of {cargoCapacity} tonnes. Return to station.\";\n    Result.Display = $\"Cargo: FULL ({cargoStatus}/{cargoCapacity})\";\n}\nelse if (pct >= 95 && lastThreshold < 95)\n{\n    SetSession(\"cargo_threshold_announced\", JsonValue.Create(95));\n    Result.Announcement = $\"Cargo hold at {pct}%. Nearly full.\";\n    Result.Display = $\"Cargo: {pct}% ({cargoStatus}/{cargoCapacity})\";\n}\nelse if (pct >= 80 && lastThreshold < 80)\n{\n    SetSession(\"cargo_threshold_announced\", JsonValue.Create(80));\n    Result.Announcement = $\"Cargo hold at {pct}%.\";\n    Result.Display = $\"Cargo: {pct}%\";\n}",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

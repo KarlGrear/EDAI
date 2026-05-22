@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340082",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Approaching Rank Up",
+    "description": "Fires on the Progress event (game load) when any rank category is >= 90%. Per-category suppression via session prevents re-announcing the same threshold each login. Requires f3-rank-snapshot.",
+    "categoryName": "Progression",
+    "isEnabled": true,
+    "triggerEvent": "Progress",
+    "triggerConditionScript": "// Passes Progress events where at least one rank category has reached 90% or more.\nvar cats = new[] { \"Combat\", \"Trade\", \"Explore\", \"Empire\", \"Federation\", \"CQC\" };\nforeach (var c in cats)\n    if ((Trigger?[c]?.GetValue<int>() ?? 0) >= 90) return true;\nreturn false;",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// Announces near-rank categories using per-category session keys to suppress repeated announcements at the same %.\nvar categories = new Dictionary<string, (string Label, string SessionKey)>\n{\n    [\"Combat\"] = (\"Combat\", \"rank_combat_announced_pct\"),\n    [\"Trade\"] = (\"Trade\", \"rank_trade_announced_pct\"),\n    [\"Explore\"] = (\"Exploration\", \"rank_explore_announced_pct\"),\n    [\"Empire\"] = (\"Empire rank\", \"rank_empire_announced_pct\"),\n    [\"Federation\"] = (\"Federation rank\", \"rank_fed_announced_pct\"),\n    [\"CQC\"] = (\"CQC\", \"rank_cqc_announced_pct\"),\n};\n\nvar near = new List<string>();\nforeach (var kv in categories)\n{\n    var val = Trigger?[kv.Key]?.GetValue<int>() ?? 0;\n    if (val < 90) continue;\n    var lastAnnounced = Session?[kv.Value.SessionKey]?.GetValue<int>() ?? 0;\n    if (val > lastAnnounced)\n    {\n        SetSession(kv.Value.SessionKey, JsonValue.Create(val));\n        near.Add($\"{kv.Value.Label} at {val}%\");\n    }\n}\n\nif (near.Count == 0) return;\n\nResult.Announcement = $\"Rank progress: {string.Join(\", \", near)}. You are close to a promotion.\";\nResult.Display = \"Approaching Rank Up\\n\" + string.Join(\"\\n\", near);",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

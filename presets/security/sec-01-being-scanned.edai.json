@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340051",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Ship Being Scanned",
+    "description": "Alert when another ship scans you. Distinguishes cargo scans from crime scans, adding urgency when bounty detection is possible.",
+    "categoryName": "Security",
+    "isEnabled": true,
+    "triggerEvent": "Scanned",
+    "triggerConditionScript": "// Skips DataPoint scan types (interactive items in space); passes Cargo, Crime, and other scanner events.\nvar scanType = Trigger?[\"ScanType\"]?.GetValue<string>() ?? \"\";\nreturn scanType != \"DataPoint\";",
+    "triggerTimeoutMs": 15000,
+    "processingType": 2,
+    "processScript": "// Branches on scan type: cargo inspection, crime scan with bounty warning, or generic being-scanned alert.\nvar scanType = Trigger?[\"ScanType\"]?.GetValue<string>() ?? \"\";\nvar msg = scanType switch\n{\n    \"Cargo\" => \"Cargo inspection in progress.\",\n    \"Crime\" => \"Crime scan in progress. Active bounties may be detected.\",\n    _ => \"Ship being scanned.\"\n};\nResult.Announcement = msg;",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 5,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

@@ -8,28 +8,34 @@ public sealed class EventConfigurationEntity
     public int? CategoryId { get; set; }
     public CategoryEntity? Category { get; set; }
     public bool IsEnabled { get; set; }
-    public List<string> TriggeringEvents { get; set; } = [];
-    public List<string> SecondaryEvents { get; set; } = [];
-    public int SecondaryWaitTimeMs { get; set; } = 1000;
+    public string TriggerEvent { get; set; } = string.Empty;
     public string Prompt { get; set; } = string.Empty;
-    public string? ExpectedResultsSchema { get; set; }
     public bool DisplayTitle { get; set; }
     public bool AnnounceTitle { get; set; }
-    public List<string> DisplayFields { get; set; } = [];
-    public List<string> AnnounceFields { get; set; } = [];
     public bool ShowTrayNotification { get; set; }
-    public bool SendToAi { get; set; } = true;
     public string ProcessingType { get; set; } = "None";
     public string? ProcessScript { get; set; }
     public string? ModelOverride { get; set; }
     public string? TestTriggerJson { get; set; }
-    public string? TriggerCondition { get; set; }
     public string? TriggerConditionScript { get; set; }
-    public string? DisplayCondition { get; set; }
-    public string? DisplayConditionScript { get; set; }
-    public string? AnnounceCondition { get; set; }
-    public string? AnnounceConditionScript { get; set; }
     public long TriggerTimeoutMs { get; set; }
+    public string TtsVoiceMode { get; set; } = "SystemDefault";
+    public string? TtsVoiceOverride { get; set; }
+    public int TtsRateBase { get; set; }
+    public int TtsRateVariability { get; set; }
+    public int TtsPitchBase { get; set; }
+    public int TtsPitchVariability { get; set; }
+    public bool AiIncludeStatus { get; set; }
+    public bool AiIncludeNavRoute { get; set; }
+    public bool AiIncludeMarket { get; set; }
+    public bool AiIncludeOutfitting { get; set; }
+    public bool AiIncludeShipyard { get; set; }
+    public bool AiIncludeShipLocker { get; set; }
+    public bool AiIncludeModulesInfo { get; set; }
+    public string? AiSessionKeys { get; set; }
+    public string Priority { get; set; } = "Low";
+    public Guid PipelineId { get; set; }
+    public DateTime LastModified { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

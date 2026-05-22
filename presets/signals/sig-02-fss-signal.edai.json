@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340092",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "FSS Signal of Interest",
+    "description": "Fires when FSS reveals a non-station signal worth noting: threat-level USS, fleet carriers, listening posts. Skips nav beacons and resource extraction sites.",
+    "categoryName": "Signals",
+    "isEnabled": true,
+    "triggerEvent": "FSSSignalDiscovered",
+    "triggerConditionScript": "// Skips stations, nav beacons, resource extraction, combat zones; passes USS, fleet carriers, listening posts, distress signals.\nif (Trigger?[\"IsStation\"]?.GetValue<bool>() == true) return false;\nvar name = Trigger?[\"SignalName\"]?.GetValue<string>() ?? \"\";\nif (name.Contains(\"NavBeacon\") || name.Contains(\"ResourceExtraction\") || name.Contains(\"Combat\")) return false;\nreturn name.Contains(\"USS_\") || name.Contains(\"FleetCarrier\") || name.Contains(\"ListeningPost\") || name.Contains(\"Distress\");",
+    "triggerTimeoutMs": 30000,
+    "processingType": 2,
+    "processScript": "// Announces signal name (localised preferred) with spawn distance in light-seconds when available.\nvar signalName = Trigger?[\"SignalName_Localised\"]?.GetValue<string>()\n    ?? (Trigger?[\"SignalName\"]?.GetValue<string>() ?? \"\")\n        .Replace(\"$\", \"\").Replace(\";\", \"\").Replace(\"_\", \" \")\n    ?? \"Unknown signal\";\nvar dist = Trigger?[\"SpawnDistance\"]?.GetValue<double>() ?? 0.0;\nvar distNote = dist > 0 ? $\" {dist:F0} ls away.\" : \"\";\nResult.Announcement = $\"Signal detected: {signalName}.{distNote}\";\nResult.Display = $\"Signal: {signalName}{(dist > 0 ? $\"\\n{dist:F0} ls\" : \"\")}\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

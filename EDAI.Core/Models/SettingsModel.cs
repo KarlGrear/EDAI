@@ -13,6 +13,7 @@ public sealed class SettingsModel
         "Do not include explanation, markdown, or any text outside the JSON object.";
 
     public string? OpenAiApiKey { get; set; }
+    public string? ClaudeApiKey { get; set; }
     public string OpenAiModel { get; set; } = "gpt-4o";
     public string SystemPersona { get; set; } = DefaultSystemPersona;
     public string? TtsVoiceName { get; set; }
@@ -60,6 +61,14 @@ public sealed class SettingsModel
     public bool ScriptingAllowProcessExecution { get; set; }
     public bool ScriptingAllowReflection { get; set; }
     public bool PresetsImported { get; set; }
+    public int ResponseLogRetentionLimit { get; set; } = 500;
+
+    // ── Preset auto-import ───────────────────────────────────────────────────
+    public bool PresetAutoImportEnabled { get; set; } = true;
+    public PresetImportBehavior PresetNewConfigBehavior { get; set; } = PresetImportBehavior.Prompt;
+    public PresetImportBehavior PresetUpdatedConfigBehavior { get; set; } = PresetImportBehavior.Prompt;
+    public bool TermsAccepted { get; set; }
+    public DateTime? TermsAcceptedAt { get; set; }
 
     // ── Script editor syntax colors ──────────────────────────────────────────
     public string? SyntaxComment       { get; set; }

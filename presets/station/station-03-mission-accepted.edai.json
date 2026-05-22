@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340063",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Mission Accepted",
+    "description": "Confirms the mission name, destination, and credit reward when a mission is accepted. Acts as an audible reminder of what you just took on.",
+    "categoryName": "Station",
+    "isEnabled": true,
+    "triggerEvent": "MissionAccepted",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On MissionAccepted: announces mission name (localised preferred), destination (station > system), and credit reward.\nvar missionName = Trigger?[\"LocalisedName\"]?.GetValue<string>()\n    ?? Trigger?[\"Name\"]?.GetValue<string>()\n    ?? \"Mission\";\nvar destSystem = Trigger?[\"DestinationSystem\"]?.GetValue<string>() ?? \"\";\nvar destStation = Trigger?[\"DestinationStation\"]?.GetValue<string>() ?? \"\";\nvar reward = Trigger?[\"Reward\"]?.GetValue<long>() ?? 0L;\n\nvar dest = !string.IsNullOrEmpty(destStation) ? destStation\n    : !string.IsNullOrEmpty(destSystem) ? destSystem : \"\";\nvar destNote = !string.IsNullOrEmpty(dest) ? $\" Destination: {dest}.\" : \"\";\nvar rewardNote = reward > 0 ? $\" Reward: {reward:N0} credits.\" : \"\";\n\nResult.Announcement = $\"Mission accepted: {missionName}.{destNote}{rewardNote}\";\nResult.Display = $\"{missionName}\\n{dest}{(reward > 0 ? \" | \" + reward.ToString(\"N0\") + \" Cr\" : \"\")}\".TrimEnd();",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

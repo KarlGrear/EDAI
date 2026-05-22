@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340018",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Fuel Scooped",
+    "description": "Reports fuel level after scooping. Silent on trivial top-offs and when already above 90%. Requires f1-loadout-snapshot for percentage display.",
+    "categoryName": "Navigation",
+    "isEnabled": true,
+    "triggerEvent": "FuelScoop",
+    "triggerTimeoutMs": 5000,
+    "processingType": 2,
+    "processScript": "// On FuelScoop: updates session fuel level; suppresses trivial top-offs and fires only when fuel is below 90% of capacity.\nvar scooped = Trigger?[\"Scooped\"]?.GetValue<double>() ?? 0.0;\nvar total = Trigger?[\"Total\"]?.GetValue<double>() ?? 0.0;\n\nSetSession(\"session_fuel_level\", JsonValue.Create(total));\n\nif (scooped < 0.3) return;\n\nvar fuelCapMain = Session?[\"ship_fuel_capacity_main\"]?.GetValue<double>() ?? 0.0;\nvar pct = fuelCapMain > 0 ? (int)(total / fuelCapMain * 100) : -1;\n\nif (pct >= 90) return;\n\nvar pctStr = pct >= 0 ? $\"{pct}%\" : $\"{total:F1}T\";\nResult.Announcement = $\"Fuel tanks at {pctStr}.\";\nResult.Display = $\"Fuel: {pctStr}\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

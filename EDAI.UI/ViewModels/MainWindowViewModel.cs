@@ -15,6 +15,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly ISettingsRepository _settingsRepo;
     private readonly INavigationService _navigation;
     private readonly IErrorService _errorService;
+    private readonly IDialogService _dialogs;
 
     public ObservableCollection<ResponseDisplayItem> Responses { get; } = [];
     public ObservableCollection<EventLogItem> EventLog { get; } = [];
@@ -49,13 +50,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ITtsService tts,
         ISettingsRepository settingsRepo,
         INavigationService navigation,
-        IErrorService errorService)
+        IErrorService errorService,
+        IDialogService dialogs)
     {
         _dispatcher   = dispatcher;
         _tts          = tts;
         _settingsRepo = settingsRepo;
         _navigation   = navigation;
         _errorService = errorService;
+        _dialogs      = dialogs;
 
         _dispatcher.ResponseReceived        += OnResponseReceived;
         _errorService.MinorErrorOccurred    += OnMinorError;
@@ -142,6 +145,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void ShowHistory() => _navigation.ShowHistory();
 
     [RelayCommand]
+    private void ShowHistoryForEvent(EventLogItem item) =>
+        _navigation.ShowHistory(item.Timestamp, item.EventType);
+
+    [RelayCommand]
     private void ClearResponses() => Responses.Clear();
 
     // ── Response / error handlers ─────────────────────────────────────────────
@@ -174,8 +181,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Application.Current.Dispatcher.InvokeAsync(() =>
         {
             ErrorMessage = $"CRITICAL — {e.Source}: {e.Message}";
-            MessageBox.Show($"{e.Message}", "Elite Dangerous AI — Critical Error",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            _dialogs.ShowError("Elite Dangerous AI — Critical Error", e.Message);
         });
     }
 }

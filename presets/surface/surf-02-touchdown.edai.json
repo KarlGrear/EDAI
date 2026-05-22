@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340032",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Touchdown Confirmed",
+    "description": "Announces landing confirmation with body name and coordinates. Skips SRV auto-pilot touchdowns (PlayerControlled = false).",
+    "categoryName": "Surface",
+    "isEnabled": true,
+    "triggerEvent": "Touchdown",
+    "triggerConditionScript": "// Passes only player-controlled touchdowns; skips SRV autopilot landings (PlayerControlled = false).\nreturn Trigger?[\"PlayerControlled\"]?.GetValue<bool>() ?? true;",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// Announces touchdown with body name; appends nearest destination name when it is readable (not a localisation key).\nvar body = Trigger?[\"Body\"]?.GetValue<string>() ?? \"surface\";\nvar lat = Trigger?[\"Latitude\"]?.GetValue<double>() ?? 0.0;\nvar lon = Trigger?[\"Longitude\"]?.GetValue<double>() ?? 0.0;\nvar nearest = Trigger?[\"NearestDestination\"]?.GetValue<string>() ?? \"\";\nvar nearNote = !string.IsNullOrEmpty(nearest) && !nearest.StartsWith(\"$\") ? $\" Near {nearest}.\" : \"\";\nResult.Announcement = $\"Touchdown confirmed on {body}.{nearNote}\";\nResult.Display = $\"Touchdown: {body}\\n{lat:F4}°, {lon:F4}°\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

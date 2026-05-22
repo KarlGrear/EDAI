@@ -11,14 +11,15 @@ namespace EDAI.Core.Pipeline;
 /// Routes incoming journal events through the full AI pipeline.
 /// Maintains one <see cref="ConfigPipeline"/> queue per configuration so that
 /// rapid re-triggers for the same config are processed in order without overlap.
-/// Secondary event collection happens concurrently for all active pipelines via a
-/// shared <see cref="SecondaryEventCollector"/> list.
+/// Multiple configs run concurrently; triggers within a config are serialized.
 /// </summary>
 public sealed class PipelineOrchestrator : IPipelineOrchestrator
 {
     private readonly ITriggerMatcher _triggerMatcher;
     private readonly IPromptBuilder _promptBuilder;
     private readonly IOpenAIService _openAiService;
+    private readonly IClaudeService _claudeService;
+    private readonly ISettingsRepository _settingsRepo;
     private readonly IResponseParser _responseParser;
     private readonly IOutputDispatcher _outputDispatcher;
     private readonly IErrorService _errorService;
@@ -32,13 +33,13 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
     private readonly ConcurrentDictionary<int, ConfigPipeline> _pipelines = new();
     private readonly Dictionary<int, DateTime> _lastTriggerTimes = [];
     private readonly object _cooldownLock = new();
-    private readonly List<SecondaryEventCollector> _activeCollectors = [];
-    private readonly object _collectorsLock = new();
 
     public PipelineOrchestrator(
         ITriggerMatcher triggerMatcher,
         IPromptBuilder promptBuilder,
         IOpenAIService openAiService,
+        IClaudeService claudeService,
+        ISettingsRepository settingsRepo,
         IResponseParser responseParser,
         IOutputDispatcher outputDispatcher,
         IErrorService errorService,
@@ -50,6 +51,8 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         _triggerMatcher   = triggerMatcher;
         _promptBuilder    = promptBuilder;
         _openAiService    = openAiService;
+        _claudeService    = claudeService;
+        _settingsRepo     = settingsRepo;
         _responseParser   = responseParser;
         _outputDispatcher = outputDispatcher;
         _errorService     = errorService;
@@ -62,11 +65,6 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
     public async Task ProcessAsync(ParsedJournalEvent journalEvent, CancellationToken cancellationToken = default)
     {
         EventReceived?.Invoke(this, journalEvent);
-
-        // Feed incoming event to any active secondary collectors first.
-        lock (_collectorsLock)
-            foreach (var c in _activeCollectors)
-                c.TryAccept(journalEvent);
 
         IReadOnlyList<EventConfigurationModel> matches;
         try
@@ -98,10 +96,6 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
     {
         EventReceived?.Invoke(this, journalEvent);
 
-        lock (_collectorsLock)
-            foreach (var c in _activeCollectors)
-                c.TryAccept(journalEvent);
-
         if (IsCooldownActive(journalEvent.EventType, config)) return Task.CompletedTask;
 
         var pipeline = _pipelines.GetOrAdd(config.Id, _ => new ConfigPipeline());
@@ -116,47 +110,18 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
             config.Title, triggeringEvent.EventType, config.TriggerTimeoutMs);
         try
         {
-            // ── 1. Trigger condition ──────────────────────────────────────────────
-            bool triggerPassed;
+            // ── 1. Trigger condition (script only) ────────────────────────────────
             if (!string.IsNullOrWhiteSpace(config.TriggerConditionScript))
             {
                 var globals = BuildScriptGlobals(triggeringEvent);
-                triggerPassed = await _scriptingService
+                var triggerPassed = await _scriptingService
                     .EvaluateConditionAsync(config.TriggerConditionScript, globals, CancellationToken.None)
                     .ConfigureAwait(false);
-            }
-            else
-            {
-                triggerPassed = ConditionEvaluator.Evaluate(
-                    config.TriggerCondition, triggeringEvent.RawJson, null, _auxReader.Read);
-            }
 
-            if (!triggerPassed)
-            {
-                _logger.LogDebug("Pipeline: {Config} trigger condition false, skipping", config.Title);
-                return;
-            }
-
-            // ── 2. Secondary event collection ─────────────────────────────────────
-            IReadOnlyList<ParsedJournalEvent> secondary = [];
-            var needsProcessing = config.ProcessingType is ScriptProcessingType.Ai or ScriptProcessingType.Script;
-            var collectSecondary = needsProcessing
-                && config.SecondaryEvents.Count > 0
-                && config.SecondaryWaitTimeMs > 0;
-
-            if (collectSecondary)
-            {
-                var collector = new SecondaryEventCollector(config.SecondaryEvents);
-                lock (_collectorsLock) _activeCollectors.Add(collector);
-                try
+                if (!triggerPassed)
                 {
-                    secondary = await collector
-                        .WaitAndCollectAsync(config.SecondaryWaitTimeMs, CancellationToken.None)
-                        .ConfigureAwait(false);
-                }
-                finally
-                {
-                    lock (_collectorsLock) _activeCollectors.Remove(collector);
+                    _logger.LogDebug("Pipeline: {Config} trigger condition false, skipping", config.Title);
+                    return;
                 }
             }
 
@@ -164,23 +129,21 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
             {
                 Config          = config,
                 TriggeringEvent = triggeringEvent,
-                SecondaryEvents = secondary,
             };
 
-            // ── 3. Process ────────────────────────────────────────────────────────
+            // ── 2. Process ────────────────────────────────────────────────────────
             switch (config.ProcessingType)
             {
                 case ScriptProcessingType.Ai:
                     _promptBuilder.Build(context);
-                    context.RawAiResponse = await _openAiService
-                        .SendAsync(context.BuiltPrompt!, config.ModelOverride, CancellationToken.None)
+                    context.RawAiResponse = await SendAiAsync(context.BuiltPrompt!, config.ModelOverride)
                         .ConfigureAwait(false);
                     if (string.IsNullOrWhiteSpace(context.RawAiResponse)) return;
                     break;
 
                 case ScriptProcessingType.Script:
                     if (string.IsNullOrWhiteSpace(config.ProcessScript)) return;
-                    var scriptGlobals = BuildScriptGlobals(triggeringEvent, secondary);
+                    var scriptGlobals = BuildScriptGlobals(triggeringEvent);
                     var scriptResult = await _scriptingService
                         .RunProcessScriptAsync(config.ProcessScript, scriptGlobals, CancellationToken.None)
                         .ConfigureAwait(false);
@@ -190,12 +153,8 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
                 // ScriptProcessingType.None: context.RawAiResponse stays null
             }
 
-            // ── 4. Parse + dispatch ───────────────────────────────────────────────
-            context.ParsedResponse = _responseParser.Parse(
-                context.RawAiResponse,
-                config,
-                context.TriggeringEvent.RawJson,
-                context.SecondaryJson);
+            // ── 3. Parse + dispatch ───────────────────────────────────────────────
+            context.ParsedResponse = _responseParser.Parse(context.RawAiResponse);
 
             await _outputDispatcher
                 .DispatchAsync(context, CancellationToken.None)
@@ -208,9 +167,22 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         }
     }
 
-    private ScriptGlobals BuildScriptGlobals(
-        ParsedJournalEvent trigger,
-        IReadOnlyList<ParsedJournalEvent>? secondary = null)
+    private async Task<string> SendAiAsync(string prompt, string? modelOverride)
+    {
+        string? resolvedModel = modelOverride;
+        if (string.IsNullOrWhiteSpace(resolvedModel))
+        {
+            var settings = await _settingsRepo.GetAsync().ConfigureAwait(false);
+            resolvedModel = settings.OpenAiModel;
+        }
+
+        if (resolvedModel.StartsWith("claude-", StringComparison.OrdinalIgnoreCase))
+            return await _claudeService.SendAsync(prompt, modelOverride, CancellationToken.None).ConfigureAwait(false);
+
+        return await _openAiService.SendAsync(prompt, modelOverride, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private ScriptGlobals BuildScriptGlobals(ParsedJournalEvent trigger)
     {
         static JsonNode? ParseOrNull(string? json)
         {
@@ -218,21 +190,10 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
             try { return JsonNode.Parse(json); } catch { return null; }
         }
 
-        JsonArray? secondaryArray = null;
-        if (secondary is { Count: > 0 })
-        {
-            secondaryArray = [];
-            foreach (var ev in secondary)
-            {
-                var node = ParseOrNull(ev.RawJson);
-                if (node != null) secondaryArray.Add(node);
-            }
-        }
-
         return new ScriptGlobals(_sessionService)
         {
             Trigger     = ParseOrNull(trigger.RawJson),
-            Secondary   = secondaryArray,
+            Secondary   = new JsonArray(),
             NavRoute    = ParseOrNull(_auxReader.Read("navroute")),
             Status      = ParseOrNull(_auxReader.Read("status")),
             Market      = ParseOrNull(_auxReader.Read("market")),

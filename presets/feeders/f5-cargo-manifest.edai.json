@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340005",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Feeder — Cargo Manifest",
+    "description": "Stores current cargo count from the Cargo event (fires at game load and after trades) so mining threshold configs have an accurate starting baseline. No output.",
+    "categoryName": "Feeders",
+    "isEnabled": true,
+    "triggerEvent": "Cargo",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On Cargo: stores current cargo count in session and resets the cargo threshold announcement tracker.\nvar count = Trigger?[\"Count\"]?.GetValue<int>() ?? 0;\nSetSession(\"cargo_count\", JsonValue.Create(count));\nSetSession(\"cargo_threshold_announced\", JsonValue.Create(0));",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

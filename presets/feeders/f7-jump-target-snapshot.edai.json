@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-22T14:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340007",
+    "lastModified": "2026-05-22T14:00:00Z",
+    "title": "Feeder — Jump Target Snapshot",
+    "description": "Stores the destination star class to session on each hyperspace StartJump. Used by nav-01-jump-arrival-briefing to reliably identify the arrival star even when NavRoute is cleared before the final FSDJump.",
+    "categoryName": "Feeders",
+    "isEnabled": true,
+    "triggerEvent": "StartJump",
+    "triggerConditionScript": "return (Trigger?[\"JumpType\"]?.GetValue<string>() ?? \"\") == \"Hyperspace\";",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On StartJump (Hyperspace): stores destination StarClass to session for reliable access in nav-01 on FSDJump,\n// where NavRoute is already cleared on the final jump of a route.\nvar starClass = Trigger?[\"StarClass\"]?.GetValue<string>() ?? \"\";\nif (!string.IsNullOrEmpty(starClass))\n    SetSession(\"session_jump_target_star_class\", JsonValue.Create(starClass));",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

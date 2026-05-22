@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340041",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Shields Down / Restored",
+    "description": "Branches on ShieldsUp: calm confirmation when restored, urgent alarm when down. Different TTS rates for each state via the script.",
+    "categoryName": "Combat",
+    "isEnabled": true,
+    "triggerEvent": "ShieldState",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On ShieldState: urgent announcement when shields drop, calm confirmation when shields restore.\nvar shieldsUp = Trigger?[\"ShieldsUp\"]?.GetValue<bool>() ?? true;\nif (shieldsUp)\n{\n    Result.Announcement = \"Shields restored.\";\n}\nelse\n{\n    Result.Announcement = \"Shields down! Hull exposed.\";\n    Result.Display = \"SHIELDS DOWN\";\n}",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 15,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -5,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

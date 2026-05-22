@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
-using System.Windows;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,6 +17,7 @@ public sealed partial class EventConfigSelectionViewModel : ObservableObject
     private readonly INavigationService _navigation;
     private readonly IConfigExportService _exportService;
     private readonly IFileDialogService _fileDialogs;
+    private readonly IDialogService _dialogs;
 
     public ObservableCollection<EventConfigRowViewModel> Rows { get; } = [];
     public ICollectionView RowsView { get; }
@@ -33,13 +33,15 @@ public sealed partial class EventConfigSelectionViewModel : ObservableObject
         ICategoryRepository categoryRepo,
         INavigationService navigation,
         IConfigExportService exportService,
-        IFileDialogService fileDialogs)
+        IFileDialogService fileDialogs,
+        IDialogService dialogs)
     {
         _repo = repo;
         _categoryRepo = categoryRepo;
         _navigation = navigation;
         _exportService = exportService;
         _fileDialogs = fileDialogs;
+        _dialogs = dialogs;
 
         RowsView = CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = ApplyFilter;
@@ -75,7 +77,7 @@ public sealed partial class EventConfigSelectionViewModel : ObservableObject
         {
             var search = SearchText.Trim();
             if (!row.Title.Contains(search, StringComparison.OrdinalIgnoreCase) &&
-                !row.TriggeringEventsSummary.Contains(search, StringComparison.OrdinalIgnoreCase))
+                !row.TriggerEvent.Contains(search, StringComparison.OrdinalIgnoreCase))
                 return false;
         }
 
@@ -115,12 +117,8 @@ public sealed partial class EventConfigSelectionViewModel : ObservableObject
     private async Task DeleteConfig(EventConfigRowViewModel? row)
     {
         if (row == null) return;
-        var result = MessageBox.Show(
-            $"Delete '{row.Title}'? This cannot be undone.",
-            "Delete Configuration",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (result != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm("Delete Configuration", $"Delete '{row.Title}'? This cannot be undone."))
+            return;
         await _repo.DeleteAsync(row.Id);
         await LoadAsync();
     }
@@ -132,39 +130,74 @@ public sealed partial class EventConfigSelectionViewModel : ObservableObject
         var original = await _repo.GetByIdAsync(row.Id);
         if (original == null) return;
 
+        var title = await ResolveUniqueTitleAsync(original.Title, "Copy", excludePipelineId: null);
+
         var copy = new EventConfigurationModel
         {
-            Title             = $"{original.Title} - Copy",
-            Description       = original.Description,
-            CategoryId        = original.CategoryId,
-            IsEnabled         = original.IsEnabled,
-            TriggeringEvents  = [.. original.TriggeringEvents],
-            SecondaryEvents   = [.. original.SecondaryEvents],
-            SecondaryWaitTimeMs = original.SecondaryWaitTimeMs,
-            Prompt            = original.Prompt,
-            ExpectedResultsSchema = original.ExpectedResultsSchema,
-            DisplayTitle      = original.DisplayTitle,
-            AnnounceTitle     = original.AnnounceTitle,
-            DisplayFields     = [.. original.DisplayFields],
-            AnnounceFields    = [.. original.AnnounceFields],
-            ShowTrayNotification = original.ShowTrayNotification,
-            SendToAi          = original.SendToAi,
-            ProcessingType    = original.ProcessingType,
-            ProcessScript     = original.ProcessScript,
-            ModelOverride     = original.ModelOverride,
-            TestTriggerJson   = original.TestTriggerJson,
-            TriggerCondition  = original.TriggerCondition,
+            PipelineId             = Guid.NewGuid(),
+            LastModified           = DateTime.UtcNow,
+            Title                  = title,
+            Description            = original.Description,
+            CategoryId             = original.CategoryId,
+            IsEnabled              = original.IsEnabled,
+            TriggerEvent           = original.TriggerEvent,
             TriggerConditionScript = original.TriggerConditionScript,
-            DisplayCondition  = original.DisplayCondition,
-            DisplayConditionScript = original.DisplayConditionScript,
-            AnnounceCondition = original.AnnounceCondition,
-            AnnounceConditionScript = original.AnnounceConditionScript,
-            TriggerTimeoutMs  = original.TriggerTimeoutMs,
+            TriggerTimeoutMs       = original.TriggerTimeoutMs,
+            Prompt                 = original.Prompt,
+            DisplayTitle           = original.DisplayTitle,
+            AnnounceTitle          = original.AnnounceTitle,
+            ShowTrayNotification   = original.ShowTrayNotification,
+            ProcessingType         = original.ProcessingType,
+            ProcessScript          = original.ProcessScript,
+            ModelOverride          = original.ModelOverride,
+            TestTriggerJson        = original.TestTriggerJson,
+            TtsVoiceMode           = original.TtsVoiceMode,
+            TtsVoiceOverride       = original.TtsVoiceOverride,
+            TtsRateBase            = original.TtsRateBase,
+            TtsRateVariability     = original.TtsRateVariability,
+            TtsPitchBase           = original.TtsPitchBase,
+            TtsPitchVariability    = original.TtsPitchVariability,
+            AiIncludeStatus        = original.AiIncludeStatus,
+            AiIncludeNavRoute      = original.AiIncludeNavRoute,
+            AiIncludeMarket        = original.AiIncludeMarket,
+            AiIncludeOutfitting    = original.AiIncludeOutfitting,
+            AiIncludeShipyard      = original.AiIncludeShipyard,
+            AiIncludeShipLocker    = original.AiIncludeShipLocker,
+            AiIncludeModulesInfo   = original.AiIncludeModulesInfo,
+            AiSessionKeys          = [.. original.AiSessionKeys],
         };
 
         await _repo.AddAsync(copy);
         await LoadAsync();
     }
+
+    // Returns a title that doesn't collide with any existing config.
+    // If baseName is free it's returned as-is; otherwise "baseName - suffix",
+    // "baseName - suffix (2)", etc. are tried until one is free.
+    // excludePipelineId skips the config with that PipelineId when checking collisions
+    // (used when updating an existing config so it doesn't collide with itself).
+    private async Task<string> ResolveUniqueTitleAsync(string baseName, string suffix, Guid? excludePipelineId)
+    {
+        var all = await _repo.GetAllAsync();
+        var taken = all
+            .Where(c => excludePipelineId == null || c.PipelineId != excludePipelineId)
+            .Select(c => c.Title)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!taken.Contains(baseName)) return baseName;
+
+        var candidate = $"{baseName} - {suffix}";
+        if (!taken.Contains(candidate)) return candidate;
+
+        for (int i = 2; ; i++)
+        {
+            candidate = $"{baseName} - {suffix} ({i})";
+            if (!taken.Contains(candidate)) return candidate;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenScriptDesigner() => _navigation.ShowScriptDesigner();
 
     [RelayCommand]
     private void ManageCategories() =>
@@ -193,11 +226,7 @@ public sealed partial class EventConfigSelectionViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                $"Export failed:\n{ex.Message}",
-                "Export Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            _dialogs.ShowError("Export Error", $"Export failed:\n{ex.Message}");
         }
     }
 
@@ -217,23 +246,30 @@ public sealed partial class EventConfigSelectionViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                $"Could not read file:\n{ex.Message}",
-                "Import Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            _dialogs.ShowError("Import Error", $"Could not read file:\n{ex.Message}");
             return;
         }
 
         var (valid, error, payload) = _exportService.Deserialize(json);
         if (!valid || payload == null)
         {
-            MessageBox.Show(
-                $"Invalid configuration file:\n{error}",
-                "Import Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            _dialogs.ShowError("Import Error", $"Invalid configuration file:\n{error}");
             return;
+        }
+
+        // Check for an existing config with the same PipelineId.
+        EventConfigurationModel? existing = null;
+        if (payload.PipelineId != Guid.Empty)
+            existing = await _repo.GetByPipelineIdAsync(payload.PipelineId);
+
+        // If the existing config is newer than what we're importing, ask the user to confirm.
+        if (existing != null && existing.LastModified > payload.LastModified)
+        {
+            if (!_dialogs.Confirm("Existing Config is Newer",
+                    $"The existing configuration '{existing.Title}' was last modified on {existing.LastModified:g} UTC.\n" +
+                    $"The configuration you are importing was last modified on {payload.LastModified:g} UTC.\n\n" +
+                    $"The existing config is newer than the config you are trying to import. Do you wish to import anyway?"))
+                return;
         }
 
         // Resolve category by name — create it if it doesn't exist yet.
@@ -255,43 +291,97 @@ public sealed partial class EventConfigSelectionViewModel : ObservableObject
             }
         }
 
-        var newConfig = new EventConfigurationModel
+        if (existing != null)
         {
-            Title                = payload.Title,
-            Description          = payload.Description,
-            CategoryId           = categoryId,
-            CategoryName         = payload.CategoryName,
-            IsEnabled            = false, // require explicit enable after review
-            TriggeringEvents     = payload.TriggeringEvents,
-            TriggerCondition     = payload.TriggerCondition,
-            TriggerTimeoutMs     = payload.TriggerTimeoutMs,
-            SecondaryEvents      = payload.SecondaryEvents,
-            SecondaryWaitTimeMs  = payload.SecondaryWaitTimeMs,
-            SendToAi             = payload.SendToAi,
-            ProcessingType       = payload.ProcessingType,
-            ProcessScript        = payload.ProcessScript,
-            Prompt               = payload.Prompt,
-            ExpectedResultsSchema = payload.ExpectedResultsSchema,
-            ModelOverride        = payload.ModelOverride,
-            TriggerConditionScript  = payload.TriggerConditionScript,
-            DisplayTitle         = payload.DisplayTitle,
-            DisplayFields        = payload.DisplayFields,
-            DisplayCondition     = payload.DisplayCondition,
-            DisplayConditionScript  = payload.DisplayConditionScript,
-            AnnounceTitle        = payload.AnnounceTitle,
-            AnnounceFields       = payload.AnnounceFields,
-            AnnounceCondition    = payload.AnnounceCondition,
-            AnnounceConditionScript = payload.AnnounceConditionScript,
-            ShowTrayNotification = payload.ShowTrayNotification,
-        };
+            // Update the existing record; preserve PipelineId, LastModified, and enabled state.
+            var updated = new EventConfigurationModel
+            {
+                Id                     = existing.Id,
+                PipelineId             = payload.PipelineId,
+                LastModified           = payload.LastModified,
+                Title                  = payload.Title,
+                Description            = payload.Description,
+                CategoryId             = categoryId,
+                CategoryName           = payload.CategoryName,
+                IsEnabled              = existing.IsEnabled, // don't silently disable a running config
+                TriggerEvent           = payload.TriggerEvent,
+                TriggerConditionScript = payload.TriggerConditionScript,
+                TriggerTimeoutMs       = payload.TriggerTimeoutMs,
+                ProcessingType         = payload.ProcessingType,
+                ProcessScript          = payload.ProcessScript,
+                Prompt                 = payload.Prompt,
+                ModelOverride          = payload.ModelOverride,
+                DisplayTitle           = payload.DisplayTitle,
+                AnnounceTitle          = payload.AnnounceTitle,
+                ShowTrayNotification   = payload.ShowTrayNotification,
+                TtsVoiceMode           = payload.TtsVoiceMode,
+                TtsVoiceOverride       = payload.TtsVoiceOverride,
+                TtsRateBase            = payload.TtsRateBase,
+                TtsRateVariability     = payload.TtsRateVariability,
+                TtsPitchBase           = payload.TtsPitchBase,
+                TtsPitchVariability    = payload.TtsPitchVariability,
+                AiIncludeStatus        = payload.AiIncludeStatus,
+                AiIncludeNavRoute      = payload.AiIncludeNavRoute,
+                AiIncludeMarket        = payload.AiIncludeMarket,
+                AiIncludeOutfitting    = payload.AiIncludeOutfitting,
+                AiIncludeShipyard      = payload.AiIncludeShipyard,
+                AiIncludeShipLocker    = payload.AiIncludeShipLocker,
+                AiIncludeModulesInfo   = payload.AiIncludeModulesInfo,
+                AiSessionKeys          = [.. payload.AiSessionKeys],
+                Priority               = payload.Priority,
+            };
 
-        await _repo.AddAsync(newConfig);
-        await LoadAsync();
+            await _repo.UpdateAsync(updated);
+            await LoadAsync();
 
-        MessageBox.Show(
-            $"'{payload.Title}' imported successfully.\n\nThe configuration has been added as disabled — enable it when you're ready.",
-            "Import Complete",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
+            _dialogs.ShowInfo("Import Complete", $"'{payload.Title}' updated successfully.");
+        }
+        else
+        {
+            // New config — resolve any title conflict with a different existing config.
+            var title = await ResolveUniqueTitleAsync(payload.Title, "Copy", excludePipelineId: payload.PipelineId);
+
+            var newConfig = new EventConfigurationModel
+            {
+                PipelineId             = payload.PipelineId,
+                LastModified           = payload.LastModified,
+                Title                  = title,
+                Description            = payload.Description,
+                CategoryId             = categoryId,
+                CategoryName           = payload.CategoryName,
+                IsEnabled              = false, // require explicit enable after review
+                TriggerEvent           = payload.TriggerEvent,
+                TriggerConditionScript = payload.TriggerConditionScript,
+                TriggerTimeoutMs       = payload.TriggerTimeoutMs,
+                ProcessingType         = payload.ProcessingType,
+                ProcessScript          = payload.ProcessScript,
+                Prompt                 = payload.Prompt,
+                ModelOverride          = payload.ModelOverride,
+                DisplayTitle           = payload.DisplayTitle,
+                AnnounceTitle          = payload.AnnounceTitle,
+                ShowTrayNotification   = payload.ShowTrayNotification,
+                TtsVoiceMode           = payload.TtsVoiceMode,
+                TtsVoiceOverride       = payload.TtsVoiceOverride,
+                TtsRateBase            = payload.TtsRateBase,
+                TtsRateVariability     = payload.TtsRateVariability,
+                TtsPitchBase           = payload.TtsPitchBase,
+                TtsPitchVariability    = payload.TtsPitchVariability,
+                AiIncludeStatus        = payload.AiIncludeStatus,
+                AiIncludeNavRoute      = payload.AiIncludeNavRoute,
+                AiIncludeMarket        = payload.AiIncludeMarket,
+                AiIncludeOutfitting    = payload.AiIncludeOutfitting,
+                AiIncludeShipyard      = payload.AiIncludeShipyard,
+                AiIncludeShipLocker    = payload.AiIncludeShipLocker,
+                AiIncludeModulesInfo   = payload.AiIncludeModulesInfo,
+                AiSessionKeys          = [.. payload.AiSessionKeys],
+                Priority               = payload.Priority,
+            };
+
+            await _repo.AddAsync(newConfig);
+            await LoadAsync();
+
+            _dialogs.ShowInfo("Import Complete",
+                $"'{title}' imported successfully.\n\nThe configuration has been added as disabled — enable it when you're ready.");
+        }
     }
 }

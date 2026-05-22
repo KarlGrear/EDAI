@@ -16,6 +16,15 @@
                            VerticalAlignment="Center"
                            FontSize="12"
                            Opacity="0.4" />
+                <Button DockPanel.Dock="Right"
+                        Command="{Binding DataContext.BeginEditCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        CommandParameter="{Binding}"
+                        Style="{StaticResource MaterialDesignIconButton}"
+                        Width="18" Height="18"
+                        Padding="0"
+                        ToolTip="Edit">
+                    <materialDesign:PackIcon Kind="Pencil" Width="12" Height="12" />
+                </Button>
                 <TextBlock Text="{Binding Name}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
@@ -42,6 +51,15 @@
                                VerticalAlignment="Center"
                                FontSize="12"
                                Opacity="0.4" />
+                    <Button DockPanel.Dock="Right"
+                            Command="{Binding DataContext.BeginEditCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                            CommandParameter="{Binding}"
+                            Style="{StaticResource MaterialDesignIconButton}"
+                            Width="18" Height="18"
+                            Padding="0"
+                            ToolTip="Edit">
+                        <materialDesign:PackIcon Kind="Pencil" Width="12" Height="12" />
+                    </Button>
                     <TextBlock Text="{Binding IsExpanded, Converter={StaticResource BoolToExpandArrow}}"
                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
                                FontSize="10"

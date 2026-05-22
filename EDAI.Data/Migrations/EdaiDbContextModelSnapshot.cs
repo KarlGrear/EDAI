@@ -68,20 +68,72 @@ namespace EDAI.Data.Migrations
                     b.ToTable("CodeSnippets");
                 });
 
+            modelBuilder.Entity("EDAI.Data.Entities.GlobalScriptEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasDefaultValue(true)
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasDefaultValue("")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Script")
+                        .IsRequired()
+                        .HasDefaultValue("")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasDefaultValue(0)
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("GlobalScripts");
+                });
+
             modelBuilder.Entity("EDAI.Data.Entities.EventConfigurationEntity", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("AnnounceCondition")
-                        .HasColumnType("TEXT");
+                    b.Property<bool>("AiIncludeMarket")
+                        .HasColumnType("INTEGER");
 
-                    b.Property<string>("AnnounceConditionScript")
-                        .HasColumnType("TEXT");
+                    b.Property<bool>("AiIncludeModulesInfo")
+                        .HasColumnType("INTEGER");
 
-                    b.Property<string>("AnnounceFields")
-                        .IsRequired()
+                    b.Property<bool>("AiIncludeNavRoute")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AiIncludeOutfitting")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AiIncludeShipLocker")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AiIncludeShipyard")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AiIncludeStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AiSessionKeys")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("AnnounceTitle")
@@ -96,26 +148,24 @@ namespace EDAI.Data.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("DisplayCondition")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("DisplayConditionScript")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("DisplayFields")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
                     b.Property<bool>("DisplayTitle")
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("ExpectedResultsSchema")
-                        .HasColumnType("TEXT");
 
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime>("LastModified")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ModelOverride")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PipelineId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasDefaultValue("Low")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ProcessingType")
@@ -130,37 +180,45 @@ namespace EDAI.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("SecondaryEvents")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("SecondaryWaitTimeMs")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("SendToAi")
-                        .HasColumnType("INTEGER");
-
                     b.Property<bool>("ShowTrayNotification")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("TestTriggerJson")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("TestTriggerJson")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("TriggerCondition")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("TriggerConditionScript")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TriggerEvent")
+                        .IsRequired()
+                        .HasDefaultValue("")
                         .HasColumnType("TEXT");
 
                     b.Property<long>("TriggerTimeoutMs")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("TriggeringEvents")
+                    b.Property<int>("TtsPitchBase")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TtsPitchVariability")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TtsRateBase")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TtsRateVariability")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TtsVoiceMode")
                         .IsRequired()
+                        .HasDefaultValue("SystemDefault")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TtsVoiceOverride")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("UpdatedAt")
@@ -300,6 +358,9 @@ namespace EDAI.Data.Migrations
                     b.Property<bool>("MinimizeToTray")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ClaudeApiKeyEncrypted")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("OpenAiApiKeyEncrypted")
                         .HasColumnType("TEXT");
 
@@ -311,7 +372,25 @@ namespace EDAI.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("PresetAutoImportEnabled")
+                        .HasDefaultValue(true)
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PresetNewConfigBehavior")
+                        .IsRequired()
+                        .HasDefaultValue("Prompt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PresetUpdatedConfigBehavior")
+                        .IsRequired()
+                        .HasDefaultValue("Prompt")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("PresetsImported")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ResponseLogRetentionLimit")
+                        .HasDefaultValue(500)
                         .HasColumnType("INTEGER");
 
                     b.Property<double>("ScriptDesignerHeight")
@@ -378,6 +457,12 @@ namespace EDAI.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SystemPersona")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("TermsAccepted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("TermsAcceptedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Theme")

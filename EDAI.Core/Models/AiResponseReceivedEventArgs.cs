@@ -10,4 +10,6 @@ public sealed class AiResponseReceivedEventArgs : EventArgs
     public required bool ShowTrayNotification { get; init; }
     public string PromptSent { get; init; } = string.Empty;
     public string RawAiResponse { get; init; } = string.Empty;
+    public string TriggeringEventType { get; init; } = string.Empty;
+    public string TriggeringEventJson { get; init; } = string.Empty;
 }

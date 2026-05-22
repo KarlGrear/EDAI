@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340017",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Neutron Boost Confirmed",
+    "description": "Announces neutron star FSD boost with the exact range multiplier from the JetConeBoost event.",
+    "categoryName": "Navigation",
+    "isEnabled": true,
+    "triggerEvent": "JetConeBoost",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On JetConeBoost: reads BoostValue to announce the neutron star range multiplier as a percentage increase.\nvar boost = Trigger?[\"BoostValue\"]?.GetValue<double>() ?? 0.0;\nvar pct = (int)((boost - 1.0) * 100);\nResult.Announcement = $\"Neutron boost engaged. Jump range increased by {pct}%.\";\nResult.Display = $\"Neutron Boost\\n{boost:F1}x range\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 5,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 5,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

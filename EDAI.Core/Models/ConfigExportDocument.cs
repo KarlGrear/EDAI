@@ -7,7 +7,7 @@ namespace EDAI.Core.Models;
 /// </summary>
 public sealed class ConfigExportDocument
 {
-    public string EdaiExportVersion { get; init; } = "1.0";
+    public string EdaiExportVersion { get; init; } = "2.0";
     public DateTime ExportedAt { get; init; } = DateTime.UtcNow;
     public ConfigExportPayload Configuration { get; init; } = new();
 }
@@ -16,45 +16,49 @@ public sealed class ConfigExportDocument
 /// All shareable fields from <see cref="EventConfigurationModel"/>.
 /// Database-specific fields (Id, CategoryId, CreatedAt, UpdatedAt) are excluded.
 /// CategoryName is included so the importing system can find or create a matching category.
+/// PipelineId is the stable cross-system identity; LastModified is used for import version comparison.
 /// </summary>
 public sealed class ConfigExportPayload
 {
+    public Guid PipelineId { get; init; }
+    public DateTime LastModified { get; init; }
     public string Title { get; init; } = string.Empty;
     public string? Description { get; init; }
     public string? CategoryName { get; init; }
 
     // Trigger
     public bool IsEnabled { get; init; }
-    public IList<string> TriggeringEvents { get; init; } = [];
-    public string? TriggerCondition { get; init; }
+    public string TriggerEvent { get; init; } = string.Empty;
+    public string? TriggerConditionScript { get; init; }
     public long TriggerTimeoutMs { get; init; }
 
-    // Secondary collection
-    public IList<string> SecondaryEvents { get; init; } = [];
-    public int SecondaryWaitTimeMs { get; init; } = 1000;
-
-    // AI / Script processing
-    public bool SendToAi { get; init; } = true;
+    // Processing
     public ScriptProcessingType ProcessingType { get; init; } = ScriptProcessingType.None;
     public string? ProcessScript { get; init; }
     public string Prompt { get; init; } = string.Empty;
-    public string? ExpectedResultsSchema { get; init; }
     public string? ModelOverride { get; init; }
+    public bool AiIncludeStatus { get; init; }
+    public bool AiIncludeNavRoute { get; init; }
+    public bool AiIncludeMarket { get; init; }
+    public bool AiIncludeOutfitting { get; init; }
+    public bool AiIncludeShipyard { get; init; }
+    public bool AiIncludeShipLocker { get; init; }
+    public bool AiIncludeModulesInfo { get; init; }
+    public List<string> AiSessionKeys { get; init; } = [];
 
-    // Display
+    // Action — display
     public bool DisplayTitle { get; init; }
-    public IList<string> DisplayFields { get; init; } = [];
-    public string? DisplayCondition { get; init; }
-    public string? DisplayConditionScript { get; init; }
 
-    // Announce
+    // Action — announce
     public bool AnnounceTitle { get; init; }
-    public IList<string> AnnounceFields { get; init; } = [];
-    public string? AnnounceCondition { get; init; }
-    public string? AnnounceConditionScript { get; init; }
-
-    // Trigger condition scripts
-    public string? TriggerConditionScript { get; init; }
+    public TtsVoiceMode TtsVoiceMode { get; init; } = TtsVoiceMode.SystemDefault;
+    public string? TtsVoiceOverride { get; init; }
+    public int TtsRateBase { get; init; }
+    public int TtsRateVariability { get; init; }
+    public int TtsPitchBase { get; init; }
+    public int TtsPitchVariability { get; init; }
 
     public bool ShowTrayNotification { get; init; }
+
+    public AnnouncementPriority Priority { get; init; } = AnnouncementPriority.Low;
 }

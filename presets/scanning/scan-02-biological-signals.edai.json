@@ -1,0 +1,26 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340022",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Biological and Notable Signals",
+    "description": "After a detailed surface scan (SAASignalsFound), announces biological species count, geological signals, and any Guardian or human presence. Silent if no biological or special signals.",
+    "categoryName": "Scanning",
+    "isEnabled": true,
+    "triggerEvent": "SAASignalsFound",
+    "triggerConditionScript": "// Passes only SAASignalsFound events that include Biological, Guardian, or Human presence signals.\nvar signals = Trigger?[\"Signals\"]?.AsArray();\nif (signals == null) return false;\nforeach (var sig in signals)\n{\n    var t = sig?[\"Type\"]?.GetValue<string>() ?? \"\";\n    if (t.Contains(\"Biological\") || t.Contains(\"Guardian\") || t.Contains(\"Human\")) return true;\n}\nreturn false;",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// Counts biological, geological, Guardian, and human signals; assembles a comma-separated summary announcement.\nvar bodyName = Trigger?[\"BodyName\"]?.GetValue<string>() ?? \"Unknown body\";\nvar signals = Trigger?[\"Signals\"]?.AsArray();\n\nint bioCount = 0, geoCount = 0;\nbool guardian = false, human = false;\n\nif (signals != null)\n{\n    foreach (var sig in signals)\n    {\n        var t = sig?[\"Type\"]?.GetValue<string>() ?? \"\";\n        var count = sig?[\"Count\"]?.GetValue<int>() ?? 0;\n        if (t.Contains(\"Biological\")) bioCount = count;\n        else if (t.Contains(\"Geological\")) geoCount = count;\n        else if (t.Contains(\"Guardian\")) guardian = true;\n        else if (t.Contains(\"Human\")) human = true;\n    }\n}\n\nvar parts = new List<string>();\nif (guardian) parts.Add(\"Guardian presence\");\nif (human) parts.Add(\"human presence\");\nif (bioCount > 0) parts.Add($\"{bioCount} biological species\");\nif (geoCount > 0) parts.Add($\"{geoCount} geological signals\");\n\nResult.Announcement = $\"{string.Join(\", \", parts)} detected on {bodyName}.\";\nResult.Display = $\"{bodyName}\\n{string.Join(\" | \", parts)}\";",
+    "prompt": "",
+    "displayTitle": true,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

@@ -49,6 +49,7 @@ public sealed class SettingsRepository : ISettingsRepository
     private static SettingsModel ToModel(SettingEntity e) => new()
     {
         OpenAiApiKey             = DpapiHelper.Decrypt(e.OpenAiApiKeyEncrypted),
+        ClaudeApiKey             = DpapiHelper.Decrypt(e.ClaudeApiKeyEncrypted),
         OpenAiModel              = e.OpenAiModel,
         SystemPersona            = e.SystemPersona ?? SettingsModel.DefaultSystemPersona,
         TtsVoiceName             = e.TtsVoiceName,
@@ -94,6 +95,12 @@ public sealed class SettingsRepository : ISettingsRepository
         ScriptingAllowProcessExecution = e.ScriptingAllowProcessExecution,
         ScriptingAllowReflection       = e.ScriptingAllowReflection,
         PresetsImported              = e.PresetsImported,
+        ResponseLogRetentionLimit    = e.ResponseLogRetentionLimit > 0 ? e.ResponseLogRetentionLimit : 500,
+        PresetAutoImportEnabled      = e.PresetAutoImportEnabled,
+        PresetNewConfigBehavior      = Enum.TryParse<PresetImportBehavior>(e.PresetNewConfigBehavior, out var pnb)      ? pnb : PresetImportBehavior.Prompt,
+        PresetUpdatedConfigBehavior  = Enum.TryParse<PresetImportBehavior>(e.PresetUpdatedConfigBehavior, out var pub) ? pub : PresetImportBehavior.Prompt,
+        TermsAccepted                = e.TermsAccepted,
+        TermsAcceptedAt              = e.TermsAcceptedAt,
         SyntaxComment        = e.SyntaxComment,
         SyntaxString         = e.SyntaxString,
         SyntaxKeyword        = e.SyntaxKeyword,
@@ -111,6 +118,7 @@ public sealed class SettingsRepository : ISettingsRepository
     private static void ApplyToEntity(SettingsModel m, SettingEntity e)
     {
         e.OpenAiApiKeyEncrypted  = DpapiHelper.Encrypt(m.OpenAiApiKey);
+        e.ClaudeApiKeyEncrypted  = DpapiHelper.Encrypt(m.ClaudeApiKey);
         e.OpenAiModel            = m.OpenAiModel;
         e.SystemPersona          = m.SystemPersona;
         e.TtsVoiceName           = m.TtsVoiceName;
@@ -156,6 +164,12 @@ public sealed class SettingsRepository : ISettingsRepository
         e.ScriptingAllowProcessExecution = m.ScriptingAllowProcessExecution;
         e.ScriptingAllowReflection       = m.ScriptingAllowReflection;
         e.PresetsImported              = m.PresetsImported;
+        e.ResponseLogRetentionLimit    = m.ResponseLogRetentionLimit > 0 ? m.ResponseLogRetentionLimit : 500;
+        e.PresetAutoImportEnabled      = m.PresetAutoImportEnabled;
+        e.PresetNewConfigBehavior      = m.PresetNewConfigBehavior.ToString();
+        e.PresetUpdatedConfigBehavior  = m.PresetUpdatedConfigBehavior.ToString();
+        e.TermsAccepted                = m.TermsAccepted;
+        e.TermsAcceptedAt              = m.TermsAcceptedAt;
         e.SyntaxComment        = m.SyntaxComment;
         e.SyntaxString         = m.SyntaxString;
         e.SyntaxKeyword        = m.SyntaxKeyword;

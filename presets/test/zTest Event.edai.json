@@ -1,0 +1,33 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-21T12:43:53.1860819Z",
+  "configuration": {
+    "pipelineId": "a4426cb3-c208-4788-b0d2-96b12107481d",
+    "lastModified": "2026-05-21T12:44:43.8097741",
+    "title": "zTest Event",
+    "description": "This is just a test event. Remove it when you are done testing.",
+    "categoryName": "Test",
+    "isEnabled": true,
+    "triggerEvent": "",
+    "triggerTimeoutMs": 0,
+    "processingType": 1,
+    "prompt": "",
+    "aiIncludeStatus": false,
+    "aiIncludeNavRoute": false,
+    "aiIncludeMarket": false,
+    "aiIncludeOutfitting": false,
+    "aiIncludeShipyard": false,
+    "aiIncludeShipLocker": false,
+    "aiIncludeModulesInfo": false,
+    "aiSessionKeys": [],
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false,
+    "priority": 0
+  }
+}

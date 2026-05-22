@@ -84,13 +84,22 @@
                            Opacity="0.5" />
             </StackPanel>
 
-            <!-- Close button -->
-            <Button Grid.Row="2"
-                    Content="Close"
-                    Click="CloseButton_Click"
-                    Style="{StaticResource MaterialDesignOutlinedButton}"
-                    HorizontalAlignment="Right"
-                    Margin="0,0,24,20" />
+            <!-- Bottom row: Terms link + Close button -->
+            <Grid Grid.Row="2">
+                <Button Content="Terms &amp; Disclaimers"
+                        Click="ViewTermsButton_Click"
+                        Style="{StaticResource MaterialDesignFlatButton}"
+                        HorizontalAlignment="Left"
+                        Margin="16,0,0,16"
+                        VerticalAlignment="Bottom"
+                        Opacity="0.65"
+                        FontSize="11" />
+                <Button Content="Close"
+                        Click="CloseButton_Click"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        HorizontalAlignment="Right"
+                        Margin="0,0,24,20" />
+            </Grid>
         </Grid>
     </Border>
 </Window>

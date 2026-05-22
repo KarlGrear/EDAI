@@ -20,18 +20,18 @@
                            FontWeight="Bold" FontSize="13"
                            VerticalAlignment="Center" Margin="4,0,16,0"
                            Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}" />
-                <Separator />
-                <Button Command="{Binding NavigateToSettingsCommand}"
-                        Style="{StaticResource MaterialDesignToolButton}"
-                        ToolTip="Application Settings"
-                        Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
-                    <materialDesign:PackIcon Kind="Cog" />
-                </Button>
+                <Separator Style="{StaticResource EDAI.Toolbar.Separator}" />
                 <Button Command="{Binding NavigateToEventConfigurationsCommand}"
                         Style="{StaticResource MaterialDesignToolButton}"
                         ToolTip="Event Configurations"
                         Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
                     <materialDesign:PackIcon Kind="ListBox" />
+                </Button>
+                <Button x:Name="ImportPresetsButton"
+                        Style="{StaticResource MaterialDesignToolButton}"
+                        ToolTip="Add/Update Preset Configurations"
+                        Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
+                    <materialDesign:PackIcon Kind="PackageVariantClosed" />
                 </Button>
                 <Button Command="{Binding NavigateToTestCommand}"
                         Style="{StaticResource MaterialDesignToolButton}"
@@ -51,7 +51,19 @@
                         Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
                     <materialDesign:PackIcon Kind="History" />
                 </Button>
-                <Separator />
+                <Button Command="{Binding NavigateToSettingsCommand}"
+                        Style="{StaticResource MaterialDesignToolButton}"
+                        ToolTip="Application Settings"
+                        Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
+                    <materialDesign:PackIcon Kind="Cog" />
+                </Button>
+                <Button Command="{Binding NavigateToThemeCommand}"
+                        Style="{StaticResource MaterialDesignToolButton}"
+                        ToolTip="Customize Theme Colors"
+                        Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
+                    <materialDesign:PackIcon Kind="Palette" />
+                </Button>
+                <Separator Style="{StaticResource EDAI.Toolbar.Separator}" />
                 <ToggleButton IsChecked="{Binding IsAlwaysOnTop}"
                               Style="{StaticResource MaterialDesignFlatToggleButton}"
                               ToolTip="Always On Top"
@@ -70,13 +82,7 @@
                               Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
                     <materialDesign:PackIcon Kind="ViewList" />
                 </ToggleButton>
-                <Button Command="{Binding NavigateToThemeCommand}"
-                        Style="{StaticResource MaterialDesignToolButton}"
-                        ToolTip="Customize Theme Colors"
-                        Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
-                    <materialDesign:PackIcon Kind="Palette" />
-                </Button>
-                <Separator />
+                <Separator Style="{StaticResource EDAI.Toolbar.Separator}" />
                 <Button Command="{Binding ClearResponsesCommand}"
                         Style="{StaticResource MaterialDesignToolButton}"
                         ToolTip="Clear Responses"
@@ -165,6 +171,8 @@
                            Margin="0,0,0,4" />
                 <ListView ItemsSource="{Binding EventLog}"
                           FontSize="11"
+                          Cursor="Hand"
+                          SelectionChanged="EventLog_SelectionChanged"
                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListView.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:EventLogItem}">

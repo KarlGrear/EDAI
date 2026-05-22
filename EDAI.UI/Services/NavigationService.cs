@@ -17,12 +17,33 @@ public sealed class NavigationService : INavigationService
     }
     public void ShowTheme()               => ShowSingle<Views.ThemeWindow>();
     public void ShowAbout()               => ShowSingle<Views.AboutWindow>();
+    public void ShowTerms()
+    {
+        var terms = _services.GetRequiredService<Views.TermsWindow>();
+        terms.IsReadOnly = true;
+        terms.Owner = Application.Current.MainWindow;
+        App.ApplyFontToWindow(terms);
+        terms.ShowDialog();
+    }
     public void ShowEventConfigurations() => ShowSingle<Views.EventConfigSelectionWindow>();
 
-    public void ShowHistory()
+    public void ShowHistory(DateTime? scrollToTimestamp = null, string? scrollToEventType = null)
     {
-        if (!TryGetNewWindow<Views.HistoryWindow>(out var w)) return;
-        _ = w.LoadAsync();
+        var existing = Application.Current.Windows.OfType<Views.HistoryWindow>().FirstOrDefault();
+        if (existing != null)
+        {
+            if (existing.WindowState == WindowState.Minimized)
+                existing.WindowState = WindowState.Normal;
+            existing.Activate();
+            if (scrollToTimestamp.HasValue)
+                _ = existing.ScrollToTimestampAsync(scrollToTimestamp.Value, scrollToEventType ?? string.Empty);
+            return;
+        }
+
+        var w = _services.GetRequiredService<Views.HistoryWindow>();
+        w.Owner = Application.Current.MainWindow;
+        App.ApplyFontToWindow(w);
+        _ = w.LoadAsync(scrollToTimestamp, scrollToEventType);
         w.Show();
     }
 

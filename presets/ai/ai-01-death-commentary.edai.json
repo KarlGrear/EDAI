@@ -1,0 +1,33 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340111",
+    "lastModified": "2026-05-20T00:00:00Z",
+    "title": "Death Commentary",
+    "description": "AI-generated darkly humorous eulogy on death. Reads killer name and ship type from the Died event. Each death gets a unique response — the variety is the point.",
+    "categoryName": "AI",
+    "isEnabled": true,
+    "triggerEvent": "Died",
+    "triggerTimeoutMs": 0,
+    "processingType": 1,
+    "processScript": null,
+    "prompt": "The Elite Dangerous commander has just been destroyed. Using the kill data in the Died journal event (killer name, ship type, and rank if available), write a short darkly humorous eulogy as EDAI, the ship's onboard AI. Two to three sentences. Mention how they died. Vary the tone — sometimes deadpan, sometimes dramatic, sometimes mock-solemn. The Announcement is what gets spoken aloud; keep it under 45 words and natural-sounding. The Display should be a punchy 2-4 word epitaph.",
+    "aiIncludeStatus": false,
+    "aiIncludeNavRoute": false,
+    "aiIncludeMarket": false,
+    "aiIncludeOutfitting": false,
+    "aiIncludeShipyard": false,
+    "aiIncludeShipLocker": false,
+    "aiIncludeModulesInfo": false,
+    "aiSessionKeys": ["session_kills"],
+    "displayTitle": true,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": -10,
+    "ttsRateVariability": 5,
+    "ttsPitchBase": -5,
+    "ttsPitchVariability": 5,
+    "showTrayNotification": false
+  }
+}

@@ -1,8 +1,5 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
-using EDAI.Core.Scripting;
 using Microsoft.Extensions.Logging;
 
 namespace EDAI.Core.Pipeline;
@@ -14,6 +11,11 @@ namespace EDAI.Core.Pipeline;
 ///
 /// Trigger and Processing phases complete concurrently across configurations;
 /// only the Action phase is serialised, preventing simultaneous announcements.
+///
+/// Routing rules:
+///   Display — fires when Result.Display is non-empty or DisplayTitle is set.
+///   Announce — fires when Result.Announcement is non-empty.
+///   Both determined entirely by what the processor populated; no conditions needed.
 /// </summary>
 public sealed class OutputDispatcher : IOutputDispatcher
 {
@@ -21,9 +23,7 @@ public sealed class OutputDispatcher : IOutputDispatcher
     private readonly IActionQueue _actionQueue;
     private readonly IResponseLogRepository _logRepo;
     private readonly ISessionHistoryRepository _sessionRepo;
-    private readonly IJournalAuxFileReader _auxReader;
-    private readonly IScriptingService _scriptingService;
-    private readonly ISessionService _sessionService;
+    private readonly ISettingsRepository _settingsRepo;
     private readonly ILogger<OutputDispatcher> _logger;
 
     public event EventHandler<AiResponseReceivedEventArgs>? ResponseReceived;
@@ -33,19 +33,15 @@ public sealed class OutputDispatcher : IOutputDispatcher
         IActionQueue actionQueue,
         IResponseLogRepository logRepo,
         ISessionHistoryRepository sessionRepo,
-        IJournalAuxFileReader auxReader,
-        IScriptingService scriptingService,
-        ISessionService sessionService,
+        ISettingsRepository settingsRepo,
         ILogger<OutputDispatcher> logger)
     {
-        _tts              = tts;
-        _actionQueue      = actionQueue;
-        _logRepo          = logRepo;
-        _sessionRepo      = sessionRepo;
-        _auxReader        = auxReader;
-        _scriptingService = scriptingService;
-        _sessionService   = sessionService;
-        _logger           = logger;
+        _tts          = tts;
+        _actionQueue  = actionQueue;
+        _logRepo      = logRepo;
+        _sessionRepo  = sessionRepo;
+        _settingsRepo = settingsRepo;
+        _logger       = logger;
     }
 
     /// <summary>
@@ -54,74 +50,51 @@ public sealed class OutputDispatcher : IOutputDispatcher
     /// </summary>
     public Task DispatchAsync(PipelineContext context, CancellationToken cancellationToken = default)
     {
-        _actionQueue.Enqueue(ct => ExecuteActionAsync(context, ct));
+        _actionQueue.Enqueue(
+            ct => ExecuteActionAsync(context, ct),
+            context.Config.Priority,
+            onInterrupt: _tts.Stop);
         return Task.CompletedTask;
     }
 
     // ── Action phase ─────────────────────────────────────────────────────────
     // Runs on the action queue's single consumer. Steps execute in order:
-    //   1. Evaluate DisplayCondition → raise ResponseReceived for UI / tray
-    //   2. Evaluate AnnounceCondition → await TTS (blocks next action until done)
+    //   1. Display — raise ResponseReceived for UI / tray when content is present
+    //   2. Announce — await TTS (blocks next action until speech finishes)
     //   3. Write ResponseLog to SQLite
     private async Task ExecuteActionAsync(PipelineContext context, CancellationToken ct)
     {
         var parsed = context.ParsedResponse;
         if (parsed == null) return;
 
-        var now           = DateTime.UtcNow;
-        var triggerJson   = context.TriggeringEvent.RawJson;
-        var resultJson    = context.RawAiResponse;
-        var secondaryJson = context.SecondaryJson;
+        var now    = DateTime.UtcNow;
+        var config = context.Config;
 
         // ── 1. Display ────────────────────────────────────────────────────────
-        bool showDisplay;
-        if (!string.IsNullOrWhiteSpace(context.Config.DisplayConditionScript))
-        {
-            var globals = BuildScriptGlobals(context);
-            showDisplay = await _scriptingService
-                .EvaluateConditionAsync(context.Config.DisplayConditionScript, globals, ct)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            showDisplay = ConditionEvaluator.Evaluate(
-                context.Config.DisplayCondition, triggerJson, resultJson, _auxReader.Read, secondaryJson);
-        }
-
-        if (showDisplay && (!string.IsNullOrWhiteSpace(parsed.DisplayedOutput) || context.Config.DisplayTitle))
+        if (!string.IsNullOrWhiteSpace(parsed.DisplayedOutput) || config.DisplayTitle)
         {
             ResponseReceived?.Invoke(this, new AiResponseReceivedEventArgs
             {
-                ConfigTitle          = context.Config.Title,
-                DisplayTitle         = context.Config.DisplayTitle,
+                ConfigTitle          = config.Title,
+                DisplayTitle         = config.DisplayTitle,
                 DisplayedOutput      = parsed.DisplayedOutput,
                 AnnouncedOutput      = parsed.AnnouncedOutput,
                 Timestamp            = now,
-                ShowTrayNotification = context.Config.ShowTrayNotification,
-                PromptSent           = context.BuiltPrompt      ?? string.Empty,
-                RawAiResponse        = context.RawAiResponse    ?? string.Empty,
+                ShowTrayNotification = config.ShowTrayNotification,
+                PromptSent           = context.BuiltPrompt   ?? string.Empty,
+                RawAiResponse        = context.RawAiResponse ?? string.Empty,
+                TriggeringEventType  = context.Config.TriggerEvent,
+                TriggeringEventJson  = context.TriggeringEvent.RawJson,
             });
         }
 
         // ── 2. Announce (awaited — next action waits for speech to finish) ────
-        bool doAnnounce;
-        if (!string.IsNullOrWhiteSpace(context.Config.AnnounceConditionScript))
+        if (!string.IsNullOrWhiteSpace(parsed.AnnouncedOutput))
         {
-            var globals = BuildScriptGlobals(context);
-            doAnnounce = await _scriptingService
-                .EvaluateConditionAsync(context.Config.AnnounceConditionScript, globals, ct)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            doAnnounce = ConditionEvaluator.Evaluate(
-                context.Config.AnnounceCondition, triggerJson, resultJson, _auxReader.Read, secondaryJson);
-        }
+            ApplyVoiceOverride(config);
 
-        if (doAnnounce && !string.IsNullOrWhiteSpace(parsed.AnnouncedOutput))
-        {
-            var ttsText = context.Config.AnnounceTitle
-                ? $"{context.Config.Title}. {parsed.AnnouncedOutput}"
+            var ttsText = config.AnnounceTitle
+                ? $"{config.Title}. {parsed.AnnouncedOutput}"
                 : parsed.AnnouncedOutput;
 
             try
@@ -130,36 +103,34 @@ public sealed class OutputDispatcher : IOutputDispatcher
             }
             catch (OperationCanceledException)
             {
-                // Propagate so the consumer stops cleanly on shutdown.
                 throw;
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "TTS announce failed for '{Config}'", context.Config.Title);
+                _logger.LogWarning(ex, "TTS announce failed for '{Config}'", config.Title);
             }
         }
 
         // ── 3. Persist response log ───────────────────────────────────────────
         try
         {
-            var session = await _sessionRepo.GetCurrentSessionAsync().ConfigureAwait(false);
-
-            var secondaryLogJson = context.SecondaryEvents.Count > 0
-                ? JsonSerializer.Serialize(context.SecondaryEvents.Select(e => e.RawJson))
-                : null;
+            var session  = await _sessionRepo.GetCurrentSessionAsync().ConfigureAwait(false);
+            var settings = await _settingsRepo.GetAsync().ConfigureAwait(false);
 
             await _logRepo.AddAsync(new ResponseLogModel
             {
                 SessionHistoryId     = session?.Id,
-                EventConfigurationId = context.Config.Id,
+                EventConfigurationId = config.Id,
                 Timestamp            = now,
-                TriggeringEventJson  = triggerJson,
-                SecondaryEventsJson  = secondaryLogJson,
-                PromptSent           = context.BuiltPrompt ?? string.Empty,
+                TriggeringEventJson  = context.TriggeringEvent.RawJson,
+                SecondaryEventsJson  = null,
+                PromptSent           = context.BuiltPrompt   ?? string.Empty,
                 RawAiResponse        = context.RawAiResponse ?? string.Empty,
                 DisplayedOutput      = parsed.DisplayedOutput,
                 AnnouncedOutput      = parsed.AnnouncedOutput,
             }).ConfigureAwait(false);
+
+            await _logRepo.TrimToLimitAsync(settings.ResponseLogRetentionLimit).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -167,36 +138,30 @@ public sealed class OutputDispatcher : IOutputDispatcher
         }
     }
 
-    private ScriptGlobals BuildScriptGlobals(PipelineContext context)
+    // Applies the per-config voice and prosody overrides before speaking.
+    // Safe to call here because the action queue is single-consumer (FIFO sequential).
+    private void ApplyVoiceOverride(EventConfigurationModel config)
     {
-        static JsonNode? ParseOrNull(string? json)
+        switch (config.TtsVoiceMode)
         {
-            if (string.IsNullOrWhiteSpace(json)) return null;
-            try { return JsonNode.Parse(json); } catch { return null; }
+            case TtsVoiceMode.Specific when !string.IsNullOrWhiteSpace(config.TtsVoiceOverride):
+                _tts.SetVoice(config.TtsVoiceOverride);
+                break;
+
+            case TtsVoiceMode.Random:
+                var voices = _tts.GetAvailableVoices();
+                if (voices.Count > 0)
+                    _tts.SetVoice(voices[Random.Shared.Next(voices.Count)]);
+                break;
+
+            // TtsVoiceMode.SystemDefault: leave voice unchanged
         }
 
-        JsonArray? secondaryArray = null;
-        if (context.SecondaryEvents.Count > 0)
-        {
-            secondaryArray = [];
-            foreach (var ev in context.SecondaryEvents)
-            {
-                var node = ParseOrNull(ev.RawJson);
-                if (node != null) secondaryArray.Add(node);
-            }
-        }
-
-        return new ScriptGlobals(_sessionService)
-        {
-            Trigger     = ParseOrNull(context.TriggeringEvent.RawJson),
-            Secondary   = secondaryArray,
-            NavRoute    = ParseOrNull(_auxReader.Read("navroute")),
-            Status      = ParseOrNull(_auxReader.Read("status")),
-            Market      = ParseOrNull(_auxReader.Read("market")),
-            Outfitting  = ParseOrNull(_auxReader.Read("outfitting")),
-            Shipyard    = ParseOrNull(_auxReader.Read("shipyard")),
-            ShipLocker  = ParseOrNull(_auxReader.Read("shipLocker")),
-            ModulesInfo = ParseOrNull(_auxReader.Read("modulesinfo")),
-        };
+        var rateOffset  = config.TtsRateBase  + RandomOffset(config.TtsRateVariability);
+        var pitchOffset = config.TtsPitchBase + RandomOffset(config.TtsPitchVariability);
+        _tts.SetProsody(rateOffset, pitchOffset);
     }
+
+    private static int RandomOffset(int variability)
+        => variability > 0 ? Random.Shared.Next(-variability, variability + 1) : 0;
 }

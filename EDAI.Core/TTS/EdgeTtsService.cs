@@ -39,6 +39,8 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
 
     private readonly ILogger<EdgeTtsService> _logger;
     private readonly SemaphoreSlim _speechLock = new(1, 1);
+    private readonly object _currentCtsLock = new();
+    private CancellationTokenSource? _currentCts;
     private List<EdgeVoiceInfo> _voiceCache = [];
     private bool _disposed;
 
@@ -58,6 +60,12 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
         => _voiceCache.Select(v => v.ShortName).ToList();
 
     public void SetVoice(string voiceName) => CurrentVoice = voiceName;
+
+    public void SetProsody(int ratePercent, int pitchHz)
+    {
+        Rate  = 1.0 + ratePercent / 100.0;
+        Pitch = 1.0 + pitchHz    / 100.0;
+    }
 
     public void Enqueue(string text)
     {
@@ -120,14 +128,27 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
 
     // ── Core speech logic ──────────────────────────────────────────────────────
 
+    /// <inheritdoc/>
+    public void Stop()
+    {
+        lock (_currentCtsLock)
+            _currentCts?.Cancel();
+    }
+
     private async Task SpeakCoreAsync(string text, CancellationToken ct)
     {
         await _speechLock.WaitAsync(ct);
+
+        CancellationTokenSource? linked = null;
         try
         {
-            var audioBytes = await FetchAudioAsync(text, CurrentVoice, Rate, Pitch, ct);
+            linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            lock (_currentCtsLock)
+                _currentCts = linked;
+
+            var audioBytes = await FetchAudioAsync(text, CurrentVoice, Rate, Pitch, linked.Token);
             if (audioBytes.Length > 0)
-                await PlayMp3Async(audioBytes, ct);
+                await PlayMp3Async(audioBytes, linked.Token);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -136,6 +157,12 @@ public sealed class EdgeTtsService : ITtsService, IDisposable
         }
         finally
         {
+            lock (_currentCtsLock)
+            {
+                if (ReferenceEquals(_currentCts, linked))
+                    _currentCts = null;
+            }
+            linked?.Dispose();
             _speechLock.Release();
         }
     }

@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340083",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Engineering Upgrade Complete",
+    "description": "Announces the blueprint name, grade, and experimental effect (if any) when an engineering job completes.",
+    "categoryName": "Progression",
+    "isEnabled": true,
+    "triggerEvent": "EngineerCraft",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On EngineerCraft: formats blueprint name, grade, experimental effect, and engineer name.\nvar blueprint = Trigger?[\"BlueprintName\"]?.GetValue<string>() ?? \"Blueprint\";\nvar level = Trigger?[\"Level\"]?.GetValue<int>() ?? 0;\nvar engineer = Trigger?[\"Engineer\"]?.GetValue<string>() ?? \"\";\nvar experimental = Trigger?[\"ExperimentalEffect_Localised\"]?.GetValue<string>();\n\nvar bpFormatted = blueprint.Replace(\"_\", \" \");\nvar expNote = experimental != null ? $\" with {experimental}\" : \"\";\nvar engNote = !string.IsNullOrEmpty(engineer) ? $\" by {engineer}\" : \"\";\n\nResult.Announcement = $\"Engineering complete. Grade {level} {bpFormatted}{expNote}{engNote}.\";\nResult.Display = $\"Engineered: G{level} {bpFormatted}\\n{(experimental ?? engineer)}\".TrimEnd('\\n').TrimEnd();",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

@@ -66,6 +66,12 @@
                         <TextBlock Text=" Delete" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
+                <Button Command="{Binding OpenScriptDesignerCommand}"
+                        Style="{StaticResource MaterialDesignToolButton}"
+                        ToolTip="Open Script Designer (global functions)"
+                        Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
+                    <materialDesign:PackIcon Kind="CodeBraces" VerticalAlignment="Center"/>
+                </Button>
                 <Separator />
                 <Button Command="{Binding ExportConfigCommand}"
                         CommandParameter="{Binding SelectedRow}"
@@ -108,10 +114,7 @@
                         ToolTip="Add, rename, or delete categories"
                         Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
                         Margin="0,0,8,0">
-                    <StackPanel Orientation="Horizontal">
-                        <materialDesign:PackIcon Kind="TagMultiple" VerticalAlignment="Center"/>
-                        <TextBlock Text=" Manage" VerticalAlignment="Center"/>
-                    </StackPanel>
+                    <materialDesign:PackIcon Kind="TagMultiple" VerticalAlignment="Center"/>
                 </Button>
                 <Separator />
                 <TextBlock Text="Search:"
@@ -251,7 +254,7 @@
                 </DataGridTemplateColumn>
                 <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="2*" />
                 <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" Width="*" />
-                <DataGridTextColumn Header="Triggering Events" Binding="{Binding TriggeringEventsSummary}" Width="2*" />
+                <DataGridTextColumn Header="Trigger Event" Binding="{Binding TriggerEvent}" Width="2*" />
             </DataGrid.Columns>
         </DataGrid>
     </DockPanel>

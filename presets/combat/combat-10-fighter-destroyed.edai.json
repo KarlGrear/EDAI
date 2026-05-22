@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340050",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Fighter Destroyed",
+    "description": "Brief alert when your deployed fighter is destroyed.",
+    "categoryName": "Combat",
+    "isEnabled": true,
+    "triggerEvent": "FighterDestroyed",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On FighterDestroyed: brief alert; no additional data is available from this event.\nResult.Announcement = \"Fighter lost.\";\nResult.Display = \"Fighter Destroyed\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 10,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": -5,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-20T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340102",
+    "lastModified": "2026-05-20T12:00:00Z",
+    "title": "Session Earnings Milestone",
+    "description": "Tracks total mission credits earned this session and announces at 1M, 5M, 10M, 25M, 50M, 100M. Separate from station-04 to keep counting logic self-contained. Requires f2-session-baseline.",
+    "categoryName": "Session",
+    "isEnabled": true,
+    "triggerEvent": "MissionCompleted",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "// On MissionCompleted: accumulates mission rewards in session total; announces when total crosses 1M, 5M, 10M, 25M, 50M, or 100M.\nvar reward = Trigger?[\"Reward\"]?.GetValue<long>() ?? 0L;\nif (reward <= 0) return;\n\nvar current = Session?[\"session_earnings\"]?.GetValue<long>() ?? 0L;\nvar total = current + reward;\nSetSession(\"session_earnings\", JsonValue.Create(total));\n\nlong[] milestones = { 1_000_000L, 5_000_000L, 10_000_000L, 25_000_000L, 50_000_000L, 100_000_000L };\nbool crossed = milestones.Any(m => current < m && total >= m);\nif (!crossed) return;\n\nvar totalM = total / 1_000_000.0;\nResult.Announcement = $\"Session earnings: {totalM:F1} million credits.\";\nResult.Display = $\"Session: {totalM:F1}M Cr earned\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 5,
+    "ttsPitchVariability": 0,
+    "showTrayNotification": false
+  }
+}
