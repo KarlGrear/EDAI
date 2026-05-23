@@ -4,8 +4,8 @@
         xmlns:materialDesign="clr-namespace:MaterialDesignThemes.Wpf;assembly=MaterialDesignThemes.Wpf"
         xmlns:controls="clr-namespace:EDAI.UI.Controls"
         Title="Application Settings — Elite Dangerous AI"
-        Width="640" Height="780"
-        MinWidth="560" MinHeight="500"
+        Width="960" Height="840"
+        MinWidth="800" MinHeight="540"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
         TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
@@ -63,15 +63,6 @@
                                                HelpText="When enabled, the EDAI splash screen is shown for 5 seconds each time the application starts." />
                             <CheckBox Content="Show Splash Screen on Launch"
                                       IsChecked="{Binding ShowSplashScreen}"
-                                      Style="{StaticResource EDAI.Form.CheckBox}" />
-                        </DockPanel>
-
-                        <!-- Tray notifications -->
-                        <DockPanel Margin="0,0,0,12">
-                            <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Global override for tray notifications. When disabled, no balloon notifications are shown regardless of per-configuration settings. When enabled, each configuration's own 'Show Tray Notification' checkbox controls whether it notifies." />
-                            <CheckBox Content="Tray Notifications Enabled"
-                                      IsChecked="{Binding TrayNotificationsEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
                         </DockPanel>
 
@@ -467,6 +458,303 @@
                                   DisplayMemberPath="Display"
                                   Style="{StaticResource EDAI.Form.ComboBox}"
                                   Margin="0,0,0,8" />
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ══════════════════════════════════════════════════════════════ -->
+            <!-- NOTIFICATIONS                                                   -->
+            <!-- ══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="Notifications">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
+                    <StackPanel Margin="0,14,0,0">
+
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,16"
+                                   Text="Overlay notifications appear in the lower-right corner of your screen when events are processed. Each configuration can independently enable or disable notifications." />
+
+                        <!-- Enabled -->
+                        <DockPanel Margin="0,0,0,20">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Master on/off switch for overlay notifications. When disabled no notifications are shown regardless of per-configuration settings." />
+                            <CheckBox Content="Notification Overlay Enabled"
+                                      IsChecked="{Binding NotificationOverlayEnabled}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </DockPanel>
+
+                        <Separator Margin="0,0,0,20" />
+
+                        <!-- Display Duration -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="How long each notification stays visible before automatically dismissing. Click any notification to dismiss it immediately." />
+                            <TextBlock Text="Display Duration" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,16">
+                            <TextBlock DockPanel.Dock="Right" Width="48" TextAlignment="Right"
+                                       Text="{Binding NotificationDisplayDuration, StringFormat={}{0} sec}"
+                                       VerticalAlignment="Center" Margin="8,0,0,0" />
+                            <Slider Value="{Binding NotificationDisplayDuration}"
+                                    Minimum="2" Maximum="30"
+                                    TickFrequency="1" IsSnapToTickEnabled="True" />
+                        </DockPanel>
+
+                        <!-- Max Stack -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Maximum number of notifications stacked on screen at one time. When the stack is full the oldest notification is removed to make room." />
+                            <TextBlock Text="Maximum Stacked Notifications" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,16">
+                            <TextBlock DockPanel.Dock="Right" Width="24" TextAlignment="Right"
+                                       Text="{Binding NotificationMaxStack}"
+                                       VerticalAlignment="Center" Margin="8,0,0,0" />
+                            <Slider Value="{Binding NotificationMaxStack}"
+                                    Minimum="1" Maximum="10"
+                                    TickFrequency="1" IsSnapToTickEnabled="True" />
+                        </DockPanel>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ══════════════════════════════════════════════════════════════ -->
+            <!-- VOICE                                                           -->
+            <!-- ══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="Voice">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
+                    <StackPanel Margin="0,14,0,0">
+
+                        <!-- ── Voice Input ── -->
+                        <TextBlock Text="Voice Input"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
+
+                        <DockPanel Margin="0,0,0,8">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Enable push-to-talk voice input. Press the configured hotkey once to start recording; press it again to stop and send your spoken query to the AI." />
+                            <CheckBox Content="Enable Voice Input"
+                                      IsChecked="{Binding VoiceInputEnabled}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </DockPanel>
+
+                        <DockPanel Margin="0,0,0,16">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Show the voice state overlay (Listening / Transcribing / Thinking) on screen while a voice query is active. Disable to run voice input silently." />
+                            <CheckBox Content="Show Voice Overlay"
+                                      IsChecked="{Binding VoiceOverlayEnabled}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </DockPanel>
+
+                        <!-- Hotkey -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Global hotkey to activate voice recording. The hotkey works even when EDAI is not the focused window." />
+                            <TextBlock Text="Activation Hotkey" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                            <CheckBox Content="Ctrl" IsChecked="{Binding VoiceHotkeyCtrl}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,12,0" />
+                            <CheckBox Content="Alt" IsChecked="{Binding VoiceHotkeyAlt}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,12,0" />
+                            <CheckBox Content="Shift" IsChecked="{Binding VoiceHotkeyShift}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,12,0" />
+                            <TextBox materialDesign:HintAssist.Hint="Key (e.g. F9)"
+                                     Text="{Binding VoiceHotkeyKey, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource EDAI.Form.TextBox}"
+                                     Width="110" Margin="0,0,16,0" />
+                            <ComboBox ItemsSource="{Binding VoicePttModes}"
+                                      SelectedItem="{Binding SelectedVoicePttMode}"
+                                      DisplayMemberPath="Display"
+                                      Style="{StaticResource EDAI.Form.ComboBox}"
+                                      Width="280"
+                                      materialDesign:HintAssist.Hint="PTT Mode" />
+                        </StackPanel>
+
+                        <!-- Microphone -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="The microphone to use for voice recording. 'Default' uses the Windows default recording device." />
+                            <TextBlock Text="Microphone" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ComboBox materialDesign:HintAssist.Hint="Microphone Device"
+                                  ItemsSource="{Binding VoiceMicDevices}"
+                                  SelectedItem="{Binding SelectedVoiceMicDevice}"
+                                  Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Margin="0,0,0,12" />
+
+                        <!-- STT Engine -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Speech recognition engine. Whisper uses OpenAI's API (requires an API key, highest accuracy). SAPI uses Windows offline dictation (no API key, works offline)." />
+                            <TextBlock Text="Speech Recognition Engine" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ComboBox materialDesign:HintAssist.Hint="Speech Engine"
+                                  ItemsSource="{Binding VoiceSttEngineOptions}"
+                                  SelectedItem="{Binding SelectedVoiceSttEngine}"
+                                  DisplayMemberPath="Display"
+                                  Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Margin="0,0,0,12" />
+
+                        <!-- Max recording duration -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Maximum recording duration in seconds. Recording stops and is submitted automatically when this limit is reached." />
+                            <TextBlock Text="Max Recording Duration" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock DockPanel.Dock="Right" Width="52" TextAlignment="Right"
+                                       Text="{Binding VoiceMaxRecordingSeconds, StringFormat={}{0} sec}"
+                                       VerticalAlignment="Center" Margin="8,0,0,0" />
+                            <Slider Value="{Binding VoiceMaxRecordingSeconds}"
+                                    Minimum="5" Maximum="120"
+                                    TickFrequency="5" IsSnapToTickEnabled="True" />
+                        </DockPanel>
+
+                        <!-- Audio cues -->
+                        <DockPanel Margin="0,0,0,20">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Play a short audio cue when recording starts and stops so you know when the microphone is active." />
+                            <CheckBox Content="Audio Cues (recording start / stop beeps)"
+                                      IsChecked="{Binding VoiceAudioCuesEnabled}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </DockPanel>
+
+                        <Separator Margin="0,0,0,20" />
+
+                        <!-- ── AI Context ── -->
+                        <TextBlock Text="AI Context"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
+
+                        <!-- Context Prompt -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="The prompt sent to the AI with every voice query. It sets the AI's persona and how it should respond. The spoken text is appended automatically." />
+                            <TextBlock Text="Voice Context Prompt" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBox Text="{Binding VoiceContextPrompt, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource EDAI.Form.TextBox}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 MinHeight="80"
+                                 MaxHeight="180"
+                                 VerticalScrollBarVisibility="Auto"
+                                 materialDesign:HintAssist.Hint="Voice context prompt"
+                                 Margin="0,0,0,4" />
+                        <Button Content="Reset to Default"
+                                Command="{Binding ResetVoiceContextPromptCommand}"
+                                Style="{StaticResource MaterialDesignOutlinedButton}"
+                                HorizontalAlignment="Left"
+                                Margin="0,0,0,12" />
+
+                        <!-- Model Override -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Override the AI model used for voice queries. Leave blank to use the default model from the AI tab." />
+                            <TextBlock Text="Model Override" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ComboBox materialDesign:HintAssist.Hint="Model override (blank = default)"
+                                  ItemsSource="{Binding AvailableAiModels}"
+                                  Text="{Binding VoiceModelOverride, UpdateSourceTrigger=PropertyChanged}"
+                                  IsEditable="True"
+                                  Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Margin="0,0,0,20">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <Separator Margin="0,0,0,20" />
+
+                        <!-- ── Include in Context ── -->
+                        <TextBlock Text="Include in Context"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,12"
+                                   Text="Select which game data files to include in every voice query. More context means more accurate answers but larger prompts." />
+
+                        <CheckBox Content="Status.json (current ship status)"
+                                  IsChecked="{Binding VoiceIncludeStatus}"
+                                  Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,0,6" />
+                        <CheckBox Content="NavRoute.json (planned nav route)"
+                                  IsChecked="{Binding VoiceIncludeNavRoute}"
+                                  Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,0,6" />
+                        <CheckBox Content="Market.json (station commodities)"
+                                  IsChecked="{Binding VoiceIncludeMarket}"
+                                  Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,0,6" />
+                        <CheckBox Content="Outfitting.json (station modules)"
+                                  IsChecked="{Binding VoiceIncludeOutfitting}"
+                                  Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,0,6" />
+                        <CheckBox Content="Shipyard.json (station ships)"
+                                  IsChecked="{Binding VoiceIncludeShipyard}"
+                                  Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,0,6" />
+                        <CheckBox Content="ShipLocker.json (materials / items)"
+                                  IsChecked="{Binding VoiceIncludeShipLocker}"
+                                  Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,0,6" />
+                        <CheckBox Content="ModulesInfo.json (installed modules)"
+                                  IsChecked="{Binding VoiceIncludeModulesInfo}"
+                                  Style="{StaticResource EDAI.Form.CheckBox}" Margin="0,0,0,12" />
+
+                        <!-- Session Keys -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Session variable keys to inject into every voice prompt. Enter key names separated by commas (e.g. lastSystem, cargoValue). Leave blank to include none." />
+                            <TextBlock Text="Session Keys (comma-separated)" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBox materialDesign:HintAssist.Hint="e.g. lastSystem, cargoValue"
+                                 Text="{Binding VoiceSessionKeys, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource EDAI.Form.TextBox}"
+                                 Margin="0,0,0,20" />
+
+                        <Separator Margin="0,0,0,20" />
+
+                        <!-- ── Voice Response ── -->
+                        <TextBlock Text="Voice Response"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
+
+                        <!-- TTS Voice Mode -->
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Controls which TTS voice speaks the AI response. System Default uses the globally configured voice. Random picks a random voice for each response. Specific Voice always uses the voice entered below." />
+                            <TextBlock Text="TTS Voice Mode" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ComboBox materialDesign:HintAssist.Hint="Voice mode"
+                                  ItemsSource="{Binding VoiceTtsVoiceModes}"
+                                  SelectedItem="{Binding SelectedVoiceTtsVoiceMode}"
+                                  DisplayMemberPath="Display"
+                                  Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Margin="0,0,0,12" />
+
+                        <!-- TTS Voice Override (visible when Specific) -->
+                        <StackPanel>
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding VoiceIsSpecificMode}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <DockPanel Margin="0,0,0,4">
+                                <controls:HelpIcon DockPanel.Dock="Right"
+                                                   HelpText="The exact voice name to use for voice responses. Must match a voice installed on your system or available via Edge Neural Voices." />
+                                <TextBlock Text="TTS Voice Override" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBox materialDesign:HintAssist.Hint="Voice name (e.g. en-US-AvaNeural)"
+                                     Text="{Binding VoiceTtsVoiceOverride, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource EDAI.Form.TextBox}"
+                                     Margin="0,0,0,8" />
+                        </StackPanel>
 
                     </StackPanel>
                 </ScrollViewer>

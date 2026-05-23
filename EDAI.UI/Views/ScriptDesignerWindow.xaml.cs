@@ -51,7 +51,7 @@ public partial class ScriptDesignerWindow : Window
             return dialog.ShowDialog() == true ? dialog.InputText : null;
         };
 
-        _viewModel.GlobalScriptsChanged += (_, _) => _snippetsViewModel.RefreshGlobalFunctionsAsync();
+        _viewModel.GlobalScriptsChanged += async (_, _) => await _snippetsViewModel.RefreshGlobalFunctionsAsync();
 
         Loaded += OnLoaded;
     }
@@ -332,7 +332,7 @@ public partial class ScriptDesignerWindow : Window
         ScriptFindBox.Focus();
     }
 
-    private void OnScriptFindPrev(object sender, RoutedEventArgs e)
+    private void OnScriptFindPrev(object? sender, RoutedEventArgs? e)
     {
         if (_scriptMatches.Count == 0) return;
         _scriptCurrentMatch = (_scriptCurrentMatch - 1 + _scriptMatches.Count) % _scriptMatches.Count;
@@ -340,7 +340,7 @@ public partial class ScriptDesignerWindow : Window
         UpdateScriptMatchLabel();
     }
 
-    private void OnScriptFindNext(object sender, RoutedEventArgs e)
+    private void OnScriptFindNext(object? sender, RoutedEventArgs? e)
     {
         if (_scriptMatches.Count == 0) return;
         _scriptCurrentMatch = (_scriptCurrentMatch + 1) % _scriptMatches.Count;

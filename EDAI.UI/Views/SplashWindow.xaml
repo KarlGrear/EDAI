@@ -45,7 +45,7 @@
                            HorizontalAlignment="Center"
                            Margin="0,6,0,0"
                            Opacity="0.7" />
-                <TextBlock Text="by Karl Grear"
+                <TextBlock Text="by CMDR Casslane"
                            Style="{StaticResource MaterialDesignBody2TextBlock}"
                            HorizontalAlignment="Center"
                            Margin="0,20,0,0"

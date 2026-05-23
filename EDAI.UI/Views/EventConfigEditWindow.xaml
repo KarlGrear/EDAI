@@ -627,12 +627,12 @@
 
                         <Separator Margin="0,0,0,20" />
 
-                        <!-- Tray Notification -->
+                        <!-- Overlay Notification -->
                         <DockPanel>
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Show a Windows tray balloon notification when this configuration fires and the app is minimised. The global 'Tray Notifications Enabled' toggle in Settings must also be on." />
-                            <CheckBox Content="Show Tray Notification"
-                                      IsChecked="{Binding ShowTrayNotification}"
+                                               HelpText="Show an overlay notification when this configuration fires. The global 'Notification Overlay Enabled' toggle in Settings must also be on." />
+                            <CheckBox Content="Show Overlay Notification"
+                                      IsChecked="{Binding ShowOverlayNotification}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
                         </DockPanel>
 

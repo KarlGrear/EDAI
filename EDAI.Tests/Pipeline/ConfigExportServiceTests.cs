@@ -31,7 +31,7 @@ public sealed class ConfigExportServiceTests
         TtsPitchBase     = -3,
         TtsPitchVariability = 2,
         Priority         = AnnouncementPriority.High,
-        ShowTrayNotification = true,
+        ShowOverlayNotification = true,
         PipelineId       = Guid.NewGuid(),
         LastModified     = new DateTime(2026, 1, 15, 10, 0, 0, DateTimeKind.Utc),
     };
@@ -164,7 +164,7 @@ public sealed class ConfigExportServiceTests
         Assert.True(payload.AiIncludeNavRoute);
         Assert.True(payload.DisplayTitle);
         Assert.True(payload.AnnounceTitle);
-        Assert.True(payload.ShowTrayNotification);
+        Assert.True(payload.ShowOverlayNotification);
     }
 
     [Fact]

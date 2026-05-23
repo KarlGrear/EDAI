@@ -60,7 +60,7 @@ public sealed class ConfigExportService : IConfigExportService
                 TtsRateVariability   = config.TtsRateVariability,
                 TtsPitchBase         = config.TtsPitchBase,
                 TtsPitchVariability  = config.TtsPitchVariability,
-                ShowTrayNotification = config.ShowTrayNotification,
+                ShowOverlayNotification = config.ShowOverlayNotification,
                 Priority             = config.Priority,
             },
         };

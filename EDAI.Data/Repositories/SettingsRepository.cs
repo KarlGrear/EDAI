@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
 using EDAI.Data.Entities;
@@ -18,7 +19,6 @@ public sealed class SettingsRepository : ISettingsRepository
         var entity = await context.Settings.FirstOrDefaultAsync();
         if (entity is null)
         {
-            // First run — persist a default row so subsequent saves are updates.
             entity = new SettingEntity();
             context.Settings.Add(entity);
             await context.SaveChangesAsync();
@@ -113,6 +113,57 @@ public sealed class SettingsRepository : ISettingsRepository
         SyntaxIdentifier     = e.SyntaxIdentifier,
         SyntaxLineNumber     = e.SyntaxLineNumber,
         SyntaxBracketMatch   = e.SyntaxBracketMatch,
+
+        // Notification overlay
+        NotificationOverlayEnabled  = e.NotificationOverlayEnabled,
+        NotificationOpacity         = e.NotificationOpacity > 0 ? e.NotificationOpacity : 0.85,
+        NotificationDisplayDuration = e.NotificationDisplayDuration > 0 ? e.NotificationDisplayDuration : 8,
+        NotificationFadeDuration    = e.NotificationFadeDuration > 0 ? e.NotificationFadeDuration : 600,
+        NotificationMaxStack        = e.NotificationMaxStack > 0 ? e.NotificationMaxStack : 5,
+        NotificationWidth           = e.NotificationWidth > 0 ? e.NotificationWidth : 380,
+        NotificationOverlayLeft     = e.NotificationOverlayLeft,
+        NotificationOverlayTop      = e.NotificationOverlayTop,
+        NotificationScreen          = e.NotificationScreen,
+        NotificationBackground      = e.NotificationBackground,
+        NotificationTitleColor      = e.NotificationTitleColor,
+        NotificationBodyColor       = e.NotificationBodyColor,
+        NotificationBorderColor     = e.NotificationBorderColor,
+        NotificationAccentLow       = e.NotificationAccentLow,
+        NotificationAccentMedium    = e.NotificationAccentMedium,
+        NotificationAccentHigh      = e.NotificationAccentHigh,
+        NotificationAccentCritical  = e.NotificationAccentCritical,
+
+        // Voice input
+        VoiceInputEnabled       = e.VoiceInputEnabled,
+        VoiceSttEngine          = e.VoiceSttEngine,
+        VoiceHotkeyModifiers    = e.VoiceHotkeyModifiers,
+        VoiceHotkeyKey          = e.VoiceHotkeyKey,
+        VoiceContextPrompt      = e.VoiceContextPrompt ?? SettingsModel.DefaultVoiceContextPrompt,
+        VoiceModelOverride      = e.VoiceModelOverride,
+        VoiceMicrophoneDevice   = e.VoiceMicrophoneDevice,
+        VoiceIncludeStatus      = e.VoiceIncludeStatus,
+        VoiceIncludeNavRoute    = e.VoiceIncludeNavRoute,
+        VoiceIncludeMarket      = e.VoiceIncludeMarket,
+        VoiceIncludeOutfitting  = e.VoiceIncludeOutfitting,
+        VoiceIncludeShipyard    = e.VoiceIncludeShipyard,
+        VoiceIncludeShipLocker  = e.VoiceIncludeShipLocker,
+        VoiceIncludeModulesInfo = e.VoiceIncludeModulesInfo,
+        VoiceSessionKeys        = ParseStringList(e.VoiceSessionKeys),
+        VoiceTtsVoiceMode       = Enum.TryParse<TtsVoiceMode>(e.VoiceTtsVoiceMode, out var vtvm) ? vtvm : TtsVoiceMode.SystemDefault,
+        VoiceTtsVoiceOverride   = e.VoiceTtsVoiceOverride,
+        VoiceAudioCuesEnabled   = e.VoiceAudioCuesEnabled,
+        VoiceMaxRecordingSeconds = e.VoiceMaxRecordingSeconds > 0 ? e.VoiceMaxRecordingSeconds : 30,
+        VoiceMinRecordingMs     = e.VoiceMinRecordingMs > 0 ? e.VoiceMinRecordingMs : 300,
+        VoicePttMode            = Enum.TryParse<VoicePttMode>(e.VoicePttMode, out var vptm) ? vptm : VoicePttMode.Toggle,
+
+        // Voice overlay
+        VoiceOverlayEnabled         = e.VoiceOverlayEnabled,
+        VoiceOverlayOpacity         = e.VoiceOverlayOpacity > 0 ? e.VoiceOverlayOpacity : 0.85,
+        VoiceOverlayScale           = e.VoiceOverlayScale > 0 ? e.VoiceOverlayScale : 1.0,
+        VoiceOverlayLeft            = e.VoiceOverlayLeft,
+        VoiceOverlayTop             = e.VoiceOverlayTop,
+        VoiceOverlayListeningColor  = e.VoiceOverlayListeningColor,
+        VoiceOverlayProcessingColor = e.VoiceOverlayProcessingColor,
     };
 
     private static void ApplyToEntity(SettingsModel m, SettingEntity e)
@@ -182,5 +233,66 @@ public sealed class SettingsRepository : ISettingsRepository
         e.SyntaxIdentifier     = m.SyntaxIdentifier;
         e.SyntaxLineNumber     = m.SyntaxLineNumber;
         e.SyntaxBracketMatch   = m.SyntaxBracketMatch;
+
+        // Notification overlay
+        e.NotificationOverlayEnabled  = m.NotificationOverlayEnabled;
+        e.NotificationOpacity         = m.NotificationOpacity;
+        e.NotificationDisplayDuration = m.NotificationDisplayDuration;
+        e.NotificationFadeDuration    = m.NotificationFadeDuration;
+        e.NotificationMaxStack        = m.NotificationMaxStack;
+        e.NotificationWidth           = m.NotificationWidth;
+        e.NotificationOverlayLeft     = m.NotificationOverlayLeft;
+        e.NotificationOverlayTop      = m.NotificationOverlayTop;
+        e.NotificationScreen          = m.NotificationScreen;
+        e.NotificationBackground      = m.NotificationBackground;
+        e.NotificationTitleColor      = m.NotificationTitleColor;
+        e.NotificationBodyColor       = m.NotificationBodyColor;
+        e.NotificationBorderColor     = m.NotificationBorderColor;
+        e.NotificationAccentLow       = m.NotificationAccentLow;
+        e.NotificationAccentMedium    = m.NotificationAccentMedium;
+        e.NotificationAccentHigh      = m.NotificationAccentHigh;
+        e.NotificationAccentCritical  = m.NotificationAccentCritical;
+
+        // Voice input
+        e.VoiceInputEnabled       = m.VoiceInputEnabled;
+        e.VoiceSttEngine          = m.VoiceSttEngine;
+        e.VoiceHotkeyModifiers    = m.VoiceHotkeyModifiers;
+        e.VoiceHotkeyKey          = m.VoiceHotkeyKey;
+        e.VoiceContextPrompt      = m.VoiceContextPrompt;
+        e.VoiceModelOverride      = m.VoiceModelOverride;
+        e.VoiceMicrophoneDevice   = m.VoiceMicrophoneDevice;
+        e.VoiceIncludeStatus      = m.VoiceIncludeStatus;
+        e.VoiceIncludeNavRoute    = m.VoiceIncludeNavRoute;
+        e.VoiceIncludeMarket      = m.VoiceIncludeMarket;
+        e.VoiceIncludeOutfitting  = m.VoiceIncludeOutfitting;
+        e.VoiceIncludeShipyard    = m.VoiceIncludeShipyard;
+        e.VoiceIncludeShipLocker  = m.VoiceIncludeShipLocker;
+        e.VoiceIncludeModulesInfo = m.VoiceIncludeModulesInfo;
+        e.VoiceSessionKeys        = SerializeStringList(m.VoiceSessionKeys);
+        e.VoiceTtsVoiceMode       = m.VoiceTtsVoiceMode.ToString();
+        e.VoiceTtsVoiceOverride   = m.VoiceTtsVoiceOverride;
+        e.VoiceAudioCuesEnabled   = m.VoiceAudioCuesEnabled;
+        e.VoiceMaxRecordingSeconds = m.VoiceMaxRecordingSeconds;
+        e.VoiceMinRecordingMs     = m.VoiceMinRecordingMs;
+        e.VoicePttMode            = m.VoicePttMode.ToString();
+
+        // Voice overlay
+        e.VoiceOverlayEnabled         = m.VoiceOverlayEnabled;
+        e.VoiceOverlayOpacity         = m.VoiceOverlayOpacity;
+        e.VoiceOverlayScale           = m.VoiceOverlayScale;
+        e.VoiceOverlayLeft            = m.VoiceOverlayLeft;
+        e.VoiceOverlayTop             = m.VoiceOverlayTop;
+        e.VoiceOverlayListeningColor  = m.VoiceOverlayListeningColor;
+        e.VoiceOverlayProcessingColor = m.VoiceOverlayProcessingColor;
     }
+
+    private static List<string> ParseStringList(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<List<string>>(json) ?? []; }
+        catch { return []; }
+    }
+
+    private static string? SerializeStringList(List<string> list)
+        => list.Count == 0 ? null : JsonSerializer.Serialize(list);
 }

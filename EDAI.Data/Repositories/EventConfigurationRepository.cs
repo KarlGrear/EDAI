@@ -111,7 +111,7 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
         Prompt                 = e.Prompt,
         DisplayTitle           = e.DisplayTitle,
         AnnounceTitle          = e.AnnounceTitle,
-        ShowTrayNotification   = e.ShowTrayNotification,
+        ShowOverlayNotification   = e.ShowOverlayNotification,
         ProcessingType         = Enum.TryParse<ScriptProcessingType>(e.ProcessingType, out var pt) ? pt : ScriptProcessingType.None,
         ProcessScript          = e.ProcessScript,
         ModelOverride          = e.ModelOverride,
@@ -156,7 +156,7 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
         e.Prompt                 = m.Prompt;
         e.DisplayTitle           = m.DisplayTitle;
         e.AnnounceTitle          = m.AnnounceTitle;
-        e.ShowTrayNotification   = m.ShowTrayNotification;
+        e.ShowOverlayNotification   = m.ShowOverlayNotification;
         e.ProcessingType         = m.ProcessingType.ToString();
         e.ProcessScript          = m.ProcessScript;
         e.ModelOverride          = m.ModelOverride;

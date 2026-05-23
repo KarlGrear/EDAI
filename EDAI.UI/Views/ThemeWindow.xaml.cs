@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using ICSharpCode.AvalonEdit.Highlighting;
 using EDAI.UI.Services;
 using EDAI.UI.ViewModels;
@@ -23,6 +24,12 @@ public partial class ThemeWindow : Window
     {
         await _viewModel.LoadAsync();
         SetupCodePreview();
+    }
+
+    private void OnPreviewTabSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source is System.Windows.Controls.TabControl tc)
+            _viewModel.SelectedTabIndex = tc.SelectedIndex;
     }
 
     private void RefreshCodePreview()

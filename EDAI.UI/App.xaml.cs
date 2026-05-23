@@ -31,7 +31,11 @@ public partial class App : Application
 {
     private ServiceProvider? _services;
     private TrayIconService? _tray;
+    private INotificationOverlayService? _notificationOverlay;
+    private IVoiceInputService? _voiceInput;
+    private VoiceOverlayWindow? _voiceOverlay;
     private int? _currentSessionId;
+    private CancellationTokenSource? _voicePosSaveCts;
 
     // Set before calling Shutdown() so MainWindow.OnClosing knows not to cancel.
     internal bool IsShuttingDown { get; private set; }
@@ -159,7 +163,45 @@ public partial class App : Application
         _tray = new TrayIconService();
         _tray.Show();
 
-        // Wire tray notifications from OutputDispatcher
+        // Initialize notification overlay window (hidden until first notification arrives)
+        _notificationOverlay = _services.GetRequiredService<INotificationOverlayService>();
+        _notificationOverlay.Initialize();
+
+        // Initialize voice overlay + voice input service
+        var voiceVm = _services.GetRequiredService<VoiceOverlayViewModel>();
+        voiceVm.OverlayOpacity = settings.VoiceOverlayOpacity;
+        voiceVm.OverlayScale   = settings.VoiceOverlayScale;
+        _voiceOverlay = new VoiceOverlayWindow(voiceVm);
+        PositionVoiceOverlay(_voiceOverlay, settings);
+        _voiceOverlay.PositionChanged = (left, top) =>
+        {
+            _voicePosSaveCts?.Cancel();
+            _voicePosSaveCts = new CancellationTokenSource();
+            var cts = _voicePosSaveCts;
+            _ = Task.Delay(400, cts.Token).ContinueWith(async t =>
+            {
+                if (!t.IsCanceled)
+                    await SaveVoicePositionAsync(settingsRepo, left, top);
+            }, TaskScheduler.Default);
+        };
+
+        _voiceInput = _services.GetRequiredService<IVoiceInputService>();
+        _voiceInput.StateChanged += (_, e) =>
+        {
+            _ = Task.Run(async () =>
+            {
+                var s = await settingsRepo.GetAsync();
+                var overlayState = s.VoiceOverlayEnabled
+                    ? (VoiceOverlayState)(int)e.State
+                    : VoiceOverlayState.Idle;
+                voiceVm.SetState(overlayState);
+            });
+        };
+
+        if (settings.VoiceInputEnabled)
+            _voiceInput.Start();
+
+        // Wire overlay notifications from OutputDispatcher
         var dispatcher = _services.GetRequiredService<IOutputDispatcher>();
         dispatcher.ResponseReceived += OnResponseReceived;
 
@@ -236,23 +278,13 @@ public partial class App : Application
         if (settings.IsMaximized) mainWindow.WindowState = WindowState.Maximized;
     }
 
-    private async void OnResponseReceived(object? sender, AiResponseReceivedEventArgs e)
+    private void OnResponseReceived(object? sender, AiResponseReceivedEventArgs e)
     {
-        if (_tray == null) return;
-        if (!e.ShowTrayNotification) return;
+        if (!e.ShowOverlayNotification) return;
+        if (_notificationOverlay == null) return;
 
-        // MainWindow is a WPF object — must check visibility on the UI thread.
-        // IsVisible is false when the window has been hidden to the tray.
-        bool isHidden = await Dispatcher.InvokeAsync(() => MainWindow?.IsVisible == false);
-        if (!isHidden) return;
-
-        var settingsRepo = _services!.GetRequiredService<ISettingsRepository>();
-        var settings = await settingsRepo.GetAsync();
-        if (!settings.TrayNotificationsEnabled) return;
-
-        var summary = e.DisplayedOutput ?? e.AnnouncedOutput ?? string.Empty;
-        if (summary.Length > 120) summary = summary[..120] + "…";
-        _tray.ShowBalloon(e.ConfigTitle, summary);
+        var body = e.DisplayedOutput ?? e.AnnouncedOutput;
+        _notificationOverlay.Show(e.ConfigTitle, body, e.Priority);
     }
 
     protected override async void OnExit(ExitEventArgs e)
@@ -275,10 +307,39 @@ public partial class App : Application
                     await sessionRepo.EndSessionAsync(_currentSessionId.Value);
             }
 
+            _voiceInput?.Stop();
             _tray?.Dispose();
             await _services.DisposeAsync();
         }
         base.OnExit(e);
+    }
+
+    private static async Task SaveVoicePositionAsync(ISettingsRepository repo, double left, double top)
+    {
+        var s = await repo.GetAsync();
+        s.VoiceOverlayLeft = left;
+        s.VoiceOverlayTop  = top;
+        await repo.SaveAsync(s);
+    }
+
+    private static void PositionVoiceOverlay(VoiceOverlayWindow window, SettingsModel settings)
+    {
+        double left, top;
+
+        if (settings.VoiceOverlayLeft.HasValue && settings.VoiceOverlayTop.HasValue)
+        {
+            left = settings.VoiceOverlayLeft.Value;
+            top  = settings.VoiceOverlayTop.Value;
+        }
+        else
+        {
+            // Default: top-right corner of primary screen
+            const double margin = 20;
+            left = SystemParameters.WorkArea.Right  - 200 - margin;
+            top  = SystemParameters.WorkArea.Top    + margin;
+        }
+
+        window.SetPosition(left, top);
     }
 
     private async Task HandleLoadGameAsync(
@@ -369,6 +430,23 @@ public partial class App : Application
             sp.GetRequiredService<IEventConfigurationRepository>(),
             sp.GetRequiredService<ICategoryRepository>(),
             Path.Combine(AppContext.BaseDirectory, "Presets")));
+
+        // Overlay services
+        sc.AddSingleton<INotificationOverlayService, NotificationOverlayService>();
+        sc.AddSingleton<VoiceOverlayViewModel>();
+
+        // Voice input services
+        sc.AddSingleton<IGlobalHotkeyService, GlobalHotkeyService>();
+        sc.AddSingleton<WhisperSpeechEngine>();
+        sc.AddSingleton<SapiSpeechEngine>();
+        sc.AddSingleton<IVoiceInputService>(sp => new VoiceInputService(
+            sp.GetRequiredService<IGlobalHotkeyService>(),
+            sp.GetRequiredService<WhisperSpeechEngine>(),
+            sp.GetRequiredService<SapiSpeechEngine>(),
+            sp.GetRequiredService<IPipelineOrchestrator>(),
+            sp.GetRequiredService<ISettingsRepository>(),
+            sp.GetRequiredService<ITtsService>(),
+            sp.GetRequiredService<ILogger<VoiceInputService>>()));
 
         // UI — navigation, ViewModels, Windows
         sc.AddSingleton<INavigationService, NavigationService>();
@@ -559,6 +637,49 @@ public partial class App : Application
         foreach (Window w in Current.Windows)
             ApplyFontToWindow(w);
 
+        // ── Notification overlay brushes ─────────────────────────────────────
+        // Background uses the custom color if set; otherwise falls back to a semi-transparent dark panel.
+        resources["EDAI.Brush.NotificationBackground"] = !string.IsNullOrEmpty(settings.NotificationBackground)
+            ? new SolidColorBrush(ParseColor(settings.NotificationBackground, Color.FromArgb(0xCC, 0x1E, 0x1E, 0x1E)))
+            : new SolidColorBrush(Color.FromArgb(0xCC, 0x1E, 0x1E, 0x1E));
+
+        resources["EDAI.Brush.NotificationTitle"] = !string.IsNullOrEmpty(settings.NotificationTitleColor)
+            ? new SolidColorBrush(ParseColor(settings.NotificationTitleColor, Colors.White))
+            : new SolidColorBrush(Colors.White);
+
+        resources["EDAI.Brush.NotificationBody"] = !string.IsNullOrEmpty(settings.NotificationBodyColor)
+            ? new SolidColorBrush(ParseColor(settings.NotificationBodyColor, Color.FromRgb(0xDD, 0xDD, 0xDD)))
+            : new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD));
+
+        resources["EDAI.Brush.NotificationBorder"] = !string.IsNullOrEmpty(settings.NotificationBorderColor)
+            ? new SolidColorBrush(ParseColor(settings.NotificationBorderColor, Color.FromRgb(0x44, 0x44, 0x44)))
+            : new SolidColorBrush(Color.FromRgb(0x44, 0x44, 0x44));
+
+        resources["EDAI.Brush.NotificationAccentLow"] = !string.IsNullOrEmpty(settings.NotificationAccentLow)
+            ? new SolidColorBrush(ParseColor(settings.NotificationAccentLow, Color.FromRgb(0x4C, 0xAF, 0x50)))
+            : new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50));
+
+        resources["EDAI.Brush.NotificationAccentMedium"] = !string.IsNullOrEmpty(settings.NotificationAccentMedium)
+            ? new SolidColorBrush(ParseColor(settings.NotificationAccentMedium, Color.FromRgb(0x21, 0x96, 0xF3)))
+            : new SolidColorBrush(Color.FromRgb(0x21, 0x96, 0xF3));
+
+        resources["EDAI.Brush.NotificationAccentHigh"] = !string.IsNullOrEmpty(settings.NotificationAccentHigh)
+            ? new SolidColorBrush(ParseColor(settings.NotificationAccentHigh, Color.FromRgb(0xFF, 0x98, 0x00)))
+            : new SolidColorBrush(Color.FromRgb(0xFF, 0x98, 0x00));
+
+        resources["EDAI.Brush.NotificationAccentCritical"] = !string.IsNullOrEmpty(settings.NotificationAccentCritical)
+            ? new SolidColorBrush(ParseColor(settings.NotificationAccentCritical, Color.FromRgb(0xF4, 0x43, 0x36)))
+            : new SolidColorBrush(Color.FromRgb(0xF4, 0x43, 0x36));
+
+        // ── Voice overlay brushes ─────────────────────────────────────────────
+        resources["EDAI.Brush.VoiceOverlayListening"] = !string.IsNullOrEmpty(settings.VoiceOverlayListeningColor)
+            ? new SolidColorBrush(ParseColor(settings.VoiceOverlayListeningColor, Color.FromRgb(0xF4, 0x43, 0x36)))
+            : new SolidColorBrush(Color.FromRgb(0xF4, 0x43, 0x36));
+
+        resources["EDAI.Brush.VoiceOverlayProcessing"] = !string.IsNullOrEmpty(settings.VoiceOverlayProcessingColor)
+            ? new SolidColorBrush(ParseColor(settings.VoiceOverlayProcessingColor, primaryColor))
+            : new SolidColorBrush(primaryColor);
+
         // ── Script editor syntax colors ───────────────────────────────────────
         EDAI.UI.Services.ScriptEditorHighlighting.Apply(settings);
     }
@@ -630,7 +751,7 @@ public partial class App : Application
                     ModelOverride          = payload.ModelOverride,
                     DisplayTitle           = payload.DisplayTitle,
                     AnnounceTitle          = payload.AnnounceTitle,
-                    ShowTrayNotification   = payload.ShowTrayNotification,
+                    ShowOverlayNotification   = payload.ShowOverlayNotification,
                     TtsVoiceMode           = payload.TtsVoiceMode,
                     TtsVoiceOverride       = payload.TtsVoiceOverride,
                     TtsRateBase            = payload.TtsRateBase,

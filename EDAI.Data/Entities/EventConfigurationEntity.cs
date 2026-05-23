@@ -12,7 +12,7 @@ public sealed class EventConfigurationEntity
     public string Prompt { get; set; } = string.Empty;
     public bool DisplayTitle { get; set; }
     public bool AnnounceTitle { get; set; }
-    public bool ShowTrayNotification { get; set; }
+    public bool ShowOverlayNotification { get; set; }
     public string ProcessingType { get; set; } = "None";
     public string? ProcessScript { get; set; }
     public string? ModelOverride { get; set; }

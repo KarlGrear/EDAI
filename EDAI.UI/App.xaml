@@ -32,6 +32,23 @@
             -->
             <SolidColorBrush x:Key="EDAI.Brush.ButtonBackground"   Color="#FF6D00" />
             <SolidColorBrush x:Key="EDAI.Brush.ButtonForeground"   Color="#FFFFFF" />
+            <!--
+                Notification overlay brushes — updated by ApplyAppearance.
+                Defaults approximate reasonable game-overlay colors.
+            -->
+            <SolidColorBrush x:Key="EDAI.Brush.NotificationBackground"     Color="#CC1E1E1E" />
+            <SolidColorBrush x:Key="EDAI.Brush.NotificationTitle"          Color="#FFFFFF" />
+            <SolidColorBrush x:Key="EDAI.Brush.NotificationBody"           Color="#DDDDDD" />
+            <SolidColorBrush x:Key="EDAI.Brush.NotificationBorder"         Color="#444444" />
+            <SolidColorBrush x:Key="EDAI.Brush.NotificationAccentLow"      Color="#4CAF50" />
+            <SolidColorBrush x:Key="EDAI.Brush.NotificationAccentMedium"   Color="#2196F3" />
+            <SolidColorBrush x:Key="EDAI.Brush.NotificationAccentHigh"     Color="#FF9800" />
+            <SolidColorBrush x:Key="EDAI.Brush.NotificationAccentCritical" Color="#F44336" />
+            <!--
+                Voice overlay brushes — updated by ApplyAppearance.
+            -->
+            <SolidColorBrush x:Key="EDAI.Brush.VoiceOverlayListening"   Color="#F44336" />
+            <SolidColorBrush x:Key="EDAI.Brush.VoiceOverlayProcessing"  Color="#FF6D00" />
 
             <!--
                 Named form-control styles derived from MDIX outlined styles.

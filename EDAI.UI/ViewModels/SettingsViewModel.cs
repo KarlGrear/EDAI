@@ -2,18 +2,22 @@ using System.Collections.ObjectModel;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EDAI.Core.Interfaces;
 using EDAI.Core.Journal;
 using EDAI.Core.Models;
 using EDAI.Core.Scripting;
 using EDAI.Core.TTS;
-using EDAI.Core.Interfaces;
 using EDAI.UI.Services;
 using Microsoft.Extensions.Logging;
+using NAudio.Wave;
 
 namespace EDAI.UI.ViewModels;
 
 public sealed record TtsLanguageOption(string Display, string Locale);
 public sealed record PresetImportBehaviorOption(string Display, PresetImportBehavior Value);
+public sealed record SttEngineOption(string Display, string Value);
+public sealed record TtsVoiceModeOption(string Display, TtsVoiceMode Value);
+public sealed record VoicePttModeOption(string Display, VoicePttMode Value);
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
@@ -24,18 +28,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly JournalPathOptions _journalOptions;
     private readonly IScriptingService _scriptingService;
     private readonly ISessionService _sessionService;
+    private readonly IVoiceInputService _voiceInput;
     private readonly ILogger<SettingsViewModel> _logger;
 
-    // Set by the view so the ViewModel can show a confirmation dialog without referencing WPF types.
     public Func<string, string, bool>? ShowConfirmation { get; set; }
-
-    // Set by the view to open the theme customization window.
     public Action? OpenThemeRequested { get; set; }
-
-    // Set by the view to immediately resize/reposition all open windows to their defaults.
     public Action? ResetWindowsRequested { get; set; }
 
-    // Captured on LoadAsync so Cancel can restore the composite to its pre-edit state.
     private string _originalProvider = CompositeTtsService.ProviderSapi;
 
     // ── AI providers ────────────────────────────────────────────────────────
@@ -82,9 +81,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     // ── Global TTS settings ─────────────────────────────────────────────────
     [ObservableProperty] private bool _ttsEnabled;
 
-    // ── Notifications ───────────────────────────────────────────────────────
-    [ObservableProperty] private bool _trayNotificationsEnabled;
-
     // ── Interface ───────────────────────────────────────────────────────────
     [ObservableProperty] private bool   _alwaysOnTop;
     [ObservableProperty] private bool   _showSplashScreen = true;
@@ -111,6 +107,51 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private PresetImportBehaviorOption? _selectedPresetNewBehavior;
     [ObservableProperty] private PresetImportBehaviorOption? _selectedPresetUpdatedBehavior;
 
+    // ── Notification overlay ─────────────────────────────────────────────────
+    [ObservableProperty] private bool   _notificationOverlayEnabled;
+    [ObservableProperty] private int    _notificationDisplayDuration = 8;
+    [ObservableProperty] private int    _notificationMaxStack        = 5;
+    [ObservableProperty] private double _notificationOpacity         = 0.85;
+
+    // ── Voice input ──────────────────────────────────────────────────────────
+    [ObservableProperty] private bool   _voiceInputEnabled;
+    [ObservableProperty] private bool   _voiceHotkeyCtrl;
+    [ObservableProperty] private bool   _voiceHotkeyAlt;
+    [ObservableProperty] private bool   _voiceHotkeyShift;
+    [ObservableProperty] private string _voiceHotkeyKey = string.Empty;
+    [ObservableProperty] private string? _selectedVoiceMicDevice;
+    [ObservableProperty] private SttEngineOption? _selectedVoiceSttEngine;
+    [ObservableProperty] private string _voiceContextPrompt = SettingsModel.DefaultVoiceContextPrompt;
+    [ObservableProperty] private string? _voiceModelOverride;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VoiceIsSpecificMode))]
+    private TtsVoiceModeOption? _selectedVoiceTtsVoiceMode;
+
+    [ObservableProperty] private string? _voiceTtsVoiceOverride;
+    [ObservableProperty] private bool _voiceOverlayEnabled      = true;
+    [ObservableProperty] private bool _voiceAudioCuesEnabled    = true;
+
+    public ObservableCollection<VoicePttModeOption> VoicePttModes { get; } =
+    [
+        new("Toggle (press once to start, press again to stop)", VoicePttMode.Toggle),
+        new("Hold to Talk (hold key to record, release to send)", VoicePttMode.Hold),
+    ];
+
+    [ObservableProperty] private VoicePttModeOption? _selectedVoicePttMode;
+    [ObservableProperty] private int  _voiceMaxRecordingSeconds = 30;
+    [ObservableProperty] private int  _voiceMinRecordingMs      = 300;
+    [ObservableProperty] private bool _voiceIncludeStatus;
+    [ObservableProperty] private bool _voiceIncludeNavRoute;
+    [ObservableProperty] private bool _voiceIncludeMarket;
+    [ObservableProperty] private bool _voiceIncludeOutfitting;
+    [ObservableProperty] private bool _voiceIncludeShipyard;
+    [ObservableProperty] private bool _voiceIncludeShipLocker;
+    [ObservableProperty] private bool _voiceIncludeModulesInfo;
+    [ObservableProperty] private string _voiceSessionKeys = string.Empty;
+
+    public bool VoiceIsSpecificMode => SelectedVoiceTtsVoiceMode?.Value == TtsVoiceMode.Specific;
+
     // ── Collections ─────────────────────────────────────────────────────────
     public ObservableCollection<string> TtsEngines { get; } =
         ["Windows Speech (SAPI)", "Edge Neural Voices (Online)"];
@@ -124,14 +165,28 @@ public sealed partial class SettingsViewModel : ObservableObject
     ];
 
     public ObservableCollection<EdgeVoiceInfo> FilteredEdgeVoices { get; } = [];
-
     public ObservableCollection<string> FontFamilies { get; } = [];
 
     public ObservableCollection<PresetImportBehaviorOption> PresetImportBehaviors { get; } =
     [
-        new("Never — don't prompt, don't import",    PresetImportBehavior.Never),
+        new("Never — don't prompt, don't import",      PresetImportBehavior.Never),
         new("Automatic — don't prompt, always import", PresetImportBehavior.Automatic),
         new("Prompt — ask for each one",               PresetImportBehavior.Prompt),
+    ];
+
+    public ObservableCollection<string> VoiceMicDevices { get; } = [];
+
+    public ObservableCollection<SttEngineOption> VoiceSttEngineOptions { get; } =
+    [
+        new("Whisper (OpenAI API)", "Whisper"),
+        new("SAPI (Offline)",       "SAPI"),
+    ];
+
+    public ObservableCollection<TtsVoiceModeOption> VoiceTtsVoiceModes { get; } =
+    [
+        new("System Default", TtsVoiceMode.SystemDefault),
+        new("Random",         TtsVoiceMode.Random),
+        new("Specific Voice", TtsVoiceMode.Specific),
     ];
 
     public event EventHandler? CloseRequested;
@@ -144,6 +199,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         JournalPathOptions journalOptions,
         IScriptingService scriptingService,
         ISessionService sessionService,
+        IVoiceInputService voiceInput,
         ILogger<SettingsViewModel> logger)
     {
         _repo             = repo;
@@ -153,6 +209,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _journalOptions   = journalOptions;
         _scriptingService = scriptingService;
         _sessionService   = sessionService;
+        _voiceInput       = voiceInput;
         _logger           = logger;
     }
 
@@ -168,6 +225,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         foreach (var ff in Fonts.SystemFontFamilies.OrderBy(f => f.Source))
             FontFamilies.Add(ff.Source);
 
+        // Populate microphone device list
+        PopulateMicDevices();
+
         var s = await _repo.GetAsync();
 
         OpenAiApiKey             = s.OpenAiApiKey ?? string.Empty;
@@ -175,7 +235,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         OpenAiModel              = s.OpenAiModel;
         SystemPersona            = s.SystemPersona;
         TtsEnabled               = s.TtsEnabled;
-        TrayNotificationsEnabled = s.TrayNotificationsEnabled;
         AlwaysOnTop              = s.AlwaysOnTop;
         ShowSplashScreen         = s.ShowSplashScreen;
         MinimizeToTray           = s.MinimizeToTray;
@@ -196,44 +255,85 @@ public sealed partial class SettingsViewModel : ObservableObject
         SelectedPresetUpdatedBehavior = PresetImportBehaviors.FirstOrDefault(o => o.Value == s.PresetUpdatedConfigBehavior)
                                         ?? PresetImportBehaviors.Last();
 
-        // Engine
+        // TTS engine
         _originalProvider   = s.TtsProvider;
         SelectedTtsEngine   = s.TtsProvider == CompositeTtsService.ProviderEdge
             ? "Edge Neural Voices (Online)"
             : "Windows Speech (SAPI)";
 
-        // SAPI voice
         SelectedTtsVoice = s.TtsVoiceName;
-
         EdgeTtsRate  = s.EdgeTtsRate  > 0 ? s.EdgeTtsRate  : 1.0;
         EdgeTtsPitch = s.EdgeTtsPitch > 0 ? s.EdgeTtsPitch : 1.0;
 
-        // Edge language — default to en-US if not saved
         SelectedEdgeLanguage = EdgeLanguages
             .FirstOrDefault(l => l.Locale == s.EdgeTtsLanguage)
             ?? EdgeLanguages.First();
 
-        // Edge voices list (may already be populated if loaded in background)
         RefreshFilteredEdgeVoices();
         SelectedEdgeVoice = FilteredEdgeVoices
             .FirstOrDefault(v => v.ShortName == s.EdgeTtsVoice)
             ?? FilteredEdgeVoices.FirstOrDefault();
+
+        // Notification overlay
+        NotificationOverlayEnabled  = s.NotificationOverlayEnabled;
+        NotificationDisplayDuration = s.NotificationDisplayDuration > 0 ? s.NotificationDisplayDuration : 8;
+        NotificationMaxStack        = s.NotificationMaxStack > 0 ? s.NotificationMaxStack : 5;
+        NotificationOpacity         = s.NotificationOpacity > 0 ? s.NotificationOpacity : 0.85;
+
+        // Voice input
+        VoiceInputEnabled = s.VoiceInputEnabled;
+        var mods = (HotkeyModifiers)s.VoiceHotkeyModifiers;
+        VoiceHotkeyCtrl  = mods.HasFlag(HotkeyModifiers.Ctrl);
+        VoiceHotkeyAlt   = mods.HasFlag(HotkeyModifiers.Alt);
+        VoiceHotkeyShift = mods.HasFlag(HotkeyModifiers.Shift);
+        VoiceHotkeyKey   = s.VoiceHotkeyKey;
+
+        SelectedVoiceMicDevice = string.IsNullOrWhiteSpace(s.VoiceMicrophoneDevice)
+            ? "Default"
+            : VoiceMicDevices.FirstOrDefault(d => d == s.VoiceMicrophoneDevice) ?? "Default";
+
+        SelectedVoiceSttEngine = VoiceSttEngineOptions.FirstOrDefault(o => o.Value == s.VoiceSttEngine)
+            ?? VoiceSttEngineOptions.First();
+
+        VoiceContextPrompt        = string.IsNullOrWhiteSpace(s.VoiceContextPrompt)
+            ? SettingsModel.DefaultVoiceContextPrompt : s.VoiceContextPrompt;
+        VoiceModelOverride        = s.VoiceModelOverride;
+
+        SelectedVoiceTtsVoiceMode = VoiceTtsVoiceModes.FirstOrDefault(o => o.Value == s.VoiceTtsVoiceMode)
+            ?? VoiceTtsVoiceModes.First();
+        VoiceTtsVoiceOverride     = s.VoiceTtsVoiceOverride;
+
+        VoiceAudioCuesEnabled     = s.VoiceAudioCuesEnabled;
+        VoiceMaxRecordingSeconds  = s.VoiceMaxRecordingSeconds > 0 ? s.VoiceMaxRecordingSeconds : 30;
+        VoiceMinRecordingMs       = s.VoiceMinRecordingMs > 0 ? s.VoiceMinRecordingMs : 300;
+
+        VoiceIncludeStatus     = s.VoiceIncludeStatus;
+        VoiceIncludeNavRoute   = s.VoiceIncludeNavRoute;
+        VoiceIncludeMarket     = s.VoiceIncludeMarket;
+        VoiceIncludeOutfitting = s.VoiceIncludeOutfitting;
+        VoiceIncludeShipyard   = s.VoiceIncludeShipyard;
+        VoiceIncludeShipLocker = s.VoiceIncludeShipLocker;
+        VoiceIncludeModulesInfo = s.VoiceIncludeModulesInfo;
+
+        VoiceSessionKeys = s.VoiceSessionKeys.Count > 0
+            ? string.Join(", ", s.VoiceSessionKeys)
+            : string.Empty;
+
+        SelectedVoicePttMode = VoicePttModes.FirstOrDefault(o => o.Value == s.VoicePttMode)
+            ?? VoicePttModes.First();
+
+        VoiceOverlayEnabled = s.VoiceOverlayEnabled;
     }
 
-    // When language selection changes, re-filter the Edge voice list.
     partial void OnSelectedEdgeLanguageChanged(TtsLanguageOption? value)
         => RefreshFilteredEdgeVoices();
 
-    // When engine dropdown changes, update the composite immediately so Test Voice works.
     partial void OnSelectedTtsEngineChanged(string value)
     {
         _tts.ActiveProvider = value == "Edge Neural Voices (Online)"
             ? CompositeTtsService.ProviderEdge
             : CompositeTtsService.ProviderSapi;
 
-        // Switching to SAPI: repopulate TtsVoices from the SAPI engine now that
-        // ActiveProvider is correct. Without this, TtsVoices still contains Edge
-        // voice names from the initial LoadAsync call.
         if (IsSapiEngine)
         {
             TtsVoices.Clear();
@@ -243,7 +343,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    // When the user picks an Edge voice, pre-apply it so Test Voice speaks correctly.
     partial void OnSelectedEdgeVoiceChanged(EdgeVoiceInfo? value)
     {
         if (value != null && IsEdgeEngine)
@@ -259,8 +358,27 @@ public sealed partial class SettingsViewModel : ObservableObject
         foreach (var v in _tts.GetEdgeVoices().Where(v => v.Locale == locale))
             FilteredEdgeVoices.Add(v);
 
-        // Restore selection or default to first
         SelectedEdgeVoice = FilteredEdgeVoices.FirstOrDefault();
+    }
+
+    private void PopulateMicDevices()
+    {
+        VoiceMicDevices.Clear();
+        VoiceMicDevices.Add("Default");
+        try
+        {
+            int count = WaveIn.DeviceCount;
+            for (int i = 0; i < count; i++)
+            {
+                var caps = WaveIn.GetCapabilities(i);
+                if (!string.IsNullOrWhiteSpace(caps.ProductName))
+                    VoiceMicDevices.Add(caps.ProductName);
+            }
+        }
+        catch
+        {
+            // Audio subsystem unavailable; Default remains the only option
+        }
     }
 
     [RelayCommand]
@@ -268,6 +386,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void ResetSystemPersona() => SystemPersona = SettingsModel.DefaultSystemPersona;
+
+    [RelayCommand]
+    private void ResetVoiceContextPrompt() => VoiceContextPrompt = SettingsModel.DefaultVoiceContextPrompt;
 
     [RelayCommand]
     private void TestVoice()
@@ -294,7 +415,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.OpenAiModel              = OpenAiModel;
         settings.SystemPersona            = SystemPersona;
         settings.TtsEnabled               = TtsEnabled;
-        settings.TrayNotificationsEnabled = TrayNotificationsEnabled;
         settings.AlwaysOnTop              = AlwaysOnTop;
         settings.ShowSplashScreen         = ShowSplashScreen;
         settings.MinimizeToTray           = MinimizeToTray;
@@ -302,15 +422,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.FontSize                 = FontSize;
         settings.JournalPath              = JournalPath;
 
-        // TTS engine
         settings.TtsProvider = IsEdgeEngine
             ? CompositeTtsService.ProviderEdge
             : CompositeTtsService.ProviderSapi;
 
-        // SAPI voice
-        settings.TtsVoiceName = SelectedTtsVoice;
-
-        // Edge voice / rate / pitch
+        settings.TtsVoiceName    = SelectedTtsVoice;
         settings.EdgeTtsLanguage = SelectedEdgeLanguage?.Locale;
         settings.EdgeTtsVoice    = SelectedEdgeVoice?.ShortName;
         settings.EdgeTtsRate     = EdgeTtsRate;
@@ -327,6 +443,46 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.PresetNewConfigBehavior     = SelectedPresetNewBehavior?.Value     ?? PresetImportBehavior.Prompt;
         settings.PresetUpdatedConfigBehavior = SelectedPresetUpdatedBehavior?.Value ?? PresetImportBehavior.Prompt;
 
+        // Notification overlay
+        settings.NotificationOverlayEnabled  = NotificationOverlayEnabled;
+        settings.NotificationDisplayDuration = NotificationDisplayDuration;
+        settings.NotificationMaxStack        = NotificationMaxStack;
+        settings.NotificationOpacity         = NotificationOpacity;
+
+        // Voice input
+        var mods = HotkeyModifiers.None;
+        if (VoiceHotkeyCtrl)  mods |= HotkeyModifiers.Ctrl;
+        if (VoiceHotkeyAlt)   mods |= HotkeyModifiers.Alt;
+        if (VoiceHotkeyShift) mods |= HotkeyModifiers.Shift;
+        settings.VoiceHotkeyModifiers = (int)mods;
+        settings.VoiceHotkeyKey       = VoiceHotkeyKey;
+
+        settings.VoiceInputEnabled     = VoiceInputEnabled;
+        settings.VoiceSttEngine        = SelectedVoiceSttEngine?.Value ?? "Whisper";
+        settings.VoiceMicrophoneDevice = SelectedVoiceMicDevice == "Default" ? null : SelectedVoiceMicDevice;
+        settings.VoiceContextPrompt    = VoiceContextPrompt;
+        settings.VoiceModelOverride    = string.IsNullOrWhiteSpace(VoiceModelOverride) ? null : VoiceModelOverride;
+        settings.VoiceTtsVoiceMode     = SelectedVoiceTtsVoiceMode?.Value ?? TtsVoiceMode.SystemDefault;
+        settings.VoiceTtsVoiceOverride = string.IsNullOrWhiteSpace(VoiceTtsVoiceOverride) ? null : VoiceTtsVoiceOverride;
+        settings.VoiceAudioCuesEnabled = VoiceAudioCuesEnabled;
+        settings.VoiceMaxRecordingSeconds = VoiceMaxRecordingSeconds;
+        settings.VoiceMinRecordingMs      = VoiceMinRecordingMs;
+
+        settings.VoiceIncludeStatus      = VoiceIncludeStatus;
+        settings.VoiceIncludeNavRoute    = VoiceIncludeNavRoute;
+        settings.VoiceIncludeMarket      = VoiceIncludeMarket;
+        settings.VoiceIncludeOutfitting  = VoiceIncludeOutfitting;
+        settings.VoiceIncludeShipyard    = VoiceIncludeShipyard;
+        settings.VoiceIncludeShipLocker  = VoiceIncludeShipLocker;
+        settings.VoiceIncludeModulesInfo = VoiceIncludeModulesInfo;
+
+        settings.VoiceSessionKeys = VoiceSessionKeys
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+
+        settings.VoicePttMode        = SelectedVoicePttMode?.Value ?? VoicePttMode.Toggle;
+        settings.VoiceOverlayEnabled = VoiceOverlayEnabled;
+
         await _repo.SaveAsync(settings);
 
         _scriptingService.UpdatePermissions(new ScriptingPermissions
@@ -337,7 +493,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             Reflection       = ScriptingAllowReflection,
         });
 
-        // Apply to composite
         _originalProvider        = settings.TtsProvider;
         _tts.ActiveProvider      = settings.TtsProvider;
         _tts.IsEnabled           = TtsEnabled;
@@ -355,6 +510,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _journalOptions.Path = JournalPath;
         App.ApplyAppearance(settings);
+
+        // Restart voice service so hotkey / engine changes take effect immediately
+        _voiceInput.Stop();
+        if (VoiceInputEnabled)
+            _voiceInput.Start();
     }
 
     [RelayCommand]
@@ -434,7 +594,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Cancel()
     {
-        // Revert composite to whatever it was before this settings session opened.
         _tts.ActiveProvider = _originalProvider;
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }

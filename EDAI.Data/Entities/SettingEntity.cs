@@ -68,4 +68,55 @@ public sealed class SettingEntity
     public string? SyntaxIdentifier     { get; set; }
     public string? SyntaxLineNumber     { get; set; }
     public string? SyntaxBracketMatch   { get; set; }
+
+    // ── Notification overlay ─────────────────────────────────────────────────
+    public bool NotificationOverlayEnabled { get; set; }
+    public double NotificationOpacity { get; set; } = 0.85;
+    public int NotificationDisplayDuration { get; set; } = 8;
+    public int NotificationFadeDuration { get; set; } = 600;
+    public int NotificationMaxStack { get; set; } = 5;
+    public double NotificationWidth { get; set; } = 380;
+    public double? NotificationOverlayLeft { get; set; }
+    public double? NotificationOverlayTop { get; set; }
+    public int NotificationScreen { get; set; }
+    public string? NotificationBackground { get; set; }
+    public string? NotificationTitleColor { get; set; }
+    public string? NotificationBodyColor { get; set; }
+    public string? NotificationBorderColor { get; set; }
+    public string? NotificationAccentLow { get; set; }
+    public string? NotificationAccentMedium { get; set; }
+    public string? NotificationAccentHigh { get; set; }
+    public string? NotificationAccentCritical { get; set; }
+
+    // ── Voice input ──────────────────────────────────────────────────────────
+    public bool VoiceInputEnabled { get; set; }
+    public string VoiceSttEngine { get; set; } = "Whisper";
+    public int VoiceHotkeyModifiers { get; set; }
+    public string VoiceHotkeyKey { get; set; } = string.Empty;
+    public string? VoiceContextPrompt { get; set; }
+    public string? VoiceModelOverride { get; set; }
+    public string? VoiceMicrophoneDevice { get; set; }
+    public bool VoiceIncludeStatus { get; set; }
+    public bool VoiceIncludeNavRoute { get; set; }
+    public bool VoiceIncludeMarket { get; set; }
+    public bool VoiceIncludeOutfitting { get; set; }
+    public bool VoiceIncludeShipyard { get; set; }
+    public bool VoiceIncludeShipLocker { get; set; }
+    public bool VoiceIncludeModulesInfo { get; set; }
+    public string? VoiceSessionKeys { get; set; }
+    public string VoiceTtsVoiceMode { get; set; } = "SystemDefault";
+    public string? VoiceTtsVoiceOverride { get; set; }
+    public bool VoiceAudioCuesEnabled { get; set; } = true;
+    public int VoiceMaxRecordingSeconds { get; set; } = 30;
+    public int VoiceMinRecordingMs { get; set; } = 300;
+    public string VoicePttMode { get; set; } = "Toggle";
+
+    // ── Voice overlay ────────────────────────────────────────────────────────
+    public bool   VoiceOverlayEnabled { get; set; } = true;
+    public double VoiceOverlayOpacity { get; set; } = 0.85;
+    public double VoiceOverlayScale { get; set; } = 1.0;
+    public double? VoiceOverlayLeft { get; set; }
+    public double? VoiceOverlayTop { get; set; }
+    public string? VoiceOverlayListeningColor { get; set; }
+    public string? VoiceOverlayProcessingColor { get; set; }
 }

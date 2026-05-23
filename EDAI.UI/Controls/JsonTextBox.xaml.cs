@@ -38,8 +38,8 @@ public partial class JsonTextBox : UserControl
     private List<int> _matches = [];
     private int _currentMatch = -1;
     private bool _replaceVisible = false;
-    private AdornerLayer _adornerLayer;
-    private MatchHighlightAdorner _highlightAdorner;
+    private AdornerLayer? _adornerLayer;
+    private MatchHighlightAdorner? _highlightAdorner;
 
     public string Text
     {
@@ -218,7 +218,7 @@ public partial class JsonTextBox : UserControl
         FindBox.Focus();
     }
 
-    private void OnFindPrev(object sender, RoutedEventArgs e)
+    private void OnFindPrev(object? sender, RoutedEventArgs? e)
     {
         if (_matches.Count == 0) return;
         _currentMatch = (_currentMatch - 1 + _matches.Count) % _matches.Count;
@@ -227,7 +227,7 @@ public partial class JsonTextBox : UserControl
         UpdateHighlightAdorner();
     }
 
-    private void OnFindNext(object sender, RoutedEventArgs e)
+    private void OnFindNext(object? sender, RoutedEventArgs? e)
     {
         if (_matches.Count == 0) return;
         _currentMatch = (_currentMatch + 1) % _matches.Count;

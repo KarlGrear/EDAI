@@ -75,7 +75,8 @@
                        Style="{StaticResource MaterialDesignHeadline6TextBlock}"
                        Margin="0,0,0,12"/>
 
-            <TabControl SelectedIndex="{Binding PreviewTabIndex, Mode=OneWay}"
+            <TabControl SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
+                        SelectionChanged="OnPreviewTabSelectionChanged"
                         Style="{StaticResource MaterialDesignTabControl}">
 
                 <!-- ── App Preview tab ──────────────────────────────────────── -->
@@ -167,6 +168,205 @@
                                                WordWrap="False"
                                                Background="{DynamicResource MaterialDesign.Brush.Background}"
                                                Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"/>
+                    </Border>
+                </TabItem>
+
+                <!-- ── Notifications preview tab ─────────────────────────────── -->
+                <TabItem Header="Notifications">
+                    <Border BorderThickness="1"
+                            BorderBrush="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
+                            CornerRadius="0,4,4,4" ClipToBounds="True">
+                        <ScrollViewer Background="{DynamicResource MaterialDesign.Brush.Background}"
+                                      Padding="24,20">
+                            <StackPanel>
+                                <TextBlock Text="Sample Notifications"
+                                           Style="{StaticResource MaterialDesignCaptionTextBlock}"
+                                           Opacity="0.6" Margin="0,0,0,16"/>
+
+                                <!-- Low priority -->
+                                <Border Background="{DynamicResource EDAI.Brush.NotificationBackground}"
+                                        BorderBrush="{DynamicResource EDAI.Brush.NotificationBorder}"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="4"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Rectangle Grid.Column="0" Fill="{DynamicResource EDAI.Brush.NotificationAccentLow}"
+                                                   RadiusX="4" RadiusY="4" Margin="0,0,0,0"
+                                                   HorizontalAlignment="Left" Width="4"/>
+                                        <StackPanel Grid.Column="1" Margin="12,10,12,10">
+                                            <TextBlock Text="Commodity Prices Updated"
+                                                       FontWeight="SemiBold" FontSize="12"
+                                                       Foreground="{DynamicResource EDAI.Brush.NotificationTitle}"
+                                                       Margin="0,0,0,3"/>
+                                            <TextBlock Text="Trade data refreshed at Jameson Memorial."
+                                                       FontSize="11" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource EDAI.Brush.NotificationBody}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Medium priority -->
+                                <Border Background="{DynamicResource EDAI.Brush.NotificationBackground}"
+                                        BorderBrush="{DynamicResource EDAI.Brush.NotificationBorder}"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="4"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Rectangle Grid.Column="0" Fill="{DynamicResource EDAI.Brush.NotificationAccentMedium}"
+                                                   RadiusX="4" RadiusY="4" Width="4"/>
+                                        <StackPanel Grid.Column="1" Margin="12,10,12,10">
+                                            <TextBlock Text="FSD Jump Complete"
+                                                       FontWeight="SemiBold" FontSize="12"
+                                                       Foreground="{DynamicResource EDAI.Brush.NotificationTitle}"
+                                                       Margin="0,0,0,3"/>
+                                            <TextBlock Text="Arrived in Shinrarta Dezhra. Jameson Memorial 0.24 ls."
+                                                       FontSize="11" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource EDAI.Brush.NotificationBody}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- High priority -->
+                                <Border Background="{DynamicResource EDAI.Brush.NotificationBackground}"
+                                        BorderBrush="{DynamicResource EDAI.Brush.NotificationBorder}"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="4"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Rectangle Grid.Column="0" Fill="{DynamicResource EDAI.Brush.NotificationAccentHigh}"
+                                                   RadiusX="4" RadiusY="4" Width="4"/>
+                                        <StackPanel Grid.Column="1" Margin="12,10,12,10">
+                                            <TextBlock Text="Pirate Detected"
+                                                       FontWeight="SemiBold" FontSize="12"
+                                                       Foreground="{DynamicResource EDAI.Brush.NotificationTitle}"
+                                                       Margin="0,0,0,3"/>
+                                            <TextBlock Text="Two hostiles detected on scan. Evasive action recommended."
+                                                       FontSize="11" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource EDAI.Brush.NotificationBody}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Critical priority -->
+                                <Border Background="{DynamicResource EDAI.Brush.NotificationBackground}"
+                                        BorderBrush="{DynamicResource EDAI.Brush.NotificationBorder}"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="4"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Rectangle Grid.Column="0" Fill="{DynamicResource EDAI.Brush.NotificationAccentCritical}"
+                                                   RadiusX="4" RadiusY="4" Width="4"/>
+                                        <StackPanel Grid.Column="1" Margin="12,10,12,10">
+                                            <TextBlock Text="Hull Alert"
+                                                       FontWeight="SemiBold" FontSize="12"
+                                                       Foreground="{DynamicResource EDAI.Brush.NotificationTitle}"
+                                                       Margin="0,0,0,3"/>
+                                            <TextBlock Text="Hull integrity at 18%. Shields offline. Seek repairs immediately."
+                                                       FontSize="11" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource EDAI.Brush.NotificationBody}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Overlay Opacity -->
+                                <Separator Margin="0,8,0,12"/>
+                                <TextBlock Text="Overlay Opacity"
+                                           FontSize="12" Opacity="0.7" Margin="0,0,0,4"/>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right"
+                                               Text="{Binding NotificationOpacity, StringFormat={}{0:P0}}"
+                                               VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                    <Slider Value="{Binding NotificationOpacity}"
+                                            Minimum="0.1" Maximum="1.0"
+                                            TickFrequency="0.05" IsSnapToTickEnabled="True"/>
+                                </DockPanel>
+
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </TabItem>
+
+                <!-- ── Voice Overlay preview tab ─────────────────────────────── -->
+                <TabItem Header="Voice Overlay">
+                    <Border BorderThickness="1"
+                            BorderBrush="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
+                            CornerRadius="0,4,4,4" ClipToBounds="True">
+                        <DockPanel Background="{DynamicResource MaterialDesign.Brush.Background}">
+                            <TextBlock DockPanel.Dock="Top"
+                                       Text="Sample Overlays"
+                                       Style="{StaticResource MaterialDesignCaptionTextBlock}"
+                                       Opacity="0.6" Margin="16,12,16,0"/>
+
+                            <!-- Overlay Opacity -->
+                            <StackPanel DockPanel.Dock="Bottom" Margin="16,0,16,12">
+                                <Separator Margin="0,0,0,12"/>
+                                <TextBlock Text="Overlay Opacity"
+                                           FontSize="12" Opacity="0.7" Margin="0,0,0,4"/>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right"
+                                               Text="{Binding VoiceOverlayOpacity, StringFormat={}{0:P0}}"
+                                               VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                    <Slider Value="{Binding VoiceOverlayOpacity}"
+                                            Minimum="0.1" Maximum="1.0"
+                                            TickFrequency="0.05" IsSnapToTickEnabled="True"/>
+                                </DockPanel>
+                            </StackPanel>
+
+                            <!-- Simulated voice overlay widget -->
+                            <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="#CC1A1A1A" CornerRadius="16" Padding="20,16"
+                                    MinWidth="160">
+                                <StackPanel>
+                                    <!-- Listening state -->
+                                    <StackPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Center" Margin="0,0,0,14">
+                                        <Ellipse Width="14" Height="14"
+                                                 Fill="{DynamicResource EDAI.Brush.VoiceOverlayListening}"
+                                                 VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Listening"
+                                                   Foreground="#FFFFFF" FontSize="13"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <!-- Transcribing state -->
+                                    <StackPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Center" Margin="0,0,0,14">
+                                        <Ellipse Width="14" Height="14"
+                                                 Stroke="{DynamicResource EDAI.Brush.VoiceOverlayProcessing}"
+                                                 StrokeThickness="2"
+                                                 VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Transcribing"
+                                                   Foreground="#BBBBBB" FontSize="13"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <!-- Thinking state -->
+                                    <StackPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Center">
+                                        <Ellipse Width="8" Height="8"
+                                                 Fill="{DynamicResource EDAI.Brush.VoiceOverlayProcessing}"
+                                                 VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                        <Ellipse Width="8" Height="8"
+                                                 Fill="{DynamicResource EDAI.Brush.VoiceOverlayProcessing}"
+                                                 VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                        <Ellipse Width="8" Height="8"
+                                                 Fill="{DynamicResource EDAI.Brush.VoiceOverlayProcessing}"
+                                                 VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Thinking"
+                                                   Foreground="#BBBBBB" FontSize="13"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DockPanel>
                     </Border>
                 </TabItem>
 

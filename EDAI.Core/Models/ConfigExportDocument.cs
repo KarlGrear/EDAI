@@ -58,7 +58,7 @@ public sealed class ConfigExportPayload
     public int TtsPitchBase { get; init; }
     public int TtsPitchVariability { get; init; }
 
-    public bool ShowTrayNotification { get; init; }
+    public bool ShowOverlayNotification { get; init; }
 
     public AnnouncementPriority Priority { get; init; } = AnnouncementPriority.Low;
 }

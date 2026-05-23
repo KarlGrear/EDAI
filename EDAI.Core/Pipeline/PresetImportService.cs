@@ -89,7 +89,7 @@ public sealed class PresetImportService : IPresetImportService
             ModelOverride          = payload.ModelOverride,
             DisplayTitle           = payload.DisplayTitle,
             AnnounceTitle          = payload.AnnounceTitle,
-            ShowTrayNotification   = payload.ShowTrayNotification,
+            ShowOverlayNotification   = payload.ShowOverlayNotification,
             TtsVoiceMode           = payload.TtsVoiceMode,
             TtsVoiceOverride       = payload.TtsVoiceOverride,
             TtsRateBase            = payload.TtsRateBase,

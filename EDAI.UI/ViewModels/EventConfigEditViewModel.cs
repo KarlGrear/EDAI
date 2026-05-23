@@ -52,7 +52,7 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
     [ObservableProperty] private string _prompt = string.Empty;
     [ObservableProperty] private bool _displayTitle;
     [ObservableProperty] private bool _announceTitle;
-    [ObservableProperty] private bool _showTrayNotification;
+    [ObservableProperty] private bool _showOverlayNotification;
 
     private static readonly string DefaultTestJson = "{\n  \"event\": \"TestEvent\",\n  \"StarSystem\": \"Sol\"\n}";
 
@@ -196,7 +196,7 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
         Prompt = m.Prompt;
         DisplayTitle = m.DisplayTitle;
         AnnounceTitle = m.AnnounceTitle;
-        ShowTrayNotification = m.ShowTrayNotification;
+        ShowOverlayNotification = m.ShowOverlayNotification;
         ProcessingType = m.ProcessingType;
         ProcessScript = m.ProcessScript;
         TriggerConditionScript = m.TriggerConditionScript;
@@ -376,7 +376,7 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
         Prompt                 = Prompt,
         DisplayTitle           = DisplayTitle,
         AnnounceTitle          = AnnounceTitle,
-        ShowTrayNotification   = ShowTrayNotification,
+        ShowOverlayNotification   = ShowOverlayNotification,
         ProcessingType         = ProcessingType,
         ProcessScript          = ProcessScript,
         TriggerConditionScript = TriggerConditionScript,
