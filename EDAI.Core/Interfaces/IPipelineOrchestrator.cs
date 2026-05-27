@@ -28,4 +28,11 @@ public interface IPipelineOrchestrator
     /// Used by the test screen to exercise a chosen config directly.
     /// </summary>
     Task ProcessWithConfigAsync(ParsedJournalEvent journalEvent, EventConfigurationModel config, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs the full pipeline for a specific configuration directly, without enqueueing.
+    /// Awaits completion so callers can track when the AI response has been dispatched.
+    /// Used by voice input so the Thinking overlay stays visible for the full AI round-trip.
+    /// </summary>
+    Task RunDirectAsync(ParsedJournalEvent journalEvent, EventConfigurationModel config, CancellationToken cancellationToken = default);
 }

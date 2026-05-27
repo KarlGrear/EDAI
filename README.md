@@ -1,31 +1,60 @@
 # Elite Dangerous AI (EDAI)
 
-A Windows desktop AI co-pilot for Elite Dangerous commanders. EDAI watches your journal files in real time, routes configured events through OpenAI, reads responses aloud via Windows Text-to-Speech, and displays them in a compact overlay window.
+A Windows desktop AI co-pilot for Elite Dangerous commanders. EDAI watches your journal files in real time, routes configured events through OpenAI or Anthropic Claude, reads responses aloud via Text-to-Speech, and displays them in a compact overlay window. A push-to-talk voice interface lets you ask questions mid-flight and hear spoken answers in seconds.
 
 ---
 
 ## Features
 
 - **Real-time journal monitoring** — tails the active journal file using `FileSystemWatcher`; no polling, no replaying old events
-- **Token-conscious by design** — only events you explicitly configure ever reach OpenAI; all other events are silently discarded
-- **Per-event AI pipelines** — each configuration has its own prompt, expected JSON schema, display rules, TTS rules, and optional trigger/display/announce conditions
-- **Template engine** — embed live game data in prompts and output fields using `|trigger.*|`, `|result.*|`, `|aux.*|`, and `|session.*|` tokens
-- **Auxiliary file access** — read Status.json, Market.json, NavRoute.json and five other Elite Dangerous companion files directly into prompts at runtime
-- **Condition evaluator** — gate triggers, display, and speech on dynamic template expressions (`|trigger.StarSystem| == "Sol"`)
-- **Secondary event collection** — wait a configurable window after a trigger to gather related follow-up events before building the prompt (e.g. collect `ScanDetailed` entries after `FSSAllBodiesFound`)
-- **Per-pipeline queuing** — if the same trigger fires while its pipeline is already running, the new event is queued and processed in order
-- **C# scripting engine** — write Roslyn scripts as condition expressions or as AI-replacement processors; scripts receive the journal event, aux files, and a shared session store as globals
-- **Session store** — persistent key-value store (`session.json`) readable and writable from scripts and accessible in prompt templates via `|session.key|` tokens
+- **Token-conscious by design** — only events you explicitly configure ever reach the AI; all other events are silently discarded
+- **OpenAI and Claude support** — configure a global AI provider (OpenAI or Anthropic Claude); per-event model overrides let you mix providers and model tiers
+- **Per-event AI pipelines** — each configuration has its own prompt, TTS rules, trigger condition, and optional Roslyn script
+- **C# scripting engine** — write Roslyn scripts as trigger conditions (returning `bool`) or as AI-replacement processors (populating `Result.Display` / `Result.Announcement`); scripts receive the journal event, all seven aux files, and a shared session store as globals
+- **Global script library** — define reusable C# static classes in a shared library; any pipeline script can opt in via `using static ClassName;`
+- **Priority-ordered action queue** — display, TTS, and response log writes run through a global FIFO queue; `Critical → High → Medium → Low` priority configs pre-empt lower-priority ones
+- **Per-config TTS voices** — each pipeline can use a specific voice, a random voice, or the system default; configurable rate and pitch offset with optional variability
+- **Edge Neural TTS** — Microsoft Edge neural voices streamed over WebSocket, free to use, no API key needed; results cached to disk keyed on phrase + voice + prosody settings
+- **Push-to-talk voice input** — hold or toggle a global hotkey to ask ARIA (a configurable AI companion) anything mid-flight; transcribed via OpenAI Whisper or offline SAPI; spoken answer played back immediately
+- **Notification overlay** — floating always-on-top panel that appears on any monitor when a pipeline fires; stacks up to N notifications with configurable display duration, opacity, and per-priority accent colours
+- **Preset library** — ~55 bundled preset configs across 13 categories (combat, navigation, scanning, station, surface, security, mining, progression, signals, session, feeders, AI, test); auto-imported on first run and updated silently or with a prompt on subsequent runs
+- **Session store** — persistent key-value store (`session.json`) readable and writable from scripts; feeder presets use it to snapshot loadout, rank, and materials at login
 - **Security sandbox** — syntax walker blocks unsafe APIs; opt-in permission gates for file system, network, process execution, and reflection access configurable in Settings
-- **Local-only configs** — set processing type to `None` to use the template/condition system for purely local display and speech without any AI or script call
-- **Per-config model override** — use a different OpenAI model (e.g. a faster/cheaper one) for specific configurations
-- **Windows Text-to-Speech** — built-in SAPI voices, no internet required for speech; runs on a background thread so it never blocks the UI
-- **Minimize to system tray** — journal watching and the AI pipeline continue running when the window is minimised; right-click the tray icon to restore or exit
-- **Windows tray notifications** — optional balloon notifications when a response fires while minimised, with per-config and global overrides
-- **Full theme customization** — HSV color picker for accent, background, text, toolbar, and button colors; Light/Dark base theme; font family and size
-- **Encrypted API key storage** — your OpenAI key is stored using Windows DPAPI, never in plain text
+- **Local-only configs** — set processing type to `None` to use trigger conditions and TTS for purely local announcements without any AI or script call
+- **Per-config model override** — use any OpenAI or Claude model for a specific pipeline; leave blank to use the global default
+- **Auxiliary file access** — inject Status.json, NavRoute.json, Market.json, Outfitting.json, Shipyard.json, ShipLocker.json, and ModulesInfo.json directly into AI prompts or scripts at runtime
+- **Trigger cooldown** — per-config cooldown (ms) prevents the same pipeline firing too frequently
+- **Minimize to system tray** — journal watching and AI pipeline continue running when the window is minimised; right-click the tray icon to restore or exit
+- **Full theme customization** — HSV color picker for accent, toolbar, notification overlay, and voice overlay colors; Light/Dark base theme; font family and size; per-element DynamicResource binding so changes apply in real time
+- **Encrypted API key storage** — OpenAI and Claude API keys stored using Windows DPAPI, never in plain text
 - **SQLite persistence** — all settings, configurations, categories, session history, and response logs stored locally
-- **Test screen** — paste raw journal JSON and run it through the full pipeline without needing the game running; separate template tester tab for building expressions
+- **Script Designer** — dedicated editor with AvalonEdit syntax highlighting, Roslyn background compilation, inline error display, drag-droppable code snippets library, and a test runner that sends real journal events through the full pipeline
+
+---
+
+## AI Providers & Costs
+
+EDAI makes one AI call per configured event that fires — events you haven't configured are discarded before they reach any AI service.
+
+### OpenAI
+- **API key required** — obtain from [platform.openai.com](https://platform.openai.com)
+- Billed per token (input + output) at rates that vary by model; check [openai.com/pricing](https://openai.com/pricing)
+- Recommended models: `gpt-4o-mini` (fast, cheap) or `gpt-4o` (more nuanced responses)
+- Typical latency per response: **1–4 seconds** depending on model and response length
+- Whisper transcription (voice input): billed per minute of audio; see OpenAI pricing page
+
+### Anthropic Claude
+- **API key required** — obtain from [console.anthropic.com](https://console.anthropic.com)
+- Billed per token (input + output); check [anthropic.com/pricing](https://anthropic.com/pricing)
+- Recommended models: `claude-haiku-4-5` (fast, low cost) or `claude-sonnet-4-6` (higher quality)
+- Typical latency per response: **1–5 seconds**
+- Model routing: EDAI routes to Claude when the effective model name starts with `claude-` (case-insensitive); all other models go to OpenAI
+
+### TTS (no cost)
+- **Edge Neural Voices** — free Microsoft neural voices via WebSocket; no API key; results cached to `voice_cache/`
+- **SAPI (offline)** — built-in Windows voices; completely local, zero latency overhead
+
+> **Tip:** Use `ProcessingType = None` for docking/undocking announcements and similar events that don't need AI. Use a cheap model (gpt-4o-mini, claude-haiku) with short prompts for high-frequency events like FSD jumps. Reserve expensive models for rare, high-value events.
 
 ---
 
@@ -36,7 +65,7 @@ A Windows desktop AI co-pilot for Elite Dangerous commanders. EDAI watches your 
 | Windows | 10 or 11 |
 | .NET Runtime | 10.0 (LTS) |
 | Elite Dangerous | Any (live journal files required) |
-| OpenAI account | API key from [platform.openai.com](https://platform.openai.com) |
+| AI API key | OpenAI ([platform.openai.com](https://platform.openai.com)) and/or Anthropic Claude ([console.anthropic.com](https://console.anthropic.com)) |
 
 ---
 
@@ -54,18 +83,20 @@ dotnet build
 dotnet run --project EDAI.UI
 ```
 
-The first run automatically creates `EDAI.db` and `EDAI.log` next to the executable and applies all EF Core migrations.
+The first run automatically creates `EDAI.db` and `EDAI.log` next to the executable, applies all EF Core migrations, and bootstraps the preset library.
 
 ---
 
 ## First-Run Setup
 
-1. Launch the application — a splash screen appears while the database initialises.
+1. Launch the application — a splash screen appears while the database initialises. A terms acceptance dialog appears once on first launch.
 2. Click the **Settings** (cog ⚙) icon in the toolbar.
-3. Paste your **OpenAI API Key**. Choose a model (`gpt-4o` or `gpt-5` recommended).
-4. Optionally set your TTS voice, font, and notification preferences.
-5. Click **Save**.
-6. To customise colors, click the **Palette** (🎨) icon in the toolbar.
+3. Under **OpenAI**, paste your OpenAI API key and choose a default model (`gpt-4o-mini` is a good starting point).
+4. Optionally, under **Claude**, paste your Anthropic API key and choose a default Claude model.
+5. Under **TTS**, select a voice and test it. Switch between SAPI (offline) and Edge Neural voices.
+6. Click **Save**.
+7. The preset library is imported automatically on the first run. Open **Event Configurations** to see the bundled presets and enable the ones you want.
+8. To customise colours, click the **Palette** (🎨) icon.
 
 ---
 
@@ -73,7 +104,7 @@ The first run automatically creates `EDAI.db` and `EDAI.log` next to the executa
 
 ### Main Window
 
-The main window is always visible while EDAI is running (or in the system tray).
+Always visible while EDAI is running (or in the system tray).
 
 | Area | Description |
 |---|---|
@@ -99,239 +130,110 @@ Toolbar buttons (left to right):
 
 | Section | Options |
 |---|---|
-| **OpenAI** | API key (DPAPI-encrypted), model selection (gpt-5, gpt-5-mini, gpt-5-nano, gpt-4o, gpt-4o-mini, gpt-4-turbo, gpt-4, gpt-3.5-turbo, or any custom model ID) |
-| **Text-to-Speech** | Voice selection with test button, global TTS on/off |
-| **Notifications** | Global tray notification override |
-| **Interface** | Always on Top, Show Splash Screen |
+| **OpenAI** | API key (DPAPI-encrypted), default model (gpt-4o, gpt-4o-mini, gpt-4-turbo, gpt-4, gpt-3.5-turbo, or any custom ID) |
+| **Claude** | API key (DPAPI-encrypted), default Claude model (e.g. claude-sonnet-4-6, claude-haiku-4-5, or any custom ID) |
+| **Text-to-Speech** | TTS engine (SAPI / Edge Neural), voice selection with test button, global TTS on/off |
+| **Voice Input** | Enable push-to-talk, hotkey (modifier + key), STT engine (Whisper / SAPI offline), PTT mode (Toggle / Hold), microphone device, max recording length, audio cues on/off, context prompt, model override, aux files to include, session keys to inject |
+| **Notifications** | Global tray notification override; notification overlay enable/disable, opacity, display duration, fade duration, max stack size, width, screen, position |
+| **Presets** | Auto-import enable/disable; behavior for new presets (Never / Automatic / Prompt); behavior for updated presets |
+| **Interface** | Always on Top, Show Splash Screen, journal path override |
 | **Font** | Font family (all system fonts), font size slider (8–32 pt) |
 | **Security** | Per-permission opt-in gates for scripts: File System, Network, Process Execution, Reflection (all off by default) |
 
 ### Theme Window
 
-Opened via the Palette icon. Changes apply in real time so you can preview before saving. Select an element from the dropdown, adjust the color, then click **Save** to persist.
+Opened via the Palette icon. Changes apply in real time so you can preview before saving. Select an element from the dropdown, adjust the colour using the HSV picker, hex input, or RGB sliders, then click **Save**.
 
-| Element | Default | Notes |
-|---|---|---|
-| Accent Color | `#FF6D00` (ED orange) | Sets the Material Design primary palette |
-| App Background | Dark theme default | Custom overrides the theme background |
-| App Text | Dark theme default | Custom overrides the theme foreground |
-| Toolbar Background | Accent color | Independent from accent — the toolbar strip |
-| Toolbar Text | Auto-computed | Foreground for all toolbar text and icons |
-| Button Text | Theme default | Optional override for button foreground |
-| Event Background | Dark surface | Background of event/response cards in the panel |
-| Control Border | `#606060` | Border color of text boxes and combo boxes |
-| Control Hover | `#909090` | Hover/focus highlight on input controls |
+The theme window also exposes **Script Editor syntax colours** — token colours, error underlines, and background can all be customised.
 
-The color picker uses HSV (hue/saturation/value) with RGB numeric inputs and a hex field. An eyedropper tool lets you sample any color from any pixel on screen. Click **Reset to Default** to remove the custom override for the selected element.
+### Notification Overlay
 
-Script editor syntax highlighting colours are also configurable from this window.
+A floating, always-on-top notification panel that appears when a pipeline fires with **Show Overlay Notification** enabled. Notifications stack (up to a configurable limit), animate in/out, and are colour-coded by priority (Low/Medium/High/Critical). The overlay position and size are set by dragging; opacity, duration, and accent colours are configured in Settings → Notifications.
+
+### Voice Input (ARIA)
+
+Push-to-talk AI companion. Configure a global hotkey in Settings → Voice Input, then:
+
+1. **Press the hotkey** (Toggle mode: press to start, press again to stop; Hold mode: hold to record)
+2. ARIA records audio from the configured microphone (up to the max recording length)
+3. Audio is transcribed — either via **OpenAI Whisper** (API call, billed per minute) or **SAPI** (offline, free)
+4. The transcribed question is sent to the AI with a configurable context prompt and any aux files you have enabled
+5. The response (`Display` + `Announcement`) is routed through the normal output pipeline — displayed in the main panel and spoken via TTS
+
+A small **Voice Overlay** HUD (configurable opacity, scale, position) shows the current state: `Listening → Transcribing → Thinking → Idle`.
+
+Voice input uses the same model routing as pipeline configs: if `VoiceModelOverride` starts with `claude-` it goes to Claude; otherwise OpenAI.
 
 ### Event Configurations Window
 
 A filterable list of all event configurations with an inline **Enabled** toggle per row.
 
 - **Category filter** — select a category or "(All)"
-- **Search** — matches title or triggering events (partial, case-insensitive)
-- **Enabled toggle** — toggling reveals inline Save ✔ / Cancel ✖ buttons so you can confirm or revert
+- **Search** — matches title or triggering event (partial, case-insensitive)
+- **Enabled toggle** — reveals inline Save ✔ / Cancel ✖ buttons
 - **Toolbar actions** — New, Edit, Duplicate, Test (opens Test screen pre-loaded), Delete
 - **Double-click** any row to edit
 
 ### Event Configuration Edit Window
 
-A four-tab form for a single pipeline configuration. Every field has an inline **ⓘ help icon**. See [Event Configuration Fields](#event-configuration-fields) below for full details.
+A tabbed form for a single pipeline configuration.
 
 | Tab | Contents |
 |---|---|
-| **General** | Title, Description, Category, Enabled, Model Override |
-| **Trigger** | Processing Type (AI / Script / None), Send Full Trigger Event flag, Triggering Events, Trigger Condition, Secondary Events, Secondary Wait (ms) |
-| **Processing** | Prompt / Script editor, Expected Results Schema, Available Tokens hint panel |
-| **Action** | Display (title, fields, keys, condition) and Announce (title, fields, keys, condition) side-by-side, Show Tray Notification |
+| **General** | Title, Description, Category, Enabled, Model Override, Priority, Trigger Cooldown (ms), Show Overlay Notification |
+| **Trigger** | Processing Type (AI / Script / None), Triggering Event (single journal event type), Trigger Condition Script (Roslyn `bool`) |
+| **Processing** | AI: Prompt text, aux files to include, session keys to inject. Script: C# process script editor. None: informational banner |
+| **Action** | TTS Voice Mode (System Default / Random / Specific), Voice Override, Rate Base, Rate Variability, Pitch Base, Pitch Variability, Display Title, Announce Title |
 
-The **Processing** tab shows either the AI prompt fields or a C# script editor depending on the selected Processing Type. It is disabled (with an info banner) when Processing Type is `None`.
+Scripts for both **Trigger Condition** and **Process Script** can be opened in the full **Script Designer** from the relevant field button.
 
 ### Script Designer Window
 
-A dedicated editor for writing and validating C# scripts used in condition fields or as AI-replacement processors. Features AvalonEdit syntax highlighting, background Roslyn compilation with inline error feedback, and a globals reference panel listing all variables injected into the script at runtime.
+A dedicated three-column editor for writing and validating C# scripts:
 
-Scripts can be opened in the designer from any condition field or from the Processing tab when Processing Type is set to `Script`.
+- **Left column** — `ScriptEditor` (AvalonEdit) with Find/Replace (Ctrl+F), Roslyn background compilation, inline error display, full-screen expanded editor overlay
+- **Centre column** — Test Trigger JSON input (`JsonTextBox` with Format JSON + Find/Replace), output panel, globals reference expander
+- **Right sidebar** — `CodeSnippetPanel` (visible for process scripts only): categorised, drag-droppable snippet library; drop snippets directly onto the editor
+
+The **Globals Reference** panel lists every variable injected at runtime (`Trigger`, `Status`, `NavRoute`, `Session`, `Result`, etc.) and the **Session write methods** (`SetSession`, `DeleteSession`, `ClearSession`).
+
+**Global Scripts** — a separate section manages the shared C# class library. Each class is compiled independently; the **Test Runner** lets you write an expression against a global class and see the result without running a pipeline.
 
 ### Test Window
 
-Two tabs:
+**Pipeline Test** — paste one or more raw journal JSON lines, optionally pick a specific configuration, and click **Run Test**. The event routes through the full pipeline (trigger condition, AI call / script, response parsing) exactly as if it came from the journal directory.
 
-**Pipeline Test** — paste one or more raw journal JSON lines, optionally pick a specific configuration, and click **Run Test**. The event is routed through the full pipeline (secondary collection, OpenAI call, template engine, conditions) exactly as if it came from the journal directory. Results appear in the same response panel format as the main window.
-
-**Template Tester** — paste trigger JSON and result JSON, type a template expression (e.g. `|trigger.StarSystem| is |result.star_class|`), and optionally a condition expression. Click **Evaluate** to see the resolved output and condition result without running a full pipeline call.
+**Template Tester** tab has been replaced by the integrated test runner in the Script Designer.
 
 ### Category Management Window
 
-Add, rename, and delete categories. Deleting a category that is still referenced by one or more configurations shows a warning before proceeding.
+Add, rename, and delete categories. Deleting a category still referenced by configurations shows a warning before proceeding.
 
 ---
 
-## Event Configuration Fields
+## Preset Library
 
-Each configuration represents one AI pipeline. Fields are grouped by function.
+EDAI ships with ~55 preset configurations across 13 categories, covering the most common in-game events. Presets are bundled with the app in the `Presets/` folder next to the executable and are managed via `PipelineId`-based identity matching.
 
-### Identity
-
-| Field | Description |
+| Category | Examples |
 |---|---|
-| **Title** | Short name shown in the response panel header |
-| **Description** | Optional notes for your own reference |
-| **Category** | Optional grouping for the selection list filter |
-| **Enabled** | Master on/off switch for this pipeline |
+| **navigation** | Jump arrival briefing, low-fuel warning, unscoopable star, neutron boost, fuel scooped |
+| **combat** | Shield status, hull damage, interdiction, cockpit breach, bounty earned, fighter destroyed |
+| **scanning** | Valuable body, biological signals, Thargoid surface site, all bodies found, Earth-like world |
+| **station** | Docking, undocking, mission accepted/completed/failed |
+| **surface** | Planetary approach, touchdown, liftoff, SRV deployed/destroyed |
+| **security** | Being scanned, crime against you, wanted status |
+| **mining** | Prospector limpet, cargo full |
+| **progression** | Rank promotion, approaching next rank, engineering craft |
+| **signals** | USS drop, FSS signal |
+| **session** | Kill counter, earnings milestone, exploration value |
+| **feeders** | Loadout snapshot, session baseline, rank snapshot, materials, cargo, location, jump target |
+| **ai** | Death commentary, captain's log, combat debrief |
 
-### Triggering
-
-| Field | Description |
-|---|---|
-| **Triggering Events** | One or more journal event type names (OR logic). The pipeline fires when any of these event types is received, e.g. `FSDJump`, `DockingGranted`. |
-| **Trigger Condition** | Optional template expression evaluated after the event type matches. If the expression resolves to false, the pipeline is skipped entirely. Example: `|trigger.StarSystem| != "Sol"` |
-
-### Secondary Event Collection
-
-| Field | Description |
-|---|---|
-| **Secondary Events** | Event types to collect after the trigger fires, e.g. `Scan`, `ScanDetailed` |
-| **Secondary Wait (ms)** | How long to wait collecting secondary events before proceeding (default 1000 ms) |
-
-Collected secondary events are included in the prompt as additional context JSON.
-
-### AI Behaviour
-
-| Field | Description |
-|---|---|
-| **Processing Type** | `AI` — routes the event through OpenAI (default). `Script` — runs a C# Roslyn script instead of the AI call; the script populates `Result` which feeds `\|result.*\|` tokens identically to an AI response. `None` — skips both; the template/condition system still runs for local display and speech. |
-| **Prompt** | The instruction sent to OpenAI after the ship-AI system persona. Supports `\|trigger.*\|` and `\|aux.*\|` template tokens. Available when Processing Type is `AI`. |
-| **Process Script** | C# script executed instead of the AI call. The script receives all aux file globals and must populate the `Result` variable. Available when Processing Type is `Script`. |
-| **Expected Results Schema** | JSON template defining the exact shape of the AI response. This is embedded in the prompt and controls which `\|result.*\|` tokens become available. Example: `{"star_class": "", "threat_level": "", "recommendation": ""}` Must be valid JSON — the edit form validates it on save. Available when Processing Type is `AI`. |
-| **Model Override** | Use a different OpenAI model for this configuration only. Leave blank to use the global default from Settings. Available options: `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-4o`, `gpt-4o-mini`, `gpt-4-turbo`, `gpt-4`, `gpt-3.5-turbo`, or any custom model ID. |
-| **Send Full Trigger Event** | Include the complete raw trigger event JSON in the prompt. Uncheck to reduce token usage when you only need specific fields via `\|trigger.*\|` tokens in the prompt. |
-
-### Display (UI Response Panel)
-
-| Field | Description |
-|---|---|
-| **Display Title** | Show the configuration title above the response in the panel |
-| **Display Fields** | Template strings rendered in the panel, one per line. Each can be plain text or contain `|result.*|` and `|trigger.*|` tokens. Example: `System: |result.star_class| — |result.recommendation|` |
-| **Display Keys** | Prefix each displayed value with its field name |
-| **Display Condition** | Template expression. If it resolves to false, nothing is shown in the panel for this response. |
-
-### Announce (Text-to-Speech)
-
-| Field | Description |
-|---|---|
-| **Announce Title** | Prepend the configuration title to the spoken output |
-| **Announce Fields** | Template strings sent to TTS, same token syntax as Display Fields |
-| **Announce Keys** | Speak field names alongside values |
-| **Announce Condition** | Template expression. If it resolves to false, nothing is spoken for this response. |
-| **Show Tray Notification** | Show a Windows balloon notification when the app is minimised to the tray and this configuration fires. Subject to the global tray notification override in Settings. |
-
----
-
-## Template Engine
-
-Template tokens use the `|...|` syntax and are resolved against JSON data at runtime. Tokens can appear in the **Prompt**, **Display Fields**, **Announce Fields**, **Trigger Condition**, **Display Condition**, and **Announce Condition** fields.
-
-### Token Prefixes
-
-| Prefix | Data Source |
-|---|---|
-| `trigger.` | The triggering journal event JSON |
-| `result.` | The AI or script response (available after the processing step) |
-| `status.` | Status.json — current ship state |
-| `market.` | Market.json — local station market |
-| `navroute.` | NavRoute.json — plotted navigation route |
-| `outfitting.` | Outfitting.json — station outfitting options |
-| `shiplocker.` | ShipLocker.json — cargo/inventory |
-| `shipyard.` | Shipyard.json — station shipyard |
-| `modulesinfo.` | ModulesInfo.json — installed ship modules |
-| `session.` | session.json — persistent cross-pipeline key-value store |
-
-Auxiliary files (`status.`, `market.`, etc.) are read fresh from your Elite Dangerous saved games folder on every pipeline run, so they reflect current game state at the moment the event fires.
-
-### Token Syntax
-
-Tokens use RFC 9535 JSONPath after the prefix:
-
-```
-|trigger.StarSystem|                          → string field from event JSON
-|trigger.Factions[0].Name|                   → array element field
-|result.threat_level|                        → field from AI response
-|status.FireGroup|                           → field from Status.json
-|navroute.Route[-1].StarSystem|              → last element of array
-|count(trigger.Factions)|                   → count array elements
-|count(trigger.Factions[?@.Allegiance=="Federation"])|  → count with filter
-```
-
-If a token cannot be resolved (missing field, file not available) it is left as-is in the output.
-
-### Prompt Example
-
-```
-Analyse the system we just jumped to.
-The system is |trigger.StarSystem| in |trigger.StarPos|.
-We currently have |status.Fuel.FuelMain| tonnes of fuel.
-Respond with a threat assessment and navigation recommendation.
-```
-
-### Display Field Example
-
-```
-⚠ |result.threat_level| — |result.recommendation|
-```
-
----
-
-## Condition Evaluator
-
-Conditions are template expressions that resolve to true or false. A blank condition always passes (true). Conditions support standard comparison and logical operators:
-
-| Operator | Meaning |
-|---|---|
-| `==` | Equal |
-| `!=` | Not equal |
-| `>` `>=` `<` `<=` | Numeric or lexicographic comparison |
-| `&&` | AND (higher precedence than OR) |
-| `\|\|` | OR |
-
-Values can be quoted strings (`"Sol"`), numeric literals (`7`), booleans (`true`/`false`), or bare template tokens.
-
-### Examples
-
-```
-|trigger.StarSystem| != "Sol"
-```
-```
-|trigger.JumpDist| >= 20 && |status.Fuel.FuelMain| < 4
-```
-```
-|result.threat_level| == "High" || |result.threat_level| == "Critical"
-```
-```
-|count(trigger.Factions)| > 3
-```
-
----
-
-## Auxiliary File System
-
-EDAI can read seven Elite Dangerous companion files from your saved games folder at the moment each pipeline runs:
-
-| Token Prefix | File | Typical Contents |
-|---|---|---|
-| `status` | Status.json | Ship flags, fuel, fire group, cargo, legal status |
-| `market` | Market.json | Commodity prices at the docked station |
-| `navroute` | NavRoute.json | Full plotted route waypoints |
-| `outfitting` | Outfitting.json | Modules available at current station |
-| `shiplocker` | ShipLocker.json | Odyssey backpack/ship locker contents |
-| `shipyard` | Shipyard.json | Ships available at current station |
-| `modulesinfo` | ModulesInfo.json | Installed modules on current ship |
-
-Files are opened with `FileShare.ReadWrite` so Elite Dangerous does not need to be closed. If a file is unavailable, the token is left unresolved without causing an error.
-
-The **Template Tester** in the Test screen shows the list of known aux file identifiers and lets you verify token resolution before saving a configuration.
+**Import behaviour** is controlled per-category in Settings → Presets:
+- **Automatic** — silently add new / apply updates on each startup
+- **Prompt** — show a dialog listing what changed; you decide what to import
+- **Never** — ignore preset files entirely
 
 ---
 
@@ -347,88 +249,163 @@ Journal file (live)
   JournalParser           – extracts "event" field from each JSON line
        │  ParsedJournalEvent
        ▼
-  TriggerMatcher          – finds enabled configs whose TriggeringEvents match (OR logic)
+  TriggerMatcher          – finds enabled configs whose TriggerEvent matches (case-insensitive)
        │  per-config match list
        ▼
-  TriggerCondition        – optional template/condition evaluated per config; skips if false
+  ConfigPipeline          – per-config Channel queue; triggers within a config are serialized
+       │                    multiple configs run concurrently
+       ▼
+  [Cooldown check]        – if TriggerTimeoutMs > 0 and fired too recently, skip
        │
        ▼
-  ConfigPipeline          – per-config Channel queue; one AI call active at a time
+  TriggerCondition        – optional Roslyn script returning bool; skip if false
        │
        ▼
-  SecondaryEventCollector – waits SecondaryWaitTimeMs, collecting secondary events
+  PromptBuilder           – assembles AI user message: prompt + trigger event JSON +
+       │                    selected aux files + filtered session variables + schema instruction
        │
-       ▼
-  PromptBuilder           – resolves |trigger.*| and |aux.*| tokens; assembles:
-       │                    system persona + config prompt + event JSON + schema
        ▼
   ProcessingDispatcher    – routes by ProcessingType:
-       ├──[AI]──▶  OpenAIService     – stateless chat completion in JSON-object mode
-       ├──[Script]▶ ScriptingService – Roslyn C# execution; Result → flat JSON
-       └──[None]──▶ (skipped)
-       │  raw JSON response / script result / empty
+       ├──[Ai]────▶  IOpenAIService / IClaudeService  – chat completion, JSON mode
+       ├──[Script]─▶ IScriptingService                – Roslyn C# execution; Result → JSON
+       └──[None]───▶ (skipped; RawAiResponse stays null)
+       │  {"Display": "...", "Announcement": "..."}
        ▼
-  ResponseParser          – extracts fields, applies |result.*| and |trigger.*| templates
-       │                    to DisplayFields and AnnounceFields; evaluates conditions
+  ResponseParser          – reads Display and Announcement from raw JSON
        │  AiResponse
        ▼
-  OutputDispatcher        – raises ResponseReceived, enqueues TTS, writes ResponseLog
-       ├──▶  UI response panel   (MainWindowViewModel)
-       ├──▶  TtsService          (background speech queue)
-       ├──▶  TrayIconService     (balloon notification if minimised)
-       └──▶  ResponseLog         (SQLite — every response persisted)
+  OutputDispatcher        – runs on global ActionQueue (priority-ordered FIFO):
+       ├──▶  UI response panel      (ResponseReceived event → MainWindowViewModel)
+       ├──▶  NotificationOverlay    (INotificationOverlayService.Show, if enabled)
+       ├──▶  TtsService             (SpeakAndWaitAsync — next action waits for speech)
+       └──▶  ResponseLog            (SQLite — every response persisted)
+
+Voice Input (parallel, independent)
+       │  Global hotkey (IGlobalHotkeyService)
+       ▼
+  VoiceInputService       – records audio → transcribes (Whisper/SAPI) → AI call
+       │                    routes same as pipeline: OpenAI or Claude by model prefix
+       ▼
+  OutputDispatcher        – same display/TTS/log path as pipeline responses
 ```
 
-Events that do not match any enabled configuration are discarded after the parser step — they never reach OpenAI and incur no cost.
+Events that do not match any enabled configuration are discarded after the parser step — they never reach any AI service and incur no cost.
 
 ---
 
-## Example Configurations
+## Event Configuration Fields
 
-### FSD Jump Analysis
+### Identity
 
-Fires when you jump to a new system. Asks the AI to summarise the arrival and note any threats.
-
-| Field | Value |
+| Field | Description |
 |---|---|
-| Title | Jump Analysis |
-| Triggering Events | `FSDJump` |
-| Prompt | `Summarise this FSD jump. Note the star class, notable bodies if mentioned, and any potential threats. System: |trigger.StarSystem|. Fuel remaining: |status.Fuel.FuelMain| tonnes.` |
-| Expected Results Schema | `{"star_class": "", "bodies_summary": "", "threat_level": "", "recommendation": ""}` |
-| Display Fields | `|result.star_class| · |result.threat_level|`, `|result.recommendation|` |
-| Announce Fields | `Jump complete. |result.star_class| star. |result.recommendation|` |
+| **Title** | Short name shown in the response panel header |
+| **Description** | Optional notes for your own reference |
+| **Category** | Optional grouping for the selection list filter |
+| **Enabled** | Master on/off switch for this pipeline |
 
-### Docking Notification (No AI)
+### Triggering
 
-Announces docking without making any AI call.
-
-| Field | Value |
+| Field | Description |
 |---|---|
-| Title | Docking |
-| Triggering Events | `Docked` |
-| Processing Type | `None` |
-| Announce Fields | `Docking confirmed at |trigger.StationName| in |trigger.StarSystem|.` |
+| **Triggering Event** | Single journal event type name (e.g. `FSDJump`, `Docked`) |
+| **Trigger Condition Script** | Optional Roslyn C# script that returns `bool`. Receives all globals. Pipeline skips entirely when this returns false. |
+| **Trigger Cooldown (ms)** | Minimum time between consecutive triggers for this config. 0 = no cooldown. |
 
-### High-Population System Filter
+### Processing
 
-Fires on jump only when the destination has a significant population.
-
-| Field | Value |
+| Field | Description |
 |---|---|
-| Triggering Events | `FSDJump` |
-| Trigger Condition | `|trigger.Population| > 1000000` |
-| Prompt | `This is a densely populated system. Assess political stability…` |
+| **Processing Type** | `AI` — routes to OpenAI/Claude. `Script` — runs a C# Roslyn script; the script populates `Result.Display` and `Result.Announcement`. `None` — skip AI and script entirely. |
+| **Prompt** | Instruction sent to the AI. Available when Processing Type is `AI`. |
+| **Aux Files** | Checkboxes to include Status, NavRoute, Market, Outfitting, Shipyard, ShipLocker, or ModulesInfo JSON in the AI prompt. |
+| **Session Keys** | Specific session variable keys to include in the AI prompt. |
+| **Process Script** | C# script run instead of the AI call. Must populate `Result`. Available when Processing Type is `Script`. |
+| **Model Override** | Use a specific OpenAI or Claude model for this pipeline only. Leave blank for the global default. Models starting with `claude-` route to Claude; all others to OpenAI. |
 
-### Scan with Secondary Context
+### Action
 
-Fires on `FSSAllBodiesFound` and waits 3 seconds to collect any `Scan` events that follow.
-
-| Field | Value |
+| Field | Description |
 |---|---|
-| Triggering Events | `FSSAllBodiesFound` |
-| Secondary Events | `Scan` |
-| Secondary Wait (ms) | `3000` |
-| Prompt | `Analyse the system scan results. The system contains the following bodies:` |
+| **Priority** | `Low \| Medium \| High \| Critical` — determines position in the action queue when multiple responses are waiting |
+| **Display Title** | Always fire display even when Display text is empty (shows the config title) |
+| **Announce Title** | Prepend the config title to the spoken text |
+| **Show Overlay Notification** | Show a notification in the floating overlay panel when this config fires |
+| **TTS Voice Mode** | `System Default` — use the globally configured voice. `Random` — pick a random available voice each time. `Specific` — always use the named voice. |
+| **TTS Voice Override** | Voice name when TTS Voice Mode is Specific |
+| **Rate Base / Variability** | Speech rate offset (%) and max random ± applied per announcement |
+| **Pitch Base / Variability** | Pitch offset (Hz) and max random ± applied per announcement |
+
+---
+
+## C# Scripting
+
+Scripts are compiled and executed by Roslyn (`Microsoft.CodeAnalysis.CSharp.Scripting`). Two types only:
+
+### Condition Scripts
+
+Used in **Trigger Condition Script**. Must return `bool`. When false the pipeline is skipped entirely.
+
+```csharp
+// Skip if jumping to Sol
+return Trigger?["StarSystem"]?.GetValue<string>() != "Sol";
+```
+
+### Process Scripts
+
+Used when **Processing Type = Script**. Void; populate `Result` as a side effect.
+
+```csharp
+var bodyCount = Trigger?["Count"]?.GetValue<int>() ?? 0;
+var systemName = Trigger?["StarSystem"]?.GetValue<string>() ?? "Unknown";
+Result.Announcement = $"Scan complete. {bodyCount} bodies found in {systemName}.";
+Result.Display = $"{systemName} — {bodyCount} bodies";
+```
+
+### Globals Available in All Scripts
+
+| Variable | Type | Description |
+|---|---|---|
+| `Trigger` | `JsonNode` | The journal event that fired |
+| `Status` | `JsonNode?` | Status.json — null if unavailable |
+| `NavRoute` | `JsonNode?` | NavRoute.json |
+| `Market` | `JsonNode?` | Market.json |
+| `Outfitting` | `JsonNode?` | Outfitting.json |
+| `Shipyard` | `JsonNode?` | Shipyard.json |
+| `ShipLocker` | `JsonNode?` | ShipLocker.json |
+| `ModulesInfo` | `JsonNode?` | ModulesInfo.json |
+| `Session` | `JsonNode?` | session.json — re-read on every access |
+| `Result` | `ScriptResult` | **Process scripts only** — populate Display and Announcement |
+
+### Session Write Methods (all scripts)
+
+```csharp
+SetSession("kill_count", JsonValue.Create(42));
+DeleteSession("kill_count");
+ClearSession();
+```
+
+### Global Script Library
+
+Define shared C# static classes in Settings → Scripts. Any pipeline script can opt in:
+
+```csharp
+using static MissionTracker;
+using static ShipUtils;
+
+var missionCount = GetActiveMissionCount(Session);
+Result.Announcement = $"You have {missionCount} active missions.";
+```
+
+`GlobalScriptInjector` prepends the source of each referenced class before compilation. Only classes actually referenced are injected.
+
+### Auto-Injected Namespaces
+
+`System` · `System.Collections.Generic` · `System.Linq` · `System.Text` · `System.Text.Json` · `System.Text.Json.Nodes`
+
+### Security Sandbox
+
+A syntax walker runs before every compilation and rejects: reflection APIs, `dynamic`, `unsafe`, `extern`, `DllImport`/`LibraryImport`, `Activator`, `AppDomain`, and `Assembly.Load*`. File system, network, process execution, and reflection access are each gated by a separate opt-in permission in Settings.
 
 ---
 
@@ -438,28 +415,32 @@ Fires on `FSSAllBodiesFound` and waits 3 seconds to collect any `Scan` events th
 EliteDangerousAI.sln
 ├── EDAI.Core/               Business logic, services, models, interfaces
 │   ├── Journal/             FileSystemWatcher, tail reader, parser, aux file reader
-│   ├── OpenAI/              OpenAI client, response parser
-│   ├── TTS/                 TTS service wrapper (System.Speech.Synthesis)
-│   ├── Pipeline/            Trigger matching, secondary collection, template engine,
-│   │                        condition evaluator, orchestrator, output dispatcher
+│   ├── OpenAI/              OpenAI client, Claude client, Whisper STT engine, response parser
+│   ├── TTS/                 CompositeTtsService, EdgeTtsService, TtsService (SAPI), VoiceCacheService
+│   ├── Pipeline/            Orchestrator, trigger matcher, prompt builder, output dispatcher,
+│   │                        action queue, config export, preset import service
+│   ├── Scripting/           ScriptingService, GlobalScriptInjector, ScriptCommentExtractor
 │   ├── Logging/             File logger provider, error service
 │   ├── Models/              Shared data models (EventConfigurationModel, SettingsModel, …)
 │   └── Interfaces/          All service contracts
 ├── EDAI.UI/                 WPF application
-│   ├── Controls/            HsvColorPicker, HelpIcon user controls
+│   ├── Controls/            CodeSnippetPanel, JsonTextBox, ScriptEditor, HsvColorPicker,
+│   │                        HelpIcon, EdaiTokenHighlighter, TokenCompletionProvider
 │   ├── Converters/          XAML value converters
-│   ├── Services/            NavigationService, TrayIconService
+│   ├── Services/            NavigationService, TrayIconService, GlobalHotkeyService,
+│   │                        VoiceInputService, NotificationOverlayService, DialogService
 │   ├── Validators/          Data annotation validators (JsonValidator)
 │   ├── ViewModels/          MVVM ViewModels (CommunityToolkit.Mvvm source generators)
-│   └── Views/               XAML windows (Main, Settings, Theme, EventConfig, Test, ScriptDesigner, …)
+│   └── Views/               XAML windows (Main, Settings, Theme, EventConfig, Test,
+│                            ScriptDesigner, NotificationOverlay, VoiceOverlay, History, …)
 ├── EDAI.Data/               EF Core + SQLite data layer
 │   ├── Entities/            EF Core entity classes
 │   ├── Repositories/        Repository pattern implementations
 │   └── Migrations/          EF Core migrations (auto-applied on startup)
 └── EDAI.Tests/              Unit tests (xUnit)
-    └──                      Journal parsing, trigger matching, condition evaluation,
-                             prompt building, template engine, OpenAI response parsing,
-                             scripting service validation and execution
+    └──                      Journal parsing, trigger matching, prompt building,
+                             response parsing, action queue, scripting validation
+                             and execution, TTS cache, config export
 ```
 
 ---
@@ -471,35 +452,42 @@ EliteDangerousAI.sln
 | Language | C# / .NET 10 |
 | UI | WPF + MVVM (CommunityToolkit.Mvvm source generators) |
 | UI Library | Material Design in XAML (MaterialDesignThemes 5.x) |
-| AI | OpenAI .NET SDK v2 |
+| AI — OpenAI | OpenAI .NET SDK v2 |
+| AI — Claude | Raw `HttpClient` against `api.anthropic.com` (no Anthropic SDK) |
+| Speech-to-Text | OpenAI Whisper API (online) · System.Speech (SAPI, offline) |
+| TTS — Neural | Edge Neural Voices via WebSocket (`HttpMessageInvoker` / `SocketsHttpHandler`) |
+| TTS — Offline | System.Speech.Synthesis (Windows SAPI, built-in) |
 | Scripting | Microsoft.CodeAnalysis.CSharp.Scripting (Roslyn) |
 | Script Editor | AvalonEdit |
-| TTS | System.Speech.Synthesis (Windows SAPI, built-in) |
 | Database | SQLite via EF Core 10 |
 | Secrets | Windows DPAPI (`ProtectedData.CurrentUser`) |
 | DI Container | Microsoft.Extensions.DependencyInjection |
 | Logging | Microsoft.Extensions.Logging → flat file (EDAI.log) |
-| JSONPath | RFC 9535 compliant library for template token resolution |
+| Packaging | Velopack (auto-update) |
 
 ---
 
 ## Data Files
 
-These files are created next to the application executable on first run:
+Created next to the application executable on first run:
 
-| File | Purpose |
+| File / Folder | Purpose |
 |---|---|
-| `EDAI.db` | SQLite database — settings, event configs, categories, session history, response logs |
+| `EDAI.db` | SQLite database — settings, event configs, categories, session history, response logs, code snippets, global scripts |
 | `EDAI.log` | Flat-file log — `[timestamp] [LEVEL] [source] message` |
-| `session.json` | Persistent key-value store written by scripts; read via `\|session.key\|` tokens; created on first write |
+| `session.json` | Persistent key-value store written by scripts; created on first write |
+| `voice_cache/` | Edge TTS mp3 files sharded into 2-char subdirs; keyed by SHA-256 of phrase + voice + prosody |
+| `Presets/` | Bundled preset `.edai.json` config files; scanned on each startup |
 
 ### Database Tables
 
 | Table | Contents |
 |---|---|
-| `Settings` | Singleton row: all application settings including API key (encrypted), theme, fonts, window position |
+| `Settings` | Singleton row: all application settings including API keys (encrypted), theme, fonts, window position, voice input settings |
 | `Categories` | User-defined categories for organising event configurations |
-| `EventConfigurations` | All pipeline configurations with every field |
+| `EventConfigurations` | All pipeline configurations including scripts, TTS settings, priority, and `PipelineId` for preset matching |
+| `GlobalScripts` | User-defined shared C# static classes |
+| `CodeSnippets` | Script code snippet library with categories and sort order |
 | `SessionHistory` | One record per play session (detected via `LoadGame` journal event) |
 | `ResponseLogs` | One record per AI response: full prompt sent, raw AI reply, formatted output |
 
@@ -507,10 +495,12 @@ These files are created next to the application executable on first run:
 
 ## Privacy
 
-- Your OpenAI API key is encrypted with Windows DPAPI (bound to your Windows user account) before being stored in `EDAI.db`. It is never written in plain text anywhere.
-- Journal event data is sent to OpenAI **only** for events you have explicitly configured. All other journal lines are parsed locally and immediately discarded.
-- Auxiliary game files (Status.json, Market.json, etc.) are read locally only — they are never transmitted anywhere except as part of an OpenAI prompt you have explicitly configured.
-- No telemetry, analytics, or external communication of any kind beyond the configured OpenAI API calls.
+- OpenAI and Anthropic Claude API keys are encrypted with Windows DPAPI (bound to your Windows user account) before being stored in `EDAI.db`. They are never written in plain text anywhere.
+- Journal event data is sent to OpenAI or Claude **only** for events you have explicitly configured. All other journal lines are parsed locally and immediately discarded.
+- Auxiliary game files (Status.json, Market.json, etc.) are read locally only — they are never transmitted anywhere except as part of an AI prompt you have explicitly configured.
+- Voice audio is sent to OpenAI Whisper for transcription if you use the Whisper STT engine. Use the SAPI engine in Settings if you prefer fully offline transcription.
+- Edge TTS audio is synthesised via Microsoft's cloud service. Synthesised audio is cached locally so each unique phrase is only sent once.
+- No telemetry, analytics, or external communication of any kind beyond the configured AI API calls and TTS synthesis.
 
 ---
 

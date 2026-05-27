@@ -6,6 +6,7 @@
         Title="History — Elite Dangerous AI"
         Width="700" Height="640"
         WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
         TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
         Background="{DynamicResource MaterialDesign.Brush.Background}"
         FontFamily="{materialDesign:MaterialDesignFont}">

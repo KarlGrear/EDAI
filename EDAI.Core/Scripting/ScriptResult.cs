@@ -11,6 +11,9 @@ public sealed class ScriptResult
     public string? Announcement { get; set; }
     public string? Display { get; set; }
 
+    /// <summary>Set by ScriptingService when the script throws at runtime. Not included in ToJson().</summary>
+    public string? Error { get; set; }
+
     private readonly Dictionary<string, string?> _fields = new(StringComparer.OrdinalIgnoreCase);
 
     public string? this[string key]

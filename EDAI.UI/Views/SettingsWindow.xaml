@@ -67,13 +67,28 @@
                         </DockPanel>
 
                         <!-- Reset window positions -->
-                        <DockPanel Margin="0,0,0,24">
+                        <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
                                                HelpText="Resets the saved size and position of the main window, Test Runner, and Script Designer to their defaults. Changes take effect the next time each window is opened." />
                             <Button Content="Reset All Window Positions"
                                     Command="{Binding ResetWindowPositionsCommand}"
                                     Style="{StaticResource MaterialDesignOutlinedButton}"
                                     HorizontalAlignment="Left" />
+                        </DockPanel>
+
+                        <!-- Log file actions -->
+                        <DockPanel Margin="0,0,0,24">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Clear Log File permanently deletes all content from EDAI.log. Open Log Folder opens the application folder in Explorer with EDAI.log selected." />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Clear Log File"
+                                        Command="{Binding ClearLogFileCommand}"
+                                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                                        Margin="0,0,8,0" />
+                                <Button Content="Open Log Folder"
+                                        Command="{Binding OpenLogFolderCommand}"
+                                        Style="{StaticResource MaterialDesignOutlinedButton}" />
+                            </StackPanel>
                         </DockPanel>
 
                         <!-- Journal -->

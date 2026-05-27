@@ -6,6 +6,7 @@
         Title="Event Configurations — Elite Dangerous AI"
         Width="1200" Height="620"
         WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
         TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
         Background="{DynamicResource MaterialDesign.Brush.Background}"
         FontFamily="{materialDesign:MaterialDesignFont}">

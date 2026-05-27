@@ -113,6 +113,8 @@ public sealed class OutputDispatcher : IOutputDispatcher
         }
 
         // ── 3. Persist response log ───────────────────────────────────────────
+        // Skip when: explicitly flagged (script error notifications) or synthetic config never saved to DB (voice AI).
+        if (context.SkipResponseLog || config.Id == 0) return;
         try
         {
             var session  = await _sessionRepo.GetCurrentSessionAsync().ConfigureAwait(false);

@@ -38,7 +38,7 @@ public partial class EventConfigEditWindow : Window
         {
             var designerVm = new ScriptDesignerViewModel(
                 _scriptingService, _sessionService, _globalScriptRepo, _eventConfigRepo);
-            var snippetsVm = new CodeSnippetsViewModel(_codeSnippetRepo, _globalScriptRepo);
+            var snippetsVm = new CodeSnippetsViewModel(_codeSnippetRepo);
             designerVm.Setup(isProcessScript, existingScript, testTriggerJson);
 
             // Apply button updates the parent form live without closing the designer

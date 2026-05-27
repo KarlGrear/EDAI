@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:materialDesign="clr-namespace:MaterialDesignThemes.Wpf;assembly=MaterialDesignThemes.Wpf"
         Title="About — Elite Dangerous AI"
-        Width="440" Height="360"
+        Width="440" Height="380"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
@@ -60,20 +60,25 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="Author"
                                Opacity="0.55" FontSize="12" Margin="0,0,16,8" />
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Karl Grear" FontSize="12" Margin="0,0,0,8" />
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="CMDR Casslane" FontSize="12" Margin="0,0,0,8" />
 
-                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Platform"
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Version"
                                Opacity="0.55" FontSize="12" Margin="0,0,16,8" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Text=".NET 10 · WPF · Material Design"
+                    <TextBlock Grid.Row="1" Grid.Column="1" x:Name="VersionText" FontSize="12" Margin="0,0,0,8" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Platform"
+                               Opacity="0.55" FontSize="12" Margin="0,0,16,8" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Text=".NET 10 · WPF · Material Design"
                                FontSize="12" Margin="0,0,0,8" />
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Text="AI"
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="AI"
                                Opacity="0.55" FontSize="12" Margin="0,0,16,0" />
-                    <TextBlock Grid.Row="2" Grid.Column="1" Text="OpenAI API" FontSize="12" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Text="OpenAI API · Anthropic Claude" FontSize="12" />
                 </Grid>
 
                 <TextBlock Text="Inspired by Elite Dangerous and the commanders who fly her."

@@ -6,6 +6,7 @@
         xmlns:controls="clr-namespace:EDAI.UI.Controls"
         Title="Test — Elite Dangerous AI"
         Width="900" Height="680"
+        ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterOwner"
         TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
         Background="{DynamicResource MaterialDesign.Brush.Background}"

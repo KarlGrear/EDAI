@@ -104,6 +104,18 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         return Task.CompletedTask;
     }
 
+    public async Task RunDirectAsync(
+        ParsedJournalEvent journalEvent,
+        EventConfigurationModel config,
+        CancellationToken cancellationToken = default)
+    {
+        EventReceived?.Invoke(this, journalEvent);
+
+        if (IsCooldownActive(journalEvent.EventType, config)) return;
+
+        await RunAsync(config, journalEvent).ConfigureAwait(false);
+    }
+
     private async Task RunAsync(EventConfigurationModel config, ParsedJournalEvent triggeringEvent)
     {
         _logger.LogInformation("Pipeline: {Config} triggered by {Event} (cooldown={CooldownMs}ms)",
@@ -114,9 +126,17 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
             if (!string.IsNullOrWhiteSpace(config.TriggerConditionScript))
             {
                 var globals = BuildScriptGlobals(triggeringEvent);
-                var triggerPassed = await _scriptingService
+                var (triggerPassed, conditionError) = await _scriptingService
                     .EvaluateConditionAsync(config.TriggerConditionScript, globals, CancellationToken.None)
                     .ConfigureAwait(false);
+
+                if (conditionError != null)
+                {
+                    _logger.LogWarning("Pipeline: {Config} condition script error: {Error}", config.Title, conditionError);
+                    await DispatchScriptErrorAsync(config, triggeringEvent,
+                        $"Condition script error — {config.Title}\n{conditionError}").ConfigureAwait(false);
+                    return;
+                }
 
                 if (!triggerPassed)
                 {
@@ -147,6 +167,13 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
                     var scriptResult = await _scriptingService
                         .RunProcessScriptAsync(config.ProcessScript, scriptGlobals, CancellationToken.None)
                         .ConfigureAwait(false);
+                    if (scriptResult.Error != null)
+                    {
+                        _logger.LogWarning("Pipeline: {Config} process script error: {Error}", config.Title, scriptResult.Error);
+                        await DispatchScriptErrorAsync(config, triggeringEvent,
+                            $"Process script error — {config.Title}\n{scriptResult.Error}").ConfigureAwait(false);
+                        return;
+                    }
                     context.RawAiResponse = scriptResult.ToJson();
                     break;
 
@@ -165,6 +192,21 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
             _errorService.ReportMinor(nameof(PipelineOrchestrator),
                 $"Pipeline run failed for '{config.Title}': {ex.Message}", ex);
         }
+    }
+
+    private Task DispatchScriptErrorAsync(
+        EventConfigurationModel config,
+        ParsedJournalEvent triggeringEvent,
+        string message)
+    {
+        var context = new PipelineContext
+        {
+            Config           = config,
+            TriggeringEvent  = triggeringEvent,
+            ParsedResponse   = new AiResponse { DisplayedOutput = message },
+            SkipResponseLog  = true,
+        };
+        return _outputDispatcher.DispatchAsync(context, CancellationToken.None);
     }
 
     private async Task<string> SendAiAsync(string prompt, string? modelOverride)

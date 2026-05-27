@@ -82,9 +82,7 @@ public sealed class NotificationOverlayService : INotificationOverlayService
             _viewModel.FadeDurationMs = settings.NotificationFadeDuration;
             _viewModel.OverlayOpacity = settings.NotificationOpacity;
 
-            if (!_window.IsVisible)
-                PositionWindow(_window, settings);
-
+            // Add item first so UpdateLayout measures the real content height.
             _viewModel.Add(
                 title,
                 body,
@@ -94,6 +92,11 @@ public sealed class NotificationOverlayService : INotificationOverlayService
 
             if (!_window.IsVisible)
             {
+                // Force a layout pass before positioning so ActualHeight reflects the
+                // new item. Without this, the window snaps to the wrong position on
+                // first show (ActualHeight=0) or after being hidden (stale height).
+                _window.UpdateLayout();
+                PositionWindow(_window, settings);
                 _logger.LogInformation("[NotificationOverlay] Showing window at Left={Left} Top={Top}",
                     _window.Left, _window.Top);
                 _window.Show();
@@ -111,8 +114,6 @@ public sealed class NotificationOverlayService : INotificationOverlayService
                 if (_viewModel == null || _window == null) return;
                 _viewModel.FadeDurationMs = settings.NotificationFadeDuration;
                 _viewModel.OverlayOpacity = settings.NotificationOpacity;
-                if (!_window.IsVisible)
-                    PositionWindow(_window, settings);
                 _viewModel.Add(
                     "EDAI Notification Preview",
                     "Drag this overlay to reposition it. Your position will be saved.",
@@ -120,7 +121,11 @@ public sealed class NotificationOverlayService : INotificationOverlayService
                     300_000, // 5-minute preview duration
                     5);
                 if (!_window.IsVisible)
+                {
+                    _window.UpdateLayout();
+                    PositionWindow(_window, settings);
                     _window.Show();
+                }
             });
         }
         catch (Exception ex)
@@ -157,33 +162,35 @@ public sealed class NotificationOverlayService : INotificationOverlayService
     {
         double anchorRight, anchorBottom;
 
-        var workArea = GetWorkArea(settings.NotificationScreen);
-
         if (settings.NotificationOverlayLeft.HasValue && settings.NotificationOverlayTop.HasValue)
         {
             anchorRight  = settings.NotificationOverlayLeft.Value;
             anchorBottom = settings.NotificationOverlayTop.Value;
 
-            // Validate: the top-left corner of the window must land somewhere on screen.
-            // Use a conservative estimated size (380 wide, 60 tall) for the check.
+            // Validate against the virtual desktop (all monitors combined) — same approach
+            // used by every other window in the app. Checking against a single screen
+            // was rejecting valid positions on any monitor other than NotificationScreen.
             double estimatedLeft = anchorRight  - 380;
             double estimatedTop  = anchorBottom - 60;
-            bool onScreen = estimatedLeft < workArea.Right  - 20
-                         && estimatedTop  < workArea.Bottom - 20
-                         && anchorRight   > workArea.Left   + 20
-                         && anchorBottom  > workArea.Top    + 20;
+            double vLeft   = SystemParameters.VirtualScreenLeft;
+            double vTop    = SystemParameters.VirtualScreenTop;
+            double vRight  = vLeft + SystemParameters.VirtualScreenWidth;
+            double vBottom = vTop  + SystemParameters.VirtualScreenHeight;
+            double xVisible = Math.Min(anchorRight,  vRight)  - Math.Max(estimatedLeft, vLeft);
+            double yVisible = Math.Min(anchorBottom, vBottom) - Math.Max(estimatedTop,  vTop);
+            bool onScreen = xVisible >= 20 && yVisible >= 20;
 
             if (!onScreen)
             {
-                // Corrupted saved position — fall back to default.
-                anchorRight  = workArea.Right  - 20;
-                anchorBottom = workArea.Bottom - 20;
+                // Saved position is completely off all monitors — reset to default.
+                anchorRight  = vRight  - 20;
+                anchorBottom = vBottom - 20;
             }
         }
         else
         {
             // Default first-run: lower-right of the primary monitor's working area.
-            var primary   = GetPrimaryWorkArea();
+            var primary  = GetPrimaryWorkArea();
             anchorRight  = primary.Right  - 20;
             anchorBottom = primary.Bottom - 20;
         }
@@ -199,27 +206,5 @@ public sealed class NotificationOverlayService : INotificationOverlayService
             : 1.0;
         var wa = primary.WorkingArea;
         return new Rect(wa.Left * scale, wa.Top * scale, wa.Width * scale, wa.Height * scale);
-    }
-
-    private static Rect GetWorkArea(int screenIndex)
-    {
-        var screens = System.Windows.Forms.Screen.AllScreens;
-        var screen  = screenIndex >= 0 && screenIndex < screens.Length
-            ? screens[screenIndex]
-            : System.Windows.Forms.Screen.PrimaryScreen!;
-
-        // Derive the physical→WPF DIP scale from the primary screen, which
-        // matches WPF's SystemParameters.PrimaryScreenWidth exactly.
-        var primary = System.Windows.Forms.Screen.PrimaryScreen!;
-        double scale = primary.Bounds.Width > 0
-            ? SystemParameters.PrimaryScreenWidth / primary.Bounds.Width
-            : 1.0;
-
-        var wa = screen.WorkingArea;
-        return new Rect(
-            wa.Left   * scale,
-            wa.Top    * scale,
-            wa.Width  * scale,
-            wa.Height * scale);
     }
 }

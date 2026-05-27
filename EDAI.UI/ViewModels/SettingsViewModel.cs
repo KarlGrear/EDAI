@@ -1,9 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Journal;
+using EDAI.Core.Logging;
 using EDAI.Core.Models;
 using EDAI.Core.Scripting;
 using EDAI.Core.TTS;
@@ -29,7 +32,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IScriptingService _scriptingService;
     private readonly ISessionService _sessionService;
     private readonly IVoiceInputService _voiceInput;
+    private readonly FileLoggerProvider _fileLogger;
     private readonly ILogger<SettingsViewModel> _logger;
+
+    private static readonly string _logPath = Path.Combine(AppContext.BaseDirectory, "EDAI.log");
 
     public Func<string, string, bool>? ShowConfirmation { get; set; }
     public Action? OpenThemeRequested { get; set; }
@@ -200,6 +206,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         IScriptingService scriptingService,
         ISessionService sessionService,
         IVoiceInputService voiceInput,
+        FileLoggerProvider fileLogger,
         ILogger<SettingsViewModel> logger)
     {
         _repo             = repo;
@@ -210,6 +217,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _scriptingService = scriptingService;
         _sessionService   = sessionService;
         _voiceInput       = voiceInput;
+        _fileLogger       = fileLogger;
         _logger           = logger;
     }
 
@@ -559,6 +567,27 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _sessionService.Clear();
         _logger.LogInformation("Session cleared.");
+    }
+
+    [RelayCommand]
+    private void ClearLogFile()
+    {
+        var confirmed = ShowConfirmation?.Invoke(
+            "This will permanently delete all content from EDAI.log. Continue?",
+            "Clear Log File") ?? false;
+        if (!confirmed) return;
+
+        _fileLogger.Clear();
+        _logger.LogInformation("Log file cleared.");
+    }
+
+    [RelayCommand]
+    private void OpenLogFolder()
+    {
+        if (File.Exists(_logPath))
+            Process.Start("explorer.exe", $"/select,\"{_logPath}\"");
+        else
+            Process.Start("explorer.exe", Path.GetDirectoryName(_logPath)!);
     }
 
     [RelayCommand]

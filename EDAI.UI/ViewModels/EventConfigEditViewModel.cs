@@ -120,10 +120,12 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
     public bool IsSpecificVoice           => TtsVoiceMode == TtsVoiceMode.Specific;
 
     public string ProcessScriptSummary =>
-        ScriptCommentExtractor.ExtractLeadingComment(ProcessScript) ?? "No script defined";
+        string.IsNullOrWhiteSpace(ProcessScript) ? "No script defined" :
+        ScriptCommentExtractor.ExtractLeadingComment(ProcessScript) ?? "A script with no description has been defined";
 
     public string TriggerConditionScriptSummary =>
-        ScriptCommentExtractor.ExtractLeadingComment(TriggerConditionScript) ?? "No script defined";
+        string.IsNullOrWhiteSpace(TriggerConditionScript) ? "No script defined" :
+        ScriptCommentExtractor.ExtractLeadingComment(TriggerConditionScript) ?? "A script with no description has been defined";
 
     /// <summary>
     /// Wired by the view code-behind to open the script designer dialog.

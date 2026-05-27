@@ -139,8 +139,16 @@ namespace EDAI.Data.Migrations
                     b.Property<double>("EdgeTtsPitch").HasColumnType("REAL");
                     b.Property<double>("EdgeTtsRate").HasColumnType("REAL");
                     b.Property<string>("EdgeTtsVoice").HasColumnType("TEXT");
+                    b.Property<double>("EventConfigSelectionWindowHeight").HasDefaultValue(700.0).HasColumnType("REAL");
+                    b.Property<double?>("EventConfigSelectionWindowLeft").HasColumnType("REAL");
+                    b.Property<double?>("EventConfigSelectionWindowTop").HasColumnType("REAL");
+                    b.Property<double>("EventConfigSelectionWindowWidth").HasDefaultValue(860.0).HasColumnType("REAL");
                     b.Property<string>("FontFamily").HasColumnType("TEXT");
                     b.Property<double>("FontSize").HasColumnType("REAL");
+                    b.Property<double>("HistoryWindowHeight").HasDefaultValue(640.0).HasColumnType("REAL");
+                    b.Property<double?>("HistoryWindowLeft").HasColumnType("REAL");
+                    b.Property<double?>("HistoryWindowTop").HasColumnType("REAL");
+                    b.Property<double>("HistoryWindowWidth").HasDefaultValue(700.0).HasColumnType("REAL");
                     b.Property<bool>("IsMaximized").HasColumnType("INTEGER");
                     b.Property<string>("JournalPath").HasColumnType("TEXT");
                     b.Property<bool>("MinimizeToTray").HasColumnType("INTEGER");
@@ -177,6 +185,10 @@ namespace EDAI.Data.Migrations
                     b.Property<bool>("ScriptingAllowNetwork").HasColumnType("INTEGER");
                     b.Property<bool>("ScriptingAllowProcessExecution").HasColumnType("INTEGER");
                     b.Property<bool>("ScriptingAllowReflection").HasColumnType("INTEGER");
+                    b.Property<double>("SettingsWindowHeight").HasDefaultValue(840.0).HasColumnType("REAL");
+                    b.Property<double?>("SettingsWindowLeft").HasColumnType("REAL");
+                    b.Property<double?>("SettingsWindowTop").HasColumnType("REAL");
+                    b.Property<double>("SettingsWindowWidth").HasDefaultValue(960.0).HasColumnType("REAL");
                     b.Property<bool>("ShowSplashScreen").HasColumnType("INTEGER");
                     b.Property<string>("SyntaxBracketMatch").HasColumnType("TEXT");
                     b.Property<string>("SyntaxComment").HasColumnType("TEXT");
@@ -198,6 +210,10 @@ namespace EDAI.Data.Migrations
                     b.Property<double?>("TestWindowTop").HasColumnType("REAL");
                     b.Property<double>("TestWindowWidth").HasColumnType("REAL");
                     b.Property<string>("Theme").IsRequired().HasColumnType("TEXT");
+                    b.Property<double>("ThemeWindowHeight").HasDefaultValue(700.0).HasColumnType("REAL");
+                    b.Property<double?>("ThemeWindowLeft").HasColumnType("REAL");
+                    b.Property<double?>("ThemeWindowTop").HasColumnType("REAL");
+                    b.Property<double>("ThemeWindowWidth").HasDefaultValue(900.0).HasColumnType("REAL");
                     b.Property<string>("ToolbarBackground").HasColumnType("TEXT");
                     b.Property<string>("ToolbarForeground").HasColumnType("TEXT");
                     b.Property<bool>("TrayNotificationsEnabled").HasColumnType("INTEGER");

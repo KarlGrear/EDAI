@@ -8,8 +8,12 @@ public interface IScriptingService
     /// <summary>Static syntax + security check. Returns violation messages; empty means safe to compile.</summary>
     IReadOnlyList<string> ValidateScript(string script);
 
-    /// <summary>Compiles and runs a condition script. Returns true if the condition passes.</summary>
-    Task<bool> EvaluateConditionAsync(string script, ScriptGlobals globals, CancellationToken ct = default);
+    /// <summary>
+    /// Compiles and runs a condition script.
+    /// Returns (true, null) if the condition passes, (false, null) if it returns false,
+    /// or (false, errorMessage) if the script throws at runtime or fails to compile.
+    /// </summary>
+    Task<(bool Passed, string? Error)> EvaluateConditionAsync(string script, ScriptGlobals globals, CancellationToken ct = default);
 
     /// <summary>Compiles and runs a process script. Returns the populated ScriptResult.</summary>
     Task<ScriptResult> RunProcessScriptAsync(string script, ScriptGlobals globals, CancellationToken ct = default);
@@ -23,9 +27,11 @@ public interface IScriptingService
     /// <summary>
     /// Compiles and runs a script for the designer test runner.
     /// Returns the result JSON (process) or "true"/"false" (condition).
-    /// Propagates compilation and runtime errors instead of swallowing them.
+    /// When <paramref name="injectGlobals"/> is provided it overrides the service's internal
+    /// enabled-globals list so the test can use all globals regardless of enabled status.
     /// </summary>
-    Task<string> RunForTestAsync(string script, bool isProcessScript, ScriptGlobals globals, CancellationToken ct = default);
+    Task<string> RunForTestAsync(string script, bool isProcessScript, ScriptGlobals globals,
+        IReadOnlyList<GlobalScriptModel>? injectGlobals = null, CancellationToken ct = default);
 
     /// <summary>
     /// Compiles the global class source and evaluates testExpression in that context.

@@ -7,12 +7,12 @@ namespace EDAI.Core.Scripting;
 public static class GlobalScriptInjector
 {
     private static readonly Regex UsingStaticRe = new(
-        @"^[ \t]*using\s+static\s+(\w+)\s*;[ \t]*$",
+        @"^[ \t]*using\s+static\s+(\w+)\s*;[ \t]*\r?$",
         RegexOptions.Compiled | RegexOptions.Multiline);
 
-    // Prepend the source of every enabled global script referenced by `using static X;`
-    // in the event script, in the order those directives appear.
-    // The using static directives remain in the script so Roslyn resolves them.
+    // Assemble: inject class bodies for every `using static X;` directive that references a known
+    // global, and move those directives to the very top so they precede all type declarations.
+    // Roslyn requires using clauses before any other namespace-level elements (CS1529).
     public static string Assemble(string script, IReadOnlyList<GlobalScriptModel> enabledGlobals)
     {
         if (string.IsNullOrWhiteSpace(script) || enabledGlobals.Count == 0)
@@ -31,13 +31,25 @@ public static class GlobalScriptInjector
 
         if (injected.Count == 0) return script;
 
+        // Strip the matched using static lines from the original script so they don't
+        // appear a second time after the class bodies.
+        var injectedNames = new HashSet<string>(injected.Select(g => g.Name), StringComparer.Ordinal);
+        var strippedScript = UsingStaticRe.Replace(script, m =>
+            injectedNames.Contains(m.Groups[1].Value) ? "" : m.Value);
+
         var sb = new StringBuilder();
+        // 1. using static directives at the very top (before any type declarations)
+        foreach (var global in injected)
+            sb.AppendLine($"using static {global.Name};");
+        sb.AppendLine();
+        // 2. injected class bodies
         foreach (var global in injected)
         {
             sb.AppendLine(global.Script.TrimEnd());
             sb.AppendLine();
         }
-        sb.Append(script);
+        // 3. remainder of the original script
+        sb.Append(strippedScript);
         return sb.ToString();
     }
 

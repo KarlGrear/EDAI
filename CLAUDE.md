@@ -48,7 +48,7 @@ Use `EDAI.Button.Primary` (defined in `App.xaml`, `BasedOn MaterialDesignRaisedB
 `ShutdownMode = OnExplicitShutdown`; only `BeginShutdown()` exits. In `OnClosing`: cancel the close, `await SaveWindowStateAsync(...)`, then call `BeginShutdown()` — this re-enters `OnClosing` with `IsShuttingDown = true` which lets it through. **Shift+X always exits** regardless of MinimizeToTray.
 
 ### Tests
-`EDAI.Tests` uses xUnit. Test files mirror the source structure under matching subdirectories (`Journal/`, `Matching/`, `Models/`, `OpenAI/`, `Pipeline/`, `Scripting/`).
+`EDAI.Tests` uses xUnit. Test files mirror the source structure under matching subdirectories (`Journal/`, `Matching/`, `Models/`, `OpenAI/`, `Pipeline/`, `Scripting/`, `TTS/`).
 
 **After every code change — add, update, or remove tests as appropriate.** When a class is deleted, delete its test file. When a new class is added, add a corresponding test file. When behavior changes, update the relevant tests. Never leave tests exercising code that no longer exists.
 
@@ -71,6 +71,16 @@ Every new UI element — form controls, panels, borders, text, separators — **
 | `EDAI.Brush.ControlBackground` | Input control background (may be absent — remove key when not set) |
 | `EDAI.Brush.ControlBorder` | Input control border (default `#616161`) |
 | `EDAI.Brush.ControlHover` | Input control hover highlight (default `#909090`) |
+| `EDAI.Brush.NotificationBackground` | Overlay notification panel background |
+| `EDAI.Brush.NotificationTitle` | Overlay notification title text |
+| `EDAI.Brush.NotificationBody` | Overlay notification body text |
+| `EDAI.Brush.NotificationBorder` | Overlay notification border |
+| `EDAI.Brush.NotificationAccentLow` | Priority accent — Low (green) |
+| `EDAI.Brush.NotificationAccentMedium` | Priority accent — Medium (blue) |
+| `EDAI.Brush.NotificationAccentHigh` | Priority accent — High (orange) |
+| `EDAI.Brush.NotificationAccentCritical` | Priority accent — Critical (red) |
+| `EDAI.Brush.VoiceOverlayListening` | Voice overlay indicator — listening state |
+| `EDAI.Brush.VoiceOverlayProcessing` | Voice overlay indicator — processing state |
 
 **Styles** (apply to controls in forms):
 
@@ -78,9 +88,11 @@ Every new UI element — form controls, panels, borders, text, separators — **
 |---|---|
 | `EDAI.Button.Primary` | All action buttons |
 | `EDAI.Form.TextBox` | Text inputs in forms |
+| `EDAI.Form.PasswordBox` | Password inputs in forms |
 | `EDAI.Form.ComboBox` | Dropdowns in forms |
 | `EDAI.Form.CheckBox` | Checkboxes in forms |
 | `ToolbarComboBoxStyle` | ComboBoxes embedded in toolbar areas |
+| `EDAI.Toolbar.Separator` | Vertical separator lines in toolbar areas |
 
 ### Rules for New UI
 - Use `Style="{StaticResource EDAI.Form.TextBox}"` (and equivalent) on all form controls — not inline properties.
@@ -93,7 +105,7 @@ Every new UI element — form controls, panels, borders, text, separators — **
 
 ## Architecture Conventions
 - ViewModels have zero WPF type references. Confirmation dialogs: `Func<string, string, bool>? ShowConfirmation` delegate, wired in code-behind to `MessageBox.Show`. Navigation from VMs: `Action? OpenXxxRequested` delegate, same pattern.
-- All service contracts in `EDAI.Core/Interfaces/`. All registrations in `App.xaml.cs BuildServiceProvider()`.
+- All service contracts in `EDAI.Core/Interfaces/`. All registrations in `App.xaml.cs BuildServiceProvider()`. Key registered services include repositories, pipeline services, TTS, scripting, `INotificationOverlayService`, `IVoiceInputService`, `IGlobalHotkeyService`, `IGlobalScriptRepository`, `IFileDialogService`, and all ViewModels/Windows.
 - `JournalPathOptions` mutable singleton: set `.Path` after `settingsRepo.GetAsync()` but **before** `watcher.StartAsync()`.
 - `ActionQueue` priority FIFO: all output ops (display, TTS, response log writes) go through it in order. Higher-priority actions (`AnnouncementPriority`: `Low`, `Medium`, `High`, `Critical`) pre-empt lower-priority ones. Priority is set per-config via `EventConfigurationModel.Priority`.
 - API keys encrypted with Windows DPAPI (`ProtectedData.CurrentUser`); decrypted in `SettingsRepository.ToModel()`. Both `OpenAiApiKey` and `ClaudeApiKey` are DPAPI-encrypted.
@@ -101,6 +113,9 @@ Every new UI element — form controls, panels, borders, text, separators — **
 
 ### AI Provider Routing
 `PipelineOrchestrator.SendAiAsync(prompt, modelOverride)` routes to `IClaudeService` or `IOpenAIService` based on the effective model string. Claude is used when the model name starts with `"claude-"` (case-insensitive). Both services are registered as singletons; only one is called per pipeline run. Per-config `ModelOverride` takes precedence over the app-default model from settings.
+
+### Voice Input
+`IVoiceInputService` (implemented by `VoiceInputService`) listens for a configurable global hotkey via `IGlobalHotkeyService`. On activation it records audio, transcribes via `WhisperSpeechEngine` (OpenAI Whisper API) or `SapiSpeechEngine` (offline SAPI), then runs the transcribed text through a standalone AI call using settings from `SettingsModel.Voice*` properties. State changes (`Idle → Listening → Transcribing → Thinking → Idle`) are surfaced via `IVoiceInputService.StateChanged` and drive `VoiceOverlayWindow` (a small always-on-top HUD). Push-to-talk mode is controlled by `VoicePttMode` (`Toggle | Hold`). Voice input is started/stopped by `App.xaml.cs` based on `SettingsModel.VoiceInputEnabled`.
 
 ### Custom Controls (`EDAI.UI/Controls/`)
 New reusable controls live here. Current controls:
@@ -155,9 +170,9 @@ Current converters:
 **`ResponseParser`** — parses any raw JSON (AI or script) into `AiResponse`. Reads `Display` → `DisplayedOutput` and `Announcement` → `AnnouncedOutput`. Ignores unknown fields.
 
 **`OutputDispatcher`** — final stage, runs on the global `ActionQueue` consumer (FIFO priority-ordered):
-1. **Display** — raises `ResponseReceived` event when `DisplayedOutput` is non-empty or `DisplayTitle` is set.
+1. **Display** — raises `ResponseReceived` event when `DisplayedOutput` is non-empty or `DisplayTitle` is set. `App.xaml.cs` handles this event and, when `ShowOverlayNotification` is true, calls `INotificationOverlayService.Show()`.
 2. **Announce** — calls `ApplyVoiceOverride` then `ITtsService.SpeakAndWaitAsync` when `AnnouncedOutput` is non-empty. Awaited — next action waits for speech to finish.
-3. **Persist** — writes a `ResponseLogModel` to SQLite (includes `SessionHistoryId` from `ISessionHistoryRepository.GetCurrentSessionAsync()`).
+3. **Persist** — writes a `ResponseLogModel` to SQLite (includes `SessionHistoryId` from `ISessionHistoryRepository.GetCurrentSessionAsync()`). Also calls `TrimToLimitAsync` to enforce `ResponseLogRetentionLimit`.
 
 No display/announce conditions exist — routing is determined entirely by whether the processor populated those fields.
 
@@ -200,7 +215,7 @@ Key properties on `EventConfigurationModel`:
 | `TriggerTimeoutMs` | `long` | Cooldown in milliseconds (0 = no cooldown) |
 | `DisplayTitle` | `bool` | Always fire display even with empty output |
 | `AnnounceTitle` | `bool` | Prepend config title to announced text |
-| `ShowTrayNotification` | `bool` | Show system tray notification |
+| `ShowOverlayNotification` | `bool` | Show notification overlay popup |
 | `PipelineId` | `Guid` | Stable cross-system identity used for preset import matching |
 | `LastModified` | `DateTime` | Compared against preset file to detect updates |
 | `TestTriggerJson` | `string?` | Saved test trigger JSON for the Script Designer |
@@ -311,6 +326,14 @@ public sealed class ScriptResult
 
 `ToJson()` produces `{"Display": "...", "Announcement": "..."}`. `ResponseParser` reads only `Display` and `Announcement`; custom indexed fields are present in the JSON but ignored by the parser.
 
+### Global Scripts
+
+User-defined C# static classes stored in the DB (`GlobalScriptModel`, managed via `IGlobalScriptRepository`). A script opts in to a global by adding `using static ClassName;` at the top. `GlobalScriptInjector.Assemble(script, enabledGlobals)` prepends the source of each referenced global class before the script is compiled, in the order the directives appear. The `using static` directives remain so Roslyn resolves member names. Only classes referenced by the current script are injected — unused globals are skipped.
+
+`GlobalScriptInjector.InsertUsingStatic(script, className)` inserts a new `using static` directive alphabetically after any leading comment block. `GlobalScriptInjector.ParseReferencedNames(script)` returns all class names referenced by `using static X;` in a script.
+
+`IScriptingService.UpdateGlobalScripts(globals)` replaces the active set; no cache clear is needed because cache keys include the assembled (globals-injected) source. `IScriptingService.RunGlobalTestAsync(classSource, testExpression)` compiles the global class and evaluates an expression against it — used by the Script Designer global test runner.
+
 ### ScriptCommentExtractor
 
 `ScriptCommentExtractor.ExtractLeadingComment(source)` — static utility that returns the plain text of the leading `//` line block or `/* */` block from a script, stripping comment syntax. Used by the UI to show a description preview without running the script.
@@ -323,7 +346,7 @@ public sealed class ScriptResult
 |---|---|
 | File System | `System.IO` |
 | Network | `System.Net.Http` |
-| Process Execution | `System.Diagnostics.Process` |
+| Process Execution | `System.Diagnostics` |
 | Reflection | `System.Reflection` + must pass syntax walker |
 
 ### Syntax Walker — Always Blocked

@@ -12,7 +12,8 @@ public sealed class FileLoggerProvider : ILoggerProvider
     public FileLoggerProvider(string filePath, LogLevel minLevel = LogLevel.Information)
     {
         _minLevel = minLevel;
-        var stream = new FileStream(filePath, FileMode.Append, FileAccess.Write, FileShare.Read);
+        var stream = new FileStream(filePath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read);
+        stream.Seek(0, SeekOrigin.End);
         _writer = new StreamWriter(stream, leaveOpen: false) { AutoFlush = true };
     }
 
@@ -47,6 +48,17 @@ public sealed class FileLoggerProvider : ILoggerProvider
         LogLevel.Critical    => "CRIT",
         _                    => "UNKN",
     };
+
+    public void Clear()
+    {
+        if (_disposed) return;
+        lock (_syncLock)
+        {
+            _writer.Flush();
+            _writer.BaseStream.SetLength(0);
+            _writer.BaseStream.Seek(0, SeekOrigin.Begin);
+        }
+    }
 
     public void Dispose()
     {

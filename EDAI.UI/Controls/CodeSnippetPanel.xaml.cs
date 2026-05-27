@@ -5,6 +5,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Highlighting;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using EDAI.UI.Services;
 using EDAI.UI.ViewModels;
 using EDAI.UI.Views;
@@ -70,6 +72,9 @@ public partial class CodeSnippetPanel : UserControl
     /// <summary>Fired when Save / Cancel / Delete is clicked, or selection changes — caller should hide the expanded overlay.</summary>
     public event EventHandler? EditorCollapseRequested;
 
+    /// <summary>Fired when Find/Replace is requested from the small editor — caller should expand and open the find bar.</summary>
+    public event EventHandler? EditorFindRequested;
+
     /// <summary>Exposes the small AvalonEdit instance so the window can get its position for overlay placement.</summary>
     public TextEditor SnippetEditorElement => SnippetEditor;
 
@@ -98,7 +103,6 @@ public partial class CodeSnippetPanel : UserControl
         SnippetList.DragLeave += OnSnippetListDragLeave;
 
         await vm.LoadAsync();
-        await vm.RefreshGlobalFunctionsAsync();
     }
 
     // ── Expansion events ─────────────────────────────────────────────────────
@@ -106,6 +110,33 @@ public partial class CodeSnippetPanel : UserControl
     private void OnSnippetEditorGotFocus(object sender, RoutedEventArgs e)
     {
         EditorExpansionRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnSnippetEditorKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            EditorExpansionRequested?.Invoke(this, EventArgs.Empty);
+            EditorFindRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void OnSnippetFormatCode(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var tree      = CSharpSyntaxTree.ParseText(SnippetEditor.Text);
+            var formatted = tree.GetRoot().NormalizeWhitespace().ToFullString();
+            SnippetEditor.Text = formatted;
+        }
+        catch { }
+    }
+
+    private void OnSnippetOpenFind(object sender, RoutedEventArgs e)
+    {
+        EditorExpansionRequested?.Invoke(this, EventArgs.Empty);
+        EditorFindRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnEditZoneButtonClick(object sender, RoutedEventArgs e)
@@ -139,31 +170,36 @@ public partial class CodeSnippetPanel : UserControl
         }
     }
 
-    // ── Unsaved changes prompt ───────────────────────────────────────────────
+    // ── Click to edit ─────────────────────────────────────────────────────────
 
     private async void OnSnippetListPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (_vm == null || !_vm.IsDirty) return;
+        if (_vm == null) return;
 
         var hitItem = GetItemFromMousePosition(SnippetList, e.GetPosition(SnippetList));
         if (hitItem?.DataContext is not CodeSnippetItemViewModel clickedSnippet) return;
-        if (clickedSnippet == _vm.SelectedSnippet) return;
 
-        e.Handled = true;
+        // Button descendants (pencil icon) handle themselves via their Command.
+        if (IsDescendantOfButton(e.OriginalSource as DependencyObject)) return;
 
-        string itemName = _vm.SelectedSnippet?.Name ?? "this snippet";
-        bool save = _vm.ConfirmSaveChanges?.Invoke(
-            $"You have unsaved changes to \"{itemName}\". Save them?") ?? false;
+        // Prompt to save unsaved changes before switching items.
+        if (_vm.IsDirty && clickedSnippet != _vm.SelectedSnippet)
+        {
+            e.Handled = true;
 
-        if (save)
-            await _vm.SaveEditAsync();
-        else
-            _vm.CancelEdit();
+            string itemName = _vm.SelectedSnippet?.Name ?? "this snippet";
+            bool save = _vm.ConfirmSaveChanges?.Invoke(
+                $"You have unsaved changes to \"{itemName}\". Save them?") ?? false;
 
-        if (IsDescendantOfButton(e.OriginalSource as DependencyObject))
-            _vm.BeginEdit(clickedSnippet);
-        else
-            _vm.SelectedSnippet = clickedSnippet;
+            if (save)
+                await _vm.SaveEditAsync();
+            else
+                _vm.CancelEdit();
+        }
+
+        // Open the edit zone for any click on a row — single click is enough.
+        // Not marking Handled here so separator double-click toggle still fires.
+        _vm.BeginEdit(clickedSnippet);
     }
 
     private static bool IsDescendantOfButton(DependencyObject? element)
@@ -187,7 +223,7 @@ public partial class CodeSnippetPanel : UserControl
         if (item == null) return;
 
         var snippet = item.DataContext as CodeSnippetItemViewModel;
-        if (snippet == null || snippet.IsSystem) return;
+        if (snippet == null) return;
 
         _draggedItem = snippet;
         var dataObject = new WpfDataObject();

@@ -1,7 +1,12 @@
 global using Xunit;
 global using Moq;
+global using Microsoft.Data.Sqlite;
+global using Microsoft.EntityFrameworkCore;
 global using Microsoft.Extensions.Logging.Abstractions;
+global using System.IO;
 global using System.Text.Json.Nodes;
+global using EDAI.Data;
+global using EDAI.Data.Repositories;
 global using EDAI.Core.Interfaces;
 global using EDAI.Core.Journal;
 global using EDAI.Core.Models;

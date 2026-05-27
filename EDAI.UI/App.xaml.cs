@@ -132,6 +132,8 @@ public partial class App : Application
             ProcessExecution = settings.ScriptingAllowProcessExecution,
             Reflection       = settings.ScriptingAllowReflection,
         });
+        var globalScriptRepo = _services.GetRequiredService<IGlobalScriptRepository>();
+        scriptingService.UpdateGlobalScripts(await globalScriptRepo.GetEnabledAsync());
 
         var composite = _services.GetRequiredService<CompositeTtsService>();
         composite.ActiveProvider = settings.TtsProvider;
@@ -368,9 +370,11 @@ public partial class App : Application
         var sc = new ServiceCollection();
 
         var logPath = Path.Combine(AppContext.BaseDirectory, "EDAI.log");
+        var fileLoggerProvider = new FileLoggerProvider(logPath);
+        sc.AddSingleton(fileLoggerProvider);
         sc.AddLogging(b =>
         {
-            b.AddProvider(new FileLoggerProvider(logPath));
+            b.AddProvider(fileLoggerProvider);
             b.SetMinimumLevel(LogLevel.Information);
         });
 

@@ -8,7 +8,7 @@
         Width="960" Height="700"
         MinWidth="700" MinHeight="500"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="CanResize"
+        ResizeMode="CanResizeWithGrip"
         TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
         Background="{DynamicResource MaterialDesign.Brush.Background}"
         FontFamily="{materialDesign:MaterialDesignFont}">
@@ -52,7 +52,7 @@
 
                 <!-- Left: selector + global metadata -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Script:"
+                    <TextBlock Text="Functions:"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
                                Margin="0,0,6,0" />
@@ -77,17 +77,15 @@
                                    Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
                                    Margin="0,0,6,0" />
                         <TextBox Text="{Binding CurrentGlobalName, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource EDAI.Form.TextBox}"
+                                 Style="{StaticResource ToolbarTextBoxStyle}"
                                  Width="180"
-                                 Height="26"
-                                 VerticalContentAlignment="Center"
-                                 Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
                                  Margin="0,0,12,0"
                                  ToolTip="Class name used in using static directives" />
                         <CheckBox Content="Enabled"
                                   IsChecked="{Binding CurrentGlobalEnabled}"
                                   Style="{StaticResource EDAI.Form.CheckBox}"
                                   Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                                  BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
                                   VerticalAlignment="Center" />
                         <!-- Dirty indicator -->
                         <TextBlock Text=" *"
@@ -428,11 +426,92 @@
                 BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
                 BorderThickness="1"
                 Padding="4">
-            <avalonEdit:TextEditor x:Name="ExpandedSnippetEditor"
-                                   Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
-                                   Background="{DynamicResource MaterialDesign.Brush.Card.Background}"
-                                   FontFamily="Consolas,Courier New,monospace"
-                                   FontSize="11" />
+            <Grid>
+                <avalonEdit:TextEditor x:Name="ExpandedSnippetEditor"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
+                                       Background="{DynamicResource MaterialDesign.Brush.Card.Background}"
+                                       FontFamily="Consolas,Courier New,monospace"
+                                       FontSize="11"
+                                       KeyDown="OnExpandedSnippetKeyDown">
+                    <avalonEdit:TextEditor.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Format Code" Click="OnFormatExpandedSnippet" />
+                            <MenuItem Header="Find / Replace…" Click="OnOpenSnippetFindBar" InputGestureText="Ctrl+F" />
+                            <Separator />
+                            <MenuItem Header="Undo" Command="ApplicationCommands.Undo" />
+                            <MenuItem Header="Redo" Command="ApplicationCommands.Redo" />
+                            <Separator />
+                            <MenuItem Header="Cut" Command="ApplicationCommands.Cut" />
+                            <MenuItem Header="Copy" Command="ApplicationCommands.Copy" />
+                            <MenuItem Header="Paste" Command="ApplicationCommands.Paste" />
+                            <Separator />
+                            <MenuItem Header="Select All" Command="ApplicationCommands.SelectAll" />
+                        </ContextMenu>
+                    </avalonEdit:TextEditor.ContextMenu>
+                </avalonEdit:TextEditor>
+
+                <!-- Find/Replace bar for expanded snippet editor -->
+                <Border x:Name="SnippetFindBar"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Panel.ZIndex="1" Visibility="Collapsed"
+                        Width="460"
+                        Background="{DynamicResource MaterialDesign.Brush.Card.Background}"
+                        BorderBrush="{DynamicResource EDAI.Brush.ControlBorder}"
+                        BorderThickness="1" CornerRadius="4"
+                        Margin="8" Padding="12,10"
+                        TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}">
+                    <StackPanel>
+                        <DockPanel Height="36" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="✕" Click="OnCloseSnippetFindBar"
+                                    Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
+                                    ToolTip="Close (Esc)" Margin="6,0,0,0" />
+                            <Button DockPanel.Dock="Right" Content="▼" Click="OnSnippetFindNext"
+                                    Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
+                                    ToolTip="Next (Enter)" Margin="0,0,2,0" />
+                            <Button DockPanel.Dock="Right" Content="▲" Click="OnSnippetFindPrev"
+                                    Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
+                                    ToolTip="Previous (Shift+Enter)" Margin="0,0,2,0" />
+                            <TextBlock x:Name="SnippetMatchCount" DockPanel.Dock="Right"
+                                       VerticalAlignment="Center" FontSize="10" Opacity="0.6"
+                                       Margin="6,0,4,0" MinWidth="45" TextAlignment="Right"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
+                            <Button x:Name="SnippetToggleReplaceButton" DockPanel.Dock="Left"
+                                    Content="⊕" Click="OnSnippetToggleReplace"
+                                    Style="{StaticResource MaterialDesignIconButton}"
+                                    Width="34" Height="34" ToolTip="Toggle replace"
+                                    Margin="0,0,4,0" FontSize="20" />
+                            <CheckBox x:Name="SnippetCaseSensitiveCheck" DockPanel.Dock="Right"
+                                      Content="Aa" Margin="0,0,8,0" VerticalAlignment="Center"
+                                      FontSize="10" ToolTip="Case sensitive"
+                                      Checked="OnSnippetSearchOptionsChanged"
+                                      Unchecked="OnSnippetSearchOptionsChanged"
+                                      Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
+                            <TextBox x:Name="SnippetFindBox"
+                                     materialDesign:HintAssist.Hint="Find…"
+                                     Style="{StaticResource EDAI.Form.TextBox}"
+                                     FontSize="12" Height="32" VerticalContentAlignment="Center"
+                                     Padding="8,4"
+                                     TextChanged="OnSnippetFindTextChanged"
+                                     KeyDown="OnSnippetFindBoxKeyDown"
+                                     Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
+                        </DockPanel>
+                        <DockPanel x:Name="SnippetReplaceRow" Height="36" Visibility="Collapsed">
+                            <Button DockPanel.Dock="Right" Content="All" Click="OnSnippetReplaceAll"
+                                    Style="{StaticResource MaterialDesignFlatButton}"
+                                    Padding="8,0" Height="32" Margin="6,0,0,0" />
+                            <Button DockPanel.Dock="Right" Content="Replace" Click="OnSnippetReplace"
+                                    Style="{StaticResource MaterialDesignFlatButton}"
+                                    Padding="8,0" Height="32" Margin="0,0,2,0" />
+                            <TextBox x:Name="SnippetReplaceBox"
+                                     materialDesign:HintAssist.Hint="Replace with…"
+                                     Style="{StaticResource EDAI.Form.TextBox}"
+                                     FontSize="12" Height="32" VerticalContentAlignment="Center"
+                                     Padding="8,4"
+                                     Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Border>
     </Grid>
 </Window>

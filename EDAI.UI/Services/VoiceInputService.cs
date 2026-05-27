@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
@@ -31,6 +32,10 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
     private CancellationTokenSource? _maxTimeCts;
     private readonly object   _lock = new();
     private VoicePttMode      _pttMode;
+    private bool              _audioCuesEnabled;
+    private string?           _cachedMicDevice;
+    private int               _cachedMaxRecordingSeconds = 30;
+    private int               _cachedMinRecordingMs = 300;
 
     public event EventHandler<VoiceInputStateChangedEventArgs>? StateChanged;
 
@@ -73,26 +78,45 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
         if (!s.VoiceInputEnabled) return;
 
         _pttMode = s.VoicePttMode;
+        _audioCuesEnabled = s.VoiceAudioCuesEnabled;
+        _cachedMicDevice = s.VoiceMicrophoneDevice;
+        _cachedMaxRecordingSeconds = s.VoiceMaxRecordingSeconds;
+        _cachedMinRecordingMs = s.VoiceMinRecordingMs;
         var mods = (HotkeyModifiers)s.VoiceHotkeyModifiers;
         _hotkey.Register(mods, s.VoiceHotkeyKey);
     }
 
     private void OnHotkeyPressed(object? sender, EventArgs e)
     {
+        bool startingRecording = false;
         lock (_lock)
         {
             if (_pttMode == VoicePttMode.Hold)
             {
                 if (!_isRecording)
-                    _ = StartRecordingAsync();
+                {
+                    _isRecording = true;
+                    startingRecording = true;
+                }
             }
             else
             {
                 if (_isRecording)
                     StopRecording(submit: true);
                 else
-                    _ = StartRecordingAsync();
+                {
+                    _isRecording = true;
+                    startingRecording = true;
+                }
             }
+        }
+
+        if (startingRecording)
+        {
+            _tts.Stop();
+            RaiseStateChanged(VoiceInputState.Listening);
+            if (_audioCuesEnabled) _ = PlayToneAsync(880f, 120);
+            StartRecording();
         }
     }
 
@@ -106,40 +130,49 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
         }
     }
 
-    private async Task StartRecordingAsync()
+    private void StartRecording()
     {
-        var s = await _settings.GetAsync().ConfigureAwait(false);
-        if (!s.VoiceInputEnabled) return;
-
-        // Interrupt any active TTS so the user can record immediately
-        _tts.Stop();
+        int deviceNumber = ResolveDeviceNumber(_cachedMicDevice);
+        int maxMs = _cachedMaxRecordingSeconds * 1000;
+        bool started = false;
 
         lock (_lock)
         {
             _audioBuffer = [];
-            _isRecording = true;
 
-            int deviceNumber = ResolveDeviceNumber(s.VoiceMicrophoneDevice);
-            _waveIn = new WaveInEvent
+            try
             {
-                DeviceNumber  = deviceNumber,
-                WaveFormat    = new WaveFormat(16000, 16, 1),
-                BufferMilliseconds = 50,
-            };
-            _waveIn.DataAvailable    += OnDataAvailable;
-            _waveIn.RecordingStopped += OnRecordingStopped;
-            _waveIn.StartRecording();
+                _waveIn = new WaveInEvent
+                {
+                    DeviceNumber       = deviceNumber,
+                    WaveFormat         = new WaveFormat(16000, 16, 1),
+                    BufferMilliseconds = 50,
+                };
+                _waveIn.DataAvailable    += OnDataAvailable;
+                _waveIn.RecordingStopped += OnRecordingStopped;
+                _waveIn.StartRecording();
+                started = true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to open microphone for recording");
+                _isRecording = false;
+                _waveIn?.Dispose();
+                _waveIn = null;
+            }
 
-            // Auto-stop after max recording duration
-            _maxTimeCts = new CancellationTokenSource();
-            var maxMs = s.VoiceMaxRecordingSeconds * 1000;
-            _ = Task.Delay(maxMs, _maxTimeCts.Token).ContinueWith(t =>
+            if (started)
             {
-                if (!t.IsCanceled) StopRecording(submit: true);
-            });
+                _maxTimeCts = new CancellationTokenSource();
+                _ = Task.Delay(maxMs, _maxTimeCts.Token).ContinueWith(t =>
+                {
+                    if (!t.IsCanceled) StopRecording(submit: true);
+                });
+            }
         }
 
-        RaiseStateChanged(VoiceInputState.Listening);
+        if (!started)
+            RaiseStateChanged(VoiceInputState.Idle);
     }
 
     private void StopRecording(bool submit)
@@ -183,11 +216,13 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
 
     private async Task ProcessAudioAsync(byte[] audio)
     {
-        var s = await _settings.GetAsync().ConfigureAwait(false);
+        // Play stop cue immediately — no DB call needed, uses cached setting
+        if (_audioCuesEnabled)
+            await PlayToneAsync(440f, 100).ConfigureAwait(false);
 
         // Check minimum recording duration (too short = likely accidental press)
         int durationMs = (int)(audio.Length / (16000.0 * 2) * 1000); // 16kHz, 16-bit
-        if (durationMs < s.VoiceMinRecordingMs)
+        if (durationMs < _cachedMinRecordingMs)
         {
             _logger.LogDebug("Voice recording too short ({Ms}ms), discarding", durationMs);
             RaiseStateChanged(VoiceInputState.Idle);
@@ -210,6 +245,8 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
         _logger.LogInformation("Voice input transcribed: {Text}", text);
         RaiseStateChanged(VoiceInputState.Thinking);
 
+        // Load full settings here — only needed for the pipeline call
+        var s = await _settings.GetAsync().ConfigureAwait(false);
         try
         {
             await RunVoicePipelineAsync(text, s).ConfigureAwait(false);
@@ -254,7 +291,42 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
         var triggerJson = $"{{\"event\":\"VoiceInput\",\"query\":\"{safeText}\"}}";
         var triggerEvent = new ParsedJournalEvent("VoiceInput", triggerJson);
 
-        await _orchestrator.ProcessWithConfigAsync(triggerEvent, config).ConfigureAwait(false);
+        await _orchestrator.RunDirectAsync(triggerEvent, config).ConfigureAwait(false);
+    }
+
+    private static Task PlayToneAsync(float frequency, int durationMs, float amplitude = 0.25f)
+    {
+        return Task.Run(() =>
+        {
+            try
+            {
+                const int sampleRate = 44100;
+                int sampleCount = sampleRate * durationMs / 1000;
+                var buffer = new byte[sampleCount * 2];
+                int fadeLen = Math.Min(200, sampleCount / 4);
+
+                for (int i = 0; i < sampleCount; i++)
+                {
+                    float env = i < fadeLen ? (float)i / fadeLen
+                              : i > sampleCount - fadeLen ? (float)(sampleCount - i) / fadeLen
+                              : 1f;
+                    float sample = amplitude * env * (float)Math.Sin(2 * Math.PI * frequency * i / sampleRate);
+                    short value = (short)(sample * short.MaxValue);
+                    buffer[i * 2]     = (byte)(value & 0xFF);
+                    buffer[i * 2 + 1] = (byte)((value >> 8) & 0xFF);
+                }
+
+                using var ms = new MemoryStream(buffer);
+                using var provider = new RawSourceWaveStream(ms, new WaveFormat(sampleRate, 16, 1));
+                using var player = new WaveOutEvent();
+                var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                player.PlaybackStopped += (_, _) => tcs.TrySetResult(true);
+                player.Init(provider);
+                player.Play();
+                tcs.Task.Wait();
+            }
+            catch { /* audio cue failure is non-fatal */ }
+        });
     }
 
     private void RaiseStateChanged(VoiceInputState state)

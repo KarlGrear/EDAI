@@ -122,11 +122,12 @@ public sealed partial class ScriptDesignerViewModel : ObservableObject
     public async Task InitialiseAsync()
     {
         await LoadGlobalScriptOptionsAsync();
+        await RefreshGlobalScriptsInServiceAsync();
 
         if (!IsStandalone)
             SelectEventScript();
         else if (ScriptOptions.Count > 0)
-            await ActivateItemAsync(ScriptOptions[0]);
+            await ActivateItemAsync(ScriptOptions[0]); // ScratchPad always at [0]
 
         NotifyComputedProperties();
     }
@@ -431,9 +432,10 @@ public sealed partial class ScriptDesignerViewModel : ObservableObject
 
         try
         {
-            var globals = BuildTestGlobals();
-            var output  = await _scriptingService
-                .RunForTestAsync(ScriptText, IsProcessScript, globals)
+            var allGlobals = await _globalScriptRepo.GetAllAsync();
+            var globals    = BuildTestGlobals();
+            var output     = await _scriptingService
+                .RunForTestAsync(ScriptText, IsProcessScript, globals, allGlobals)
                 .ConfigureAwait(true);
             TestOutput    = output;
             HasTestOutput = true;
@@ -492,6 +494,8 @@ public sealed partial class ScriptDesignerViewModel : ObservableObject
         ScriptOptions.Clear();
         if (!IsStandalone)
             ScriptOptions.Add(ScriptSelectorItem.EventScript);
+        else
+            ScriptOptions.Add(ScriptSelectorItem.ScratchPad);
 
         foreach (var g in globals)
             ScriptOptions.Add(new ScriptSelectorItem(g.Name, g));

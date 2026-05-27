@@ -5,6 +5,7 @@ namespace EDAI.UI.ViewModels;
 public sealed class ScriptSelectorItem
 {
     public static readonly ScriptSelectorItem EventScript = new("Current Event Script", null);
+    public static readonly ScriptSelectorItem ScratchPad  = new("Script Editor", null);
 
     public string DisplayName { get; }
     public GlobalScriptModel? GlobalScript { get; }

@@ -55,7 +55,6 @@ public partial class NotificationOverlayWindow : Window
         var vm = (NotificationOverlayViewModel)DataContext;
         if (vm.Items.Count == 0)
             Hide();
-        else if (!IsVisible)
-            Show();
+        // Show() is called by NotificationOverlayService after layout and positioning.
     }
 }

@@ -24,63 +24,69 @@ public sealed class ScriptingServiceExecutionTests
     [Fact]
     public async Task EvaluateConditionAsync_ReturnTrue_ReturnsTrue()
     {
-        var result = await _service.EvaluateConditionAsync("return true;", MakeGlobals());
-        Assert.True(result);
+        var (passed, error) = await _service.EvaluateConditionAsync("return true;", MakeGlobals());
+        Assert.True(passed);
+        Assert.Null(error);
     }
 
     [Fact]
     public async Task EvaluateConditionAsync_ReturnFalse_ReturnsFalse()
     {
-        var result = await _service.EvaluateConditionAsync("return false;", MakeGlobals());
-        Assert.False(result);
+        var (passed, error) = await _service.EvaluateConditionAsync("return false;", MakeGlobals());
+        Assert.False(passed);
+        Assert.Null(error);
     }
 
     [Fact]
     public async Task EvaluateConditionAsync_ArithmeticComparison_ReturnsTrue()
     {
-        var result = await _service.EvaluateConditionAsync("return 2 + 2 == 4;", MakeGlobals());
-        Assert.True(result);
+        var (passed, _) = await _service.EvaluateConditionAsync("return 2 + 2 == 4;", MakeGlobals());
+        Assert.True(passed);
     }
 
     [Fact]
     public async Task EvaluateConditionAsync_EmptyScript_ReturnsTrue()
     {
-        var result = await _service.EvaluateConditionAsync("", MakeGlobals());
-        Assert.True(result);
+        var (passed, error) = await _service.EvaluateConditionAsync("", MakeGlobals());
+        Assert.True(passed);
+        Assert.Null(error);
     }
 
     [Fact]
     public async Task EvaluateConditionAsync_AccessTriggerEventField_ReturnsTrue()
     {
         var globals = MakeGlobals("""{"event":"FSDJump","StarSystem":"Sol"}""");
-        var result = await _service.EvaluateConditionAsync(
+        var (passed, _) = await _service.EvaluateConditionAsync(
             """return Trigger?["event"]?.ToString() == "FSDJump";""", globals);
-        Assert.True(result);
+        Assert.True(passed);
     }
 
     [Fact]
     public async Task EvaluateConditionAsync_AccessTriggerEventField_ReturnsFalse()
     {
         var globals = MakeGlobals("""{"event":"Docked"}""");
-        var result = await _service.EvaluateConditionAsync(
+        var (passed, error) = await _service.EvaluateConditionAsync(
             """return Trigger?["event"]?.ToString() == "FSDJump";""", globals);
-        Assert.False(result);
+        Assert.False(passed);
+        Assert.Null(error);
     }
 
     [Fact]
     public async Task EvaluateConditionAsync_NullTrigger_NullSafeReturnsTrue()
     {
         var globals = MakeGlobals(null);
-        var result = await _service.EvaluateConditionAsync("return Trigger == null;", globals);
-        Assert.True(result);
+        var (passed, _) = await _service.EvaluateConditionAsync("return Trigger == null;", globals);
+        Assert.True(passed);
     }
 
     [Fact]
-    public async Task EvaluateConditionAsync_SecurityViolation_ReturnsFalse()
+    public async Task EvaluateConditionAsync_SecurityViolation_ReturnsFalseWithError()
     {
-        var result = await _service.EvaluateConditionAsync(
+        var (passed, error) = await _service.EvaluateConditionAsync(
             "var a = typeof(string).Assembly; return true;", MakeGlobals());
-        Assert.False(result);
+        Assert.False(passed);
+        Assert.NotNull(error);
+        Assert.Contains("Security violation", error);
     }
 
     [Fact]
@@ -88,18 +94,21 @@ public sealed class ScriptingServiceExecutionTests
     {
         var script = "return 1 == 1;";
         var globals = MakeGlobals();
-        var r1 = await _service.EvaluateConditionAsync(script, globals);
-        var r2 = await _service.EvaluateConditionAsync(script, globals);
+        var (r1, _) = await _service.EvaluateConditionAsync(script, globals);
+        var (r2, _) = await _service.EvaluateConditionAsync(script, globals);
         Assert.True(r1);
         Assert.True(r2);
     }
 
     [Fact]
-    public async Task EvaluateConditionAsync_RuntimeException_ReturnsFalse()
+    public async Task EvaluateConditionAsync_RuntimeException_ReturnsFalseWithError()
     {
-        var result = await _service.EvaluateConditionAsync(
+        var (passed, error) = await _service.EvaluateConditionAsync(
             "throw new Exception(\"boom\"); return true;", MakeGlobals());
-        Assert.False(result);
+        Assert.False(passed);
+        Assert.NotNull(error);
+        Assert.Contains("Exception", error);
+        Assert.Contains("boom", error);
     }
 
     // ── RunProcessScriptAsync ─────────────────────────────────────────────────
@@ -141,12 +150,14 @@ public sealed class ScriptingServiceExecutionTests
     }
 
     [Fact]
-    public async Task RunProcessScriptAsync_SecurityViolation_ReturnsEmptyResult()
+    public async Task RunProcessScriptAsync_SecurityViolation_SetsError()
     {
         var globals = MakeGlobals();
         var result = await _service.RunProcessScriptAsync(
             """var a = typeof(string).Assembly; Result.Announcement = "bad";""", globals);
         Assert.Null(result.Announcement);
+        Assert.NotNull(result.Error);
+        Assert.Contains("Security violation", result.Error);
     }
 
     [Fact]
@@ -162,12 +173,15 @@ public sealed class ScriptingServiceExecutionTests
     }
 
     [Fact]
-    public async Task RunProcessScriptAsync_RuntimeException_ReturnsEmptyResult()
+    public async Task RunProcessScriptAsync_RuntimeException_SetsError()
     {
         var globals = MakeGlobals();
         var result = await _service.RunProcessScriptAsync(
             "throw new Exception(\"boom\");", globals);
         Assert.Null(result.Announcement);
+        Assert.NotNull(result.Error);
+        Assert.Contains("Exception", result.Error);
+        Assert.Contains("boom", result.Error);
     }
 
     // ── RunForTestAsync ───────────────────────────────────────────────────────
@@ -210,6 +224,41 @@ public sealed class ScriptingServiceExecutionTests
     }
 
     [Fact]
+    public async Task RunForTestAsync_ProcessScript_RuntimeException_ReturnsErrorString()
+    {
+        var globals = MakeGlobals();
+        var result = await _service.RunForTestAsync(
+            "throw new System.InvalidOperationException(\"boom\");",
+            isProcessScript: true,
+            globals);
+        Assert.Contains("InvalidOperationException", result);
+        Assert.Contains("boom", result);
+    }
+
+    [Fact]
+    public async Task RunForTestAsync_ConditionScript_RuntimeException_ReturnsErrorString()
+    {
+        var globals = MakeGlobals();
+        var result = await _service.RunForTestAsync(
+            "throw new System.InvalidOperationException(\"boom\"); return true;",
+            isProcessScript: false,
+            globals);
+        Assert.Contains("InvalidOperationException", result);
+        Assert.Contains("boom", result);
+    }
+
+    [Fact]
+    public async Task RunForTestAsync_ProcessScript_NullDereference_ReturnsErrorString()
+    {
+        var globals = MakeGlobals();
+        var result = await _service.RunForTestAsync(
+            "string s = null; Result.Display = s.ToUpper();",
+            isProcessScript: true,
+            globals);
+        Assert.Contains("NullReferenceException", result);
+    }
+
+    [Fact]
     public async Task RunForTestAsync_EmptyConditionScript_ReturnsFalseString()
     {
         var globals = MakeGlobals();
@@ -223,5 +272,88 @@ public sealed class ScriptingServiceExecutionTests
         var globals = MakeGlobals();
         var result = await _service.RunForTestAsync("", isProcessScript: true, globals);
         Assert.Equal("{}", result);
+    }
+
+    // ── RunGlobalTestAsync ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task RunGlobalTestAsync_EmptyClassSource_ReturnsNoScriptMessage()
+    {
+        var result = await _service.RunGlobalTestAsync("", "1 + 1");
+        Assert.Equal("No script to run.", result);
+    }
+
+    [Fact]
+    public async Task RunGlobalTestAsync_EmptyTestExpression_ReturnsEnterExpressionMessage()
+    {
+        var result = await _service.RunGlobalTestAsync("public static class H { }", "");
+        Assert.Equal("Enter a test expression above.", result);
+    }
+
+    [Fact]
+    public async Task RunGlobalTestAsync_StringMethod_ReturnsResult()
+    {
+        var result = await _service.RunGlobalTestAsync(
+            "public static class H { public static string Join(string a, string b) => a + \" \" + b; }",
+            "H.Join(\"Hello\", \"World\")");
+        Assert.Equal("Hello World", result);
+    }
+
+    [Fact]
+    public async Task RunGlobalTestAsync_SecurityViolation_ThrowsInvalidOperationException()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.RunGlobalTestAsync(
+                "public static class H { public static string Bad() => typeof(string).Assembly.FullName!; }",
+                "H.Bad()"));
+    }
+
+    [Fact]
+    public async Task RunGlobalTestAsync_NullExpressionResult_ReturnsNullString()
+    {
+        var result = await _service.RunGlobalTestAsync(
+            "public static class H { public static string? Null() => null; }",
+            "H.Null()");
+        Assert.Equal("(null)", result);
+    }
+
+    [Fact]
+    public async Task RunGlobalTestAsync_RuntimeException_ReturnsErrorString()
+    {
+        var result = await _service.RunGlobalTestAsync(
+            "public static class H { public static string Boom() => throw new System.InvalidOperationException(\"crash\"); }",
+            "H.Boom()");
+        Assert.Contains("InvalidOperationException", result);
+        Assert.Contains("crash", result);
+    }
+
+    // ── UpdateGlobalScripts ───────────────────────────────────────────────────
+
+    [Fact]
+    public async Task UpdateGlobalScripts_NoMatchingUsingStatic_ScriptRunsNormally()
+    {
+        // Globals that are not referenced by `using static X;` are not injected.
+        // The script should still compile and run correctly.
+        var global = new GlobalScriptModel
+        {
+            Name   = "NotUsed",
+            Script = "public static class NotUsed { }",
+        };
+        _service.UpdateGlobalScripts([global]);
+
+        var globals = MakeGlobals();
+        var result  = await _service.RunProcessScriptAsync("Result.Announcement = \"ok\";", globals);
+        Assert.Equal("ok", result.Announcement);
+    }
+
+    [Fact]
+    public async Task UpdateGlobalScripts_EmptyList_DoesNotBreakScriptExecution()
+    {
+        _service.UpdateGlobalScripts([]);
+
+        var globals = MakeGlobals();
+        var result  = await _service.RunProcessScriptAsync(
+            """Result.Announcement = "still works";""", globals);
+        Assert.Equal("still works", result.Announcement);
     }
 }

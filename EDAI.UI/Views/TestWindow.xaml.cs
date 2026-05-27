@@ -16,7 +16,7 @@ public partial class TestWindow : Window
         _settingsRepo = settingsRepo;
         DataContext  = viewModel;
         InitializeComponent();
-        Loaded += OnLoaded;
+        SourceInitialized += OnSourceInitialized;
     }
 
     public async Task LoadAsync(int? configId = null)
@@ -24,9 +24,9 @@ public partial class TestWindow : Window
         await _viewModel.LoadAsync(configId);
     }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        var settings = await _settingsRepo.GetAsync();
+        var settings = Task.Run(() => _settingsRepo.GetAsync()).GetAwaiter().GetResult();
 
         Width  = settings.TestWindowWidth  > 0 ? settings.TestWindowWidth  : 900;
         Height = settings.TestWindowHeight > 0 ? settings.TestWindowHeight : 680;
@@ -56,28 +56,31 @@ public partial class TestWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        SavePositionAsync();
-    }
-
-    private async void SavePositionAsync()
-    {
-        var settings = await _settingsRepo.GetAsync();
-
+        double left, top, width, height;
         if (WindowState == WindowState.Normal)
         {
-            settings.TestWindowLeft   = Left;
-            settings.TestWindowTop    = Top;
-            settings.TestWindowWidth  = ActualWidth;
-            settings.TestWindowHeight = ActualHeight;
+            left   = Left;
+            top    = Top;
+            width  = ActualWidth;
+            height = ActualHeight;
         }
         else
         {
-            settings.TestWindowLeft   = RestoreBounds.Left;
-            settings.TestWindowTop    = RestoreBounds.Top;
-            settings.TestWindowWidth  = RestoreBounds.Width  > 0 ? RestoreBounds.Width  : ActualWidth;
-            settings.TestWindowHeight = RestoreBounds.Height > 0 ? RestoreBounds.Height : ActualHeight;
+            left   = RestoreBounds.Left;
+            top    = RestoreBounds.Top;
+            width  = RestoreBounds.Width  > 0 ? RestoreBounds.Width  : ActualWidth;
+            height = RestoreBounds.Height > 0 ? RestoreBounds.Height : ActualHeight;
         }
+        SavePositionAsync(left, top, width, height);
+    }
 
+    private async void SavePositionAsync(double left, double top, double width, double height)
+    {
+        var settings = await _settingsRepo.GetAsync();
+        settings.TestWindowLeft   = left;
+        settings.TestWindowTop    = top;
+        settings.TestWindowWidth  = width;
+        settings.TestWindowHeight = height;
         await _settingsRepo.SaveAsync(settings);
     }
 }

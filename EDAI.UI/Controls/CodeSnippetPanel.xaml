@@ -8,7 +8,7 @@
              Background="{DynamicResource MaterialDesign.Brush.Background}">
     <UserControl.Resources>
         <DataTemplate x:Key="SnippetTemplate">
-            <DockPanel Margin="0,0.5" Height="18">
+            <DockPanel Margin="0,0.5" Height="18" Background="Transparent">
                 <TextBlock x:Name="DragHandle"
                            Text="⋮"
                            Cursor="SizeAll"
@@ -16,15 +16,6 @@
                            VerticalAlignment="Center"
                            FontSize="12"
                            Opacity="0.4" />
-                <Button DockPanel.Dock="Right"
-                        Command="{Binding DataContext.BeginEditCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                        CommandParameter="{Binding}"
-                        Style="{StaticResource MaterialDesignIconButton}"
-                        Width="18" Height="18"
-                        Padding="0"
-                        ToolTip="Edit">
-                    <materialDesign:PackIcon Kind="Pencil" Width="12" Height="12" />
-                </Button>
                 <TextBlock Text="{Binding Name}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
@@ -51,15 +42,6 @@
                                VerticalAlignment="Center"
                                FontSize="12"
                                Opacity="0.4" />
-                    <Button DockPanel.Dock="Right"
-                            Command="{Binding DataContext.BeginEditCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                            CommandParameter="{Binding}"
-                            Style="{StaticResource MaterialDesignIconButton}"
-                            Width="18" Height="18"
-                            Padding="0"
-                            ToolTip="Edit">
-                        <materialDesign:PackIcon Kind="Pencil" Width="12" Height="12" />
-                    </Button>
                     <TextBlock Text="{Binding IsExpanded, Converter={StaticResource BoolToExpandArrow}}"
                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
                                FontSize="10"
@@ -99,7 +81,7 @@
         <!-- Code Snippets header -->
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="+ Sep"
+                <Button Content="+ Separator"
                         Command="{Binding AddSeparatorCommand}"
                         Style="{StaticResource MaterialDesignOutlinedButton}"
                         Padding="6,4"
@@ -146,7 +128,24 @@
                                            Background="{DynamicResource MaterialDesign.Brush.Background}"
                                            FontFamily="Consolas,Courier New,monospace"
                                            FontSize="11"
-                                           GotFocus="OnSnippetEditorGotFocus" />
+                                           GotFocus="OnSnippetEditorGotFocus"
+                                           KeyDown="OnSnippetEditorKeyDown">
+                        <avalonEdit:TextEditor.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Format Code" Click="OnSnippetFormatCode" />
+                                <MenuItem Header="Find / Replace…" Click="OnSnippetOpenFind" InputGestureText="Ctrl+F" />
+                                <Separator />
+                                <MenuItem Header="Undo" Command="ApplicationCommands.Undo" />
+                                <MenuItem Header="Redo" Command="ApplicationCommands.Redo" />
+                                <Separator />
+                                <MenuItem Header="Cut" Command="ApplicationCommands.Cut" />
+                                <MenuItem Header="Copy" Command="ApplicationCommands.Copy" />
+                                <MenuItem Header="Paste" Command="ApplicationCommands.Paste" />
+                                <Separator />
+                                <MenuItem Header="Select All" Command="ApplicationCommands.SelectAll" />
+                            </ContextMenu>
+                        </avalonEdit:TextEditor.ContextMenu>
+                    </avalonEdit:TextEditor>
                 </StackPanel>
 
                 <!-- Save / Cancel / Delete buttons -->

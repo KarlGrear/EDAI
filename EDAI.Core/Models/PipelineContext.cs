@@ -13,4 +13,7 @@ public sealed class PipelineContext
     public string? BuiltPrompt { get; set; }
     public string? RawAiResponse { get; set; }
     public AiResponse? ParsedResponse { get; set; }
+
+    /// <summary>When true, OutputDispatcher skips the response log write. Used for script error notifications.</summary>
+    public bool SkipResponseLog { get; init; }
 }

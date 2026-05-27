@@ -108,7 +108,7 @@
                                             Width="18" Height="18"
                                             CornerRadius="2"
                                             BorderThickness="2"
-                                            BorderBrush="{DynamicResource EDAI.Brush.ControlBorder}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
                                             Background="Transparent">
                                         <Path x:Name="CheckMark"
                                               Data="M 1,4 L 4,8 L 9,1"
@@ -164,6 +164,7 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
+                <Setter Property="BorderBrush" Value="{DynamicResource EDAI.Brush.ControlBorder}"/>
             </Style>
 
             <!--
@@ -339,6 +340,23 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!--
+                ToolbarTextBoxStyle
+                Plain TextBox for toolbar areas — transparent background, toolbar-coloured
+                text/caret/border. No MaterialDesign outline or floating label.
+            -->
+            <Style x:Key="ToolbarTextBoxStyle" TargetType="{x:Type TextBox}">
+                <Setter Property="Foreground"               Value="{DynamicResource EDAI.Brush.ToolbarForeground}"/>
+                <Setter Property="Background"               Value="Transparent"/>
+                <Setter Property="BorderBrush"              Value="{DynamicResource EDAI.Brush.ToolbarForeground}"/>
+                <Setter Property="BorderThickness"          Value="1"/>
+                <Setter Property="Padding"                  Value="6,3"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="CaretBrush"               Value="{DynamicResource EDAI.Brush.ToolbarForeground}"/>
+                <Setter Property="SelectionBrush"           Value="{DynamicResource EDAI.Brush.ToolbarForeground}"/>
+                <Setter Property="SelectionOpacity"         Value="0.3"/>
+            </Style>
+
             <!--
                 EDAI.Button.Primary — raised button that respects the user's
                 Button Color and Button Text theme settings.

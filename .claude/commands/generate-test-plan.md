@@ -1,13 +1,21 @@
 ---
 allowed-tools: Read, Write, Glob, Grep, Bash(git log:*)
-description: Generate a comprehensive HTML manual test plan at docs/test-plan.html, replacing the existing one. Excludes unit-tested behaviour. Results persist via localStorage and can be exported to docs/test-plan-results.json.
+description: Generate a comprehensive HTML manual test plan at docs/test-plan.html. Without arguments, updates test cases while preserving existing progress. Pass "reset" to regenerate from scratch and clear all saved progress.
 ---
 
+## Arguments
+`$ARGUMENTS` — pass `reset` to regenerate the test plan from scratch and clear all saved progress. Omit (or leave blank) to update test cases while preserving existing progress.
+
+## Mode
+**Determine the mode from `$ARGUMENTS`:**
+- If `$ARGUMENTS` is `reset` → **Reset mode**: regenerate all test cases with fresh sequential IDs starting at 1.01.
+- If `$ARGUMENTS` is empty or anything else → **Update mode**: regenerate test cases but reuse existing `data-id` values where test cases match, preserving localStorage progress.
+
 ## Task
-Generate a new, complete HTML manual test plan at `docs/test-plan.html`, replacing the existing file if one exists. All test cases are derived fresh from the current codebase — never from the old test plan. The plan must cover every manually-testable feature of the application and must NOT duplicate tests already covered by the unit test suite.
+Generate a new, complete HTML manual test plan at `docs/test-plan.html`. All test cases are derived fresh from the current codebase — never copied verbatim from the old test plan. The plan must cover every manually-testable feature of the application and must NOT duplicate tests already covered by the unit test suite.
 
 ## Context
-- Existing test plan **if present** (read for CSS/JS/styling structure only — every test case will be replaced): @docs/test-plan.html
+- Existing test plan **if present** (read for CSS/JS/styling structure AND existing data-id mappings): @docs/test-plan.html
 - Application documentation: @CLAUDE.md
 - Existing unit tests (to identify what is already covered — exclude those areas): !`git ls-files EDAI.Tests/`
 - All Views: !`git ls-files EDAI.UI/Views/`
@@ -19,10 +27,20 @@ Generate a new, complete HTML manual test plan at `docs/test-plan.html`, replaci
 
 ### Step 0 — Determine starting point
 Check whether `docs/test-plan.html` exists.
-- **If it exists**: read it for CSS variables, component classes, and JS patterns only. Ignore its test cases entirely — the file is out of date and will be fully replaced.
-- **If it does not exist**: use the CSS and JS spec embedded in Step 4 below as the sole structural reference.
 
-In both cases all test cases are generated fresh from the current codebase in the steps below.
+**If it does not exist:**
+- Use the CSS and JS spec embedded in Step 4 below as the sole structural reference.
+- Treat as Reset mode regardless of `$ARGUMENTS`.
+
+**If it exists — Update mode:**
+- Read it for: CSS variables, component classes, JS patterns, and the full list of existing `data-id` values with their step text.
+- Build a lookup table: `{ "N.MM": "<step text>" }` for every `<tr data-id="N.MM">` in the file.
+- Record the max numeric suffix used in each section (e.g. section 3's max might be 3.07).
+- All test cases are still regenerated fresh from the codebase — but when assigning IDs (Step 4), reuse existing IDs where the new step matches.
+
+**If it exists — Reset mode:**
+- Read it for CSS variables, component classes, and JS patterns only.
+- Ignore all test cases and data-ids entirely.
 
 ### Step 1 — Read source files for feature coverage
 Before writing any HTML, read the following to understand what features exist:
@@ -143,6 +161,11 @@ Write `docs/test-plan.html` as a single self-contained file. Reuse the exact CSS
   --warn: #ff9800; --border: #333;
 }
 ```
+
+**Assigning `data-id` values:**
+
+- **Reset mode**: assign IDs sequentially from scratch: `1.01`, `1.02`, … `2.01`, `2.02`, etc.
+- **Update mode**: for each generated test case, look up its step text in the existing data-id lookup table (built in Step 0). If a close match exists in the same section, reuse that ID. If no match exists, assign a new ID: `N.MM` where `MM` = (max existing suffix in that section) + 1. This ensures localStorage-keyed progress carries forward for unchanged tests.
 
 **Required structural elements** (copy from existing plan):
 - `<header>` with title and subtitle — sticky, orange background
@@ -265,7 +288,7 @@ window.addEventListener('load', () => { loadFromLocalStorage(); tally(); });
   <label style="...muted button style...">Import Results
     <input type="file" accept=".json" onchange="importResults(event)" style="display:none">
   </label>
-  <button onclick="if(confirm('Clear all results?')){localStorage.removeItem(\'edai-test-plan\');location.reload()}"
+  <button onclick="if(confirm('Clear all results?')){localStorage.removeItem('edai-test-plan');location.reload()}"
     style="...muted button style...">Clear All</button>
 </div>
 ```
@@ -277,6 +300,6 @@ Before writing the file:
 - No test case should test logic already covered by unit tests
 - Every table row must have `data-id` set to its test ID
 - The summary bar IDs (`s-pass`, `s-fail`, `s-skip`, `s-total`) must be present
-- Test IDs must be unique and sequential within each section
+- Test IDs must be unique; in Update mode, previously-used IDs are reused for matching steps and new IDs extend beyond the old max
 
 Write the complete HTML file to `docs/test-plan.html`. The file should be comprehensive — aim for 150+ test cases covering all manual-testable features.

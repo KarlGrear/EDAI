@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Windows;
 using EDAI.UI.Services;
 
@@ -11,6 +12,12 @@ public partial class AboutWindow : Window
     {
         InitializeComponent();
         _nav = nav;
+
+        var raw = Assembly.GetEntryAssembly()
+            ?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion ?? "Unknown";
+        var plusIndex = raw.IndexOf('+');
+        VersionText.Text = plusIndex >= 0 ? raw[..plusIndex] : raw;
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();

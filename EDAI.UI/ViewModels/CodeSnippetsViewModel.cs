@@ -1,23 +1,14 @@
 using System.Collections.ObjectModel;
-using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace EDAI.UI.ViewModels;
 
 public partial class CodeSnippetsViewModel : ObservableObject
 {
     private readonly ICodeSnippetRepository _repository;
-    private readonly IGlobalScriptRepository? _globalScriptRepo;
-
-    // Number of system items (Global Functions separator + its children) at the top of Snippets.
-    // These are never persisted and cannot be edited/deleted/dragged by the user.
-    private int _systemItemCount;
 
     public ObservableCollection<CodeSnippetItemViewModel> Snippets { get; } = new();
 
@@ -39,95 +30,6 @@ public partial class CodeSnippetsViewModel : ObservableObject
     public CodeSnippetsViewModel(ICodeSnippetRepository repository)
     {
         _repository = repository;
-    }
-
-    public CodeSnippetsViewModel(ICodeSnippetRepository repository, IGlobalScriptRepository globalScriptRepo)
-        : this(repository)
-    {
-        _globalScriptRepo = globalScriptRepo;
-    }
-
-    // ── Global Functions system category ─────────────────────────────────────
-
-    public async Task RefreshGlobalFunctionsAsync()
-    {
-        // Remove old system items
-        for (int i = 0; i < _systemItemCount; i++)
-            Snippets.RemoveAt(0);
-        _systemItemCount = 0;
-
-        if (_globalScriptRepo is null) return;
-
-        var globals = await _globalScriptRepo.GetEnabledAsync();
-        var items = new List<CodeSnippetItemViewModel>();
-        var separator = new CodeSnippetItemViewModel
-        {
-            Id         = -1,
-            Name       = "Global Functions",
-            ItemType   = CodeSnippetItemType.Separator,
-            IsExpanded = true,
-            IsVisible  = true,
-            IsSystem   = true,
-        };
-        items.Add(separator);
-
-        foreach (var global in globals)
-        {
-            var methods = ExtractPublicStaticMethods(global.Script, global.Name);
-            foreach (var (methodName, paramList) in methods)
-            {
-                items.Add(new CodeSnippetItemViewModel
-                {
-                    Id              = -1,
-                    Name            = $"{global.Name}.{methodName}",
-                    Code            = $"{methodName}({paramList})",
-                    ItemType        = CodeSnippetItemType.Snippet,
-                    IsVisible       = true,
-                    IsSystem        = true,
-                    GlobalClassName = global.Name,
-                });
-            }
-        }
-
-        // Update child count on separator
-        separator.ChildCount = items.Count - 1;
-
-        // Insert at the top
-        for (int i = items.Count - 1; i >= 0; i--)
-            Snippets.Insert(0, items[i]);
-
-        _systemItemCount = items.Count;
-        RecomputeVisibility();
-        RecomputeChildCounts();
-    }
-
-    private static List<(string MethodName, string ParamList)> ExtractPublicStaticMethods(
-        string scriptSource, string className)
-    {
-        var result = new List<(string, string)>();
-        try
-        {
-            var tree = CSharpSyntaxTree.ParseText(scriptSource);
-            var root = tree.GetRoot();
-
-            var classDecl = root.DescendantNodes()
-                .OfType<ClassDeclarationSyntax>()
-                .FirstOrDefault(c => c.Identifier.Text == className);
-            if (classDecl is null) return result;
-
-            foreach (var method in classDecl.Members.OfType<MethodDeclarationSyntax>())
-            {
-                bool isPublic  = method.Modifiers.Any(m => m.IsKind(SyntaxKind.PublicKeyword));
-                bool isStatic  = method.Modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword));
-                if (!isPublic || !isStatic) continue;
-
-                var paramList = string.Join(", ", method.ParameterList.Parameters
-                    .Select(p => p.Identifier.Text));
-                result.Add((method.Identifier.Text, paramList));
-            }
-        }
-        catch { /* silently ignore parse errors */ }
-        return result;
     }
 
     partial void OnSelectedSnippetChanged(CodeSnippetItemViewModel? oldValue, CodeSnippetItemViewModel? newValue)

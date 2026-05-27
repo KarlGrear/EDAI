@@ -45,6 +45,22 @@ public sealed class SettingEntity
     public double? ScriptDesignerTop { get; set; }
     public double ScriptDesignerWidth { get; set; } = 960;
     public double ScriptDesignerHeight { get; set; } = 700;
+    public double? ThemeWindowLeft { get; set; }
+    public double? ThemeWindowTop { get; set; }
+    public double ThemeWindowWidth { get; set; } = 900;
+    public double ThemeWindowHeight { get; set; } = 700;
+    public double? SettingsWindowLeft { get; set; }
+    public double? SettingsWindowTop { get; set; }
+    public double SettingsWindowWidth { get; set; } = 960;
+    public double SettingsWindowHeight { get; set; } = 840;
+    public double? HistoryWindowLeft { get; set; }
+    public double? HistoryWindowTop { get; set; }
+    public double HistoryWindowWidth { get; set; } = 700;
+    public double HistoryWindowHeight { get; set; } = 640;
+    public double? EventConfigSelectionWindowLeft { get; set; }
+    public double? EventConfigSelectionWindowTop { get; set; }
+    public double EventConfigSelectionWindowWidth { get; set; } = 860;
+    public double EventConfigSelectionWindowHeight { get; set; } = 700;
     public bool ScriptingAllowFileSystem { get; set; }
     public bool ScriptingAllowNetwork { get; set; }
     public bool ScriptingAllowProcessExecution { get; set; }

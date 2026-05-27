@@ -13,18 +13,21 @@ public sealed partial class NotificationOverlayViewModel : ObservableObject
 
     public int FadeDurationMs { get; set; } = 600;
 
+    // Must be called on the UI thread.
     public void Add(string title, string? body, AnnouncementPriority priority, int displayMs, int maxStack)
     {
-        Application.Current.Dispatcher.Invoke(() =>
+        // Evict oldest immediately (no fade) to make room
+        while (Items.Count >= maxStack && Items.Count > 0)
         {
-            // Dismiss oldest until within max stack
-            while (Items.Count >= maxStack && Items.Count > 0)
-                Items[0].DismissCommand.Execute(null);
+            var oldest = Items[0];
+            oldest.DismissRequested -= OnItemDismissRequested;
+            oldest.Dispose();
+            Items.RemoveAt(0);
+        }
 
-            var item = new NotificationItemViewModel(title, body, priority, displayMs);
-            item.DismissRequested += OnItemDismissRequested;
-            Items.Add(item);
-        });
+        var item = new NotificationItemViewModel(title, body, priority, displayMs);
+        item.DismissRequested += OnItemDismissRequested;
+        Items.Add(item);
     }
 
     private void OnItemDismissRequested(NotificationItemViewModel item)

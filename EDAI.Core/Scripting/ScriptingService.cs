@@ -20,9 +20,9 @@ public sealed class ScriptingService : IScriptingService
     private volatile ScriptingPermissions _permissions = new();
     private volatile IReadOnlyList<GlobalScriptModel> _globalScripts = [];
 
-    // Lazy<runner?> — null means compilation failed; cached so each unique script compiles once.
-    private readonly ConcurrentDictionary<string, Lazy<ScriptRunner<bool>?>> _conditionCache = new();
-    private readonly ConcurrentDictionary<string, Lazy<ScriptRunner<object?>?>> _processCache = new();
+    // Cached delegates; Error != null means compilation failed — stored so we don't retry on every trigger.
+    private readonly ConcurrentDictionary<string, Lazy<(ScriptRunner<bool>? Runner, string? Error)>> _conditionCache = new();
+    private readonly ConcurrentDictionary<string, Lazy<(ScriptRunner<object?>? Runner, string? Error)>> _processCache = new();
 
     public ScriptingService(ILogger<ScriptingService> logger)
     {
@@ -72,46 +72,48 @@ public sealed class ScriptingService : IScriptingService
         return syntaxErrors;
     }
 
-    public async Task<bool> EvaluateConditionAsync(
+    public async Task<(bool Passed, string? Error)> EvaluateConditionAsync(
         string script, ScriptGlobals globals, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(script)) return true;
+        if (string.IsNullOrWhiteSpace(script)) return (true, null);
 
         var violations = ValidateScript(script);
         if (violations.Count > 0)
         {
+            var msg = $"Security violation: {violations[0]}";
             _logger.LogWarning("Condition script rejected by security walker: {V}", string.Join("; ", violations));
-            return false;
+            return (false, msg);
         }
 
         var assembled = GlobalScriptInjector.Assemble(script, _globalScripts);
         var key  = CacheKey(assembled);
-        var lazy = _conditionCache.GetOrAdd(key, _ => new Lazy<ScriptRunner<bool>?>(() =>
+        var lazy = _conditionCache.GetOrAdd(key, _ => new Lazy<(ScriptRunner<bool>?, string?)>(() =>
         {
             try
             {
                 var compiled = CSharpScript.Create<bool>(assembled, BuildOptions(), typeof(ScriptGlobals));
-                return compiled.CreateDelegate();
+                return (compiled.CreateDelegate(), null);
             }
             catch (CompilationErrorException ex)
             {
-                _logger.LogWarning("Condition script compilation failed: {E}",
-                    string.Join("; ", ex.Diagnostics));
-                return null;
+                var msg = $"Compilation error: {string.Join("; ", ex.Diagnostics)}";
+                _logger.LogWarning("Condition script compilation failed: {E}", msg);
+                return (null, msg);
             }
         }));
 
-        var runner = lazy.Value;
-        if (runner == null) return false;
+        var (runner, compileError) = lazy.Value;
+        if (compileError != null) return (false, compileError);
+        if (runner == null)       return (false, "Script could not be compiled");
 
         try
         {
-            return await runner(globals, ct).ConfigureAwait(false);
+            return (await runner(globals, ct).ConfigureAwait(false), null);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Condition script execution failed");
-            return false;
+            return (false, $"{ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -124,27 +126,34 @@ public sealed class ScriptingService : IScriptingService
         if (violations.Count > 0)
         {
             _logger.LogWarning("Process script rejected by security walker: {V}", string.Join("; ", violations));
+            globals.Result.Error = $"Security violation: {violations[0]}";
             return globals.Result;
         }
 
         var assembled = GlobalScriptInjector.Assemble(script, _globalScripts);
         var key  = CacheKey(assembled);
-        var lazy = _processCache.GetOrAdd(key, _ => new Lazy<ScriptRunner<object?>?>(() =>
+        var lazy = _processCache.GetOrAdd(key, _ => new Lazy<(ScriptRunner<object?>?, string?)>(() =>
         {
             try
             {
                 var compiled = CSharpScript.Create(assembled, BuildOptions(), typeof(ScriptGlobals));
-                return compiled.CreateDelegate();
+                return (compiled.CreateDelegate(), null);
             }
             catch (CompilationErrorException ex)
             {
-                _logger.LogWarning("Process script compilation failed: {E}",
-                    string.Join("; ", ex.Diagnostics));
-                return null;
+                var msg = $"Compilation error: {string.Join("; ", ex.Diagnostics)}";
+                _logger.LogWarning("Process script compilation failed: {E}", msg);
+                return (null, msg);
             }
         }));
 
-        var runner = lazy.Value;
+        var (runner, compileError) = lazy.Value;
+        if (compileError != null)
+        {
+            globals.Result.Error = compileError;
+            return globals.Result;
+        }
+
         if (runner != null)
         {
             try
@@ -154,6 +163,7 @@ public sealed class ScriptingService : IScriptingService
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Process script execution failed");
+                globals.Result.Error = $"{ex.GetType().Name}: {ex.Message}";
             }
         }
 
@@ -161,7 +171,8 @@ public sealed class ScriptingService : IScriptingService
     }
 
     public async Task<string> RunForTestAsync(
-        string script, bool isProcessScript, ScriptGlobals globals, CancellationToken ct = default)
+        string script, bool isProcessScript, ScriptGlobals globals,
+        IReadOnlyList<GlobalScriptModel>? injectGlobals = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(script))
             return isProcessScript ? "{}" : "false";
@@ -170,7 +181,7 @@ public sealed class ScriptingService : IScriptingService
         if (violations.Count > 0)
             throw new InvalidOperationException("Security violations:\n" + string.Join("\n", violations));
 
-        var assembled = GlobalScriptInjector.Assemble(script, _globalScripts);
+        var assembled = GlobalScriptInjector.Assemble(script, injectGlobals ?? _globalScripts);
         var options   = BuildOptions();
 
         var consoleCapture = new StringWriter();
@@ -198,6 +209,18 @@ public sealed class ScriptingService : IScriptingService
 
             return result;
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            var captured = consoleCapture.ToString();
+            var error = $"{ex.GetType().Name}: {ex.Message}";
+            if (!string.IsNullOrEmpty(captured))
+                error += "\n\n--- Console Output (before error) ---\n" + captured.TrimEnd();
+            return error;
+        }
         finally
         {
             Console.SetOut(previousOut);
@@ -216,30 +239,59 @@ public sealed class ScriptingService : IScriptingService
         if (violations.Count > 0)
             throw new InvalidOperationException("Security violations:\n" + string.Join("\n", violations));
 
-        // Wrap expression: define the class, then evaluate the expression and capture the result
+        var options = BuildOptions();
+        var globals = new ScriptGlobals(null!);
+        var expr    = testExpression.TrimEnd().TrimEnd(';');
+
+        // First try capturing the return value; if the expression is void (CS0670),
+        // fall back to running it as a plain statement and rely on console output.
         var assembled = $"""
             {classSource.TrimEnd()}
 
-            var __result = {testExpression.TrimEnd().TrimEnd(';')};
+            var __result = {expr};
             Result.Display = __result?.ToString() ?? "(null)";
             """;
-
-        var options = BuildOptions();
-        var globals = new ScriptGlobals(null!);
 
         var consoleCapture = new StringWriter();
         var previousOut    = Console.Out;
         Console.SetOut(consoleCapture);
         try
         {
-            await CSharpScript.RunAsync(assembled, options, globals, typeof(ScriptGlobals), ct)
-                .ConfigureAwait(false);
+            try
+            {
+                await CSharpScript.RunAsync(assembled, options, globals, typeof(ScriptGlobals), ct)
+                    .ConfigureAwait(false);
+            }
+            catch (CompilationErrorException ex) when (ex.Diagnostics.Any(d => d.Id == "CS0670"))
+            {
+                // Expression returns void — retry as a bare statement
+                assembled = $"""
+                    {classSource.TrimEnd()}
+
+                    {expr};
+                    Result.Display = "(void)";
+                    """;
+                await CSharpScript.RunAsync(assembled, options, globals, typeof(ScriptGlobals), ct)
+                    .ConfigureAwait(false);
+            }
 
             var output = globals.Result.Display ?? "(null)";
             var captured = consoleCapture.ToString();
             if (!string.IsNullOrEmpty(captured))
                 output += "\n\n--- Console Output ---\n" + captured.TrimEnd();
             return output;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            var captured = consoleCapture.ToString();
+            var error = $"{ex.GetType().Name}: {ex.Message}";
+            if (!string.IsNullOrEmpty(captured))
+                error += "\n\n--- Console Output (before error) ---\n" + captured.TrimEnd();
+            return error;
         }
         finally
         {
