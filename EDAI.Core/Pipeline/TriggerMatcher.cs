@@ -21,7 +21,9 @@ public sealed class TriggerMatcher : ITriggerMatcher
     {
         var configs = await _repo.GetEnabledAsync();
         var matches = configs
-            .Where(c => string.Equals(c.TriggerEvent, journalEvent.EventType, StringComparison.OrdinalIgnoreCase))
+            .Where(c =>
+                c.TriggerType != TriggerType.Voice &&  // Voice-only configs don't fire on journal events
+                string.Equals(c.TriggerEvent, journalEvent.EventType, StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         if (matches.Count > 0)

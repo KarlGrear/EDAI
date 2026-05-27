@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
 using FontFamily = System.Windows.Media.FontFamily;
+using EDAI.Core.Input;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Journal;
 using EDAI.Core.Logging;
@@ -75,6 +76,12 @@ public partial class App : Application
         // Seed default snippets on first run (no-op if table already has rows)
         var snippetRepo = _services.GetRequiredService<ICodeSnippetRepository>();
         await snippetRepo.SeedAsync();
+        await snippetRepo.SeedApiSnippetsAsync();
+        await snippetRepo.SeedGameInputSnippetsAsync();
+
+        // Seed system AppVar entries (SPANSH_API_KEY, EDSM_API_KEY, etc.) — no-op if already exist
+        var appVarRepo = _services.GetRequiredService<IAppVarRepository>();
+        await appVarRepo.SeedSystemEntriesAsync();
 
         // Start the global action queue (FIFO serialiser for display + TTS + logging)
         var actionQueue = _services.GetRequiredService<IActionQueue>();
@@ -136,6 +143,13 @@ public partial class App : Application
             Network          = settings.ScriptingAllowNetwork,
             ProcessExecution = settings.ScriptingAllowProcessExecution,
             Reflection       = settings.ScriptingAllowReflection,
+            GameInput        = settings.ScriptingAllowGameInput,
+            WaitMultiplier   = settings.GameInputWaitMultiplier switch
+            {
+                GameInputWaitMultiplier.Slow => 1.5,
+                GameInputWaitMultiplier.Fast => 0.7,
+                _                           => 1.0,
+            },
         });
         var globalScriptRepo = _services.GetRequiredService<IGlobalScriptRepository>();
         scriptingService.UpdateGlobalScripts(await globalScriptRepo.GetEnabledAsync());
@@ -397,6 +411,8 @@ public partial class App : Application
         sc.AddSingleton<IVoiceCacheRepository, VoiceCacheRepository>();
         sc.AddSingleton<ICodeSnippetRepository, CodeSnippetRepository>();
         sc.AddSingleton<IGlobalScriptRepository, GlobalScriptRepository>();
+        sc.AddSingleton<IConversationHistoryRepository, ConversationHistoryRepository>();
+        sc.AddSingleton<IAppVarRepository, AppVarRepository>();
 
         // Core services
         sc.AddSingleton<IJournalEventService>(sp => new JournalEventService(
@@ -413,6 +429,10 @@ public partial class App : Application
                 sp.GetRequiredService<JournalAuxFileReader>(),
                 sp.GetRequiredService<ISessionService>()));
         sc.AddSingleton<ITriggerMatcher, TriggerMatcher>();
+        sc.AddSingleton<IVoiceTriggerMatcher, VoiceTriggerMatcher>();
+        sc.AddSingleton<IJournalEventBus, JournalEventBus>();
+        sc.AddSingleton<IBindsReader, BindsParser>();
+        sc.AddSingleton<IClipboardService, ClipboardService>();
         sc.AddSingleton<IPromptBuilder, PromptBuilder>();
         sc.AddSingleton<IOpenAIService, OpenAIService>();
         sc.AddSingleton<IClaudeService, ClaudeService>();
@@ -458,6 +478,8 @@ public partial class App : Application
             sp.GetRequiredService<WhisperSpeechEngine>(),
             sp.GetRequiredService<SapiSpeechEngine>(),
             sp.GetRequiredService<IPipelineOrchestrator>(),
+            sp.GetRequiredService<IVoiceTriggerMatcher>(),
+            sp.GetRequiredService<IConversationHistoryRepository>(),
             sp.GetRequiredService<ISettingsRepository>(),
             sp.GetRequiredService<ITtsService>(),
             sp.GetRequiredService<ILogger<VoiceInputService>>()));

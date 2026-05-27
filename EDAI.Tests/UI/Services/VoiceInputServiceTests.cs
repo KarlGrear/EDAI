@@ -8,6 +8,8 @@ public sealed class VoiceInputServiceTests : IDisposable
     private readonly Mock<ISpeechRecognitionEngine> _primaryStt = new();
     private readonly Mock<ISpeechRecognitionEngine> _fallbackStt = new();
     private readonly Mock<IPipelineOrchestrator> _orchestrator = new();
+    private readonly Mock<IVoiceTriggerMatcher> _voiceMatcher = new();
+    private readonly Mock<IConversationHistoryRepository> _convHistory = new();
     private readonly Mock<ISettingsRepository> _settingsRepo = new();
     private readonly Mock<ITtsService> _tts = new();
     private readonly VoiceInputService _svc;
@@ -20,6 +22,8 @@ public sealed class VoiceInputServiceTests : IDisposable
             _primaryStt.Object,
             _fallbackStt.Object,
             _orchestrator.Object,
+            _voiceMatcher.Object,
+            _convHistory.Object,
             _settingsRepo.Object,
             _tts.Object,
             NullLogger<VoiceInputService>.Instance);

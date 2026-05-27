@@ -21,6 +21,55 @@ public sealed record PresetImportBehaviorOption(string Display, PresetImportBeha
 public sealed record SttEngineOption(string Display, string Value);
 public sealed record TtsVoiceModeOption(string Display, TtsVoiceMode Value);
 public sealed record VoicePttModeOption(string Display, VoicePttMode Value);
+public sealed record GameInputWaitMultiplierOption(string Display, GameInputWaitMultiplier Value);
+
+public sealed class AppVarViewModel : System.ComponentModel.INotifyPropertyChanged
+{
+    private string? _value;
+    private bool _isDirty;
+
+    public int     Id          { get; }
+    public string  Key         { get; }
+    public string? Description { get; }
+    public bool    IsSecret    { get; }
+    public bool    IsSystem    { get; }
+
+    public string? Value
+    {
+        get => _value;
+        set
+        {
+            if (_value == value) return;
+            _value   = value;
+            _isDirty = true;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Value)));
+        }
+    }
+
+    public bool IsDirty => _isDirty;
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    public AppVarViewModel(AppVarModel model)
+    {
+        Id          = model.Id;
+        Key         = model.Key;
+        Description = model.Description;
+        IsSecret    = model.IsSecret;
+        IsSystem    = model.IsSystem;
+        _value      = model.Value;
+    }
+
+    public AppVarModel ToModel() => new()
+    {
+        Id          = Id,
+        Key         = Key,
+        Value       = Value,
+        Description = Description,
+        IsSecret    = IsSecret,
+        IsSystem    = IsSystem,
+    };
+}
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
@@ -32,6 +81,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IScriptingService _scriptingService;
     private readonly ISessionService _sessionService;
     private readonly IVoiceInputService _voiceInput;
+    private readonly IAppVarRepository _appVarRepo;
     private readonly FileLoggerProvider _fileLogger;
     private readonly ILogger<SettingsViewModel> _logger;
 
@@ -104,6 +154,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _scriptingAllowNetwork;
     [ObservableProperty] private bool _scriptingAllowProcessExecution;
     [ObservableProperty] private bool _scriptingAllowReflection;
+    [ObservableProperty] private bool _scriptingAllowGameInput;
+
+    // ── Game input ───────────────────────────────────────────────────────────
+    public IReadOnlyList<GameInputWaitMultiplierOption> GameInputWaitMultipliers { get; } =
+    [
+        new("Slow (1.5×)",   GameInputWaitMultiplier.Slow),
+        new("Normal (1.0×)", GameInputWaitMultiplier.Normal),
+        new("Fast (0.7×)",   GameInputWaitMultiplier.Fast),
+    ];
+    [ObservableProperty] private GameInputWaitMultiplierOption? _selectedGameInputWaitMultiplier;
 
     // ── History retention ────────────────────────────────────────────────────
     [ObservableProperty] private int _responseLogRetentionLimit = 500;
@@ -158,6 +218,18 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool VoiceIsSpecificMode => SelectedVoiceTtsVoiceMode?.Value == TtsVoiceMode.Specific;
 
+    // ── Conversation history ─────────────────────────────────────────────────
+    [ObservableProperty] private int _conversationHistoryMaxTurns    = 20;
+    [ObservableProperty] private int _conversationHistoryMaxAgeHours = 2;
+
+    // ── AppVars ─────────────────────────────────────────────────────────────
+    public ObservableCollection<AppVarViewModel> AppVars { get; } = [];
+    [ObservableProperty] private AppVarViewModel? _selectedAppVar;
+    [ObservableProperty] private string _newAppVarKey   = string.Empty;
+    [ObservableProperty] private string _newAppVarValue = string.Empty;
+    [ObservableProperty] private string? _newAppVarDescription;
+    [ObservableProperty] private bool _newAppVarIsSecret;
+
     // ── Collections ─────────────────────────────────────────────────────────
     public ObservableCollection<string> TtsEngines { get; } =
         ["Windows Speech (SAPI)", "Edge Neural Voices (Online)"];
@@ -206,6 +278,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         IScriptingService scriptingService,
         ISessionService sessionService,
         IVoiceInputService voiceInput,
+        IAppVarRepository appVarRepo,
         FileLoggerProvider fileLogger,
         ILogger<SettingsViewModel> logger)
     {
@@ -217,6 +290,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _scriptingService = scriptingService;
         _sessionService   = sessionService;
         _voiceInput       = voiceInput;
+        _appVarRepo       = appVarRepo;
         _fileLogger       = fileLogger;
         _logger           = logger;
     }
@@ -254,6 +328,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         ScriptingAllowNetwork          = s.ScriptingAllowNetwork;
         ScriptingAllowProcessExecution = s.ScriptingAllowProcessExecution;
         ScriptingAllowReflection       = s.ScriptingAllowReflection;
+        ScriptingAllowGameInput        = s.ScriptingAllowGameInput;
+        SelectedGameInputWaitMultiplier = GameInputWaitMultipliers.FirstOrDefault(o => o.Value == s.GameInputWaitMultiplier)
+                                          ?? GameInputWaitMultipliers[1];
 
         ResponseLogRetentionLimit = s.ResponseLogRetentionLimit > 0 ? s.ResponseLogRetentionLimit : 500;
 
@@ -331,6 +408,16 @@ public sealed partial class SettingsViewModel : ObservableObject
             ?? VoicePttModes.First();
 
         VoiceOverlayEnabled = s.VoiceOverlayEnabled;
+
+        // Conversation history
+        ConversationHistoryMaxTurns    = s.ConversationHistoryMaxTurns    > 0 ? s.ConversationHistoryMaxTurns    : 20;
+        ConversationHistoryMaxAgeHours = s.ConversationHistoryMaxAgeHours > 0 ? s.ConversationHistoryMaxAgeHours : 2;
+
+        // AppVars
+        AppVars.Clear();
+        var appVars = await _appVarRepo.GetAllAsync();
+        foreach (var av in appVars)
+            AppVars.Add(new AppVarViewModel(av));
     }
 
     partial void OnSelectedEdgeLanguageChanged(TtsLanguageOption? value)
@@ -444,6 +531,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.ScriptingAllowNetwork          = ScriptingAllowNetwork;
         settings.ScriptingAllowProcessExecution = ScriptingAllowProcessExecution;
         settings.ScriptingAllowReflection       = ScriptingAllowReflection;
+        settings.ScriptingAllowGameInput        = ScriptingAllowGameInput;
+        settings.GameInputWaitMultiplier        = SelectedGameInputWaitMultiplier?.Value ?? GameInputWaitMultiplier.Normal;
 
         settings.ResponseLogRetentionLimit = ResponseLogRetentionLimit > 0 ? ResponseLogRetentionLimit : 500;
 
@@ -491,7 +580,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         settings.VoicePttMode        = SelectedVoicePttMode?.Value ?? VoicePttMode.Toggle;
         settings.VoiceOverlayEnabled = VoiceOverlayEnabled;
 
+        settings.ConversationHistoryMaxTurns    = ConversationHistoryMaxTurns    > 0 ? ConversationHistoryMaxTurns    : 20;
+        settings.ConversationHistoryMaxAgeHours = ConversationHistoryMaxAgeHours > 0 ? ConversationHistoryMaxAgeHours : 2;
+
         await _repo.SaveAsync(settings);
+
+        // Persist any edited AppVar values
+        foreach (var vm in AppVars)
+        {
+            if (vm.IsDirty)
+                await _appVarRepo.UpdateAsync(vm.ToModel());
+        }
 
         _scriptingService.UpdatePermissions(new ScriptingPermissions
         {
@@ -499,6 +598,13 @@ public sealed partial class SettingsViewModel : ObservableObject
             Network          = ScriptingAllowNetwork,
             ProcessExecution = ScriptingAllowProcessExecution,
             Reflection       = ScriptingAllowReflection,
+            GameInput        = ScriptingAllowGameInput,
+            WaitMultiplier   = SelectedGameInputWaitMultiplier?.Value switch
+            {
+                GameInputWaitMultiplier.Slow => 1.5,
+                GameInputWaitMultiplier.Fast => 0.7,
+                _                           => 1.0,
+            },
         });
 
         _originalProvider        = settings.TtsProvider;
@@ -618,6 +724,38 @@ public sealed partial class SettingsViewModel : ObservableObject
         await _repo.SaveAsync(settings);
         ResetWindowsRequested?.Invoke();
         _logger.LogInformation("Window positions reset to defaults.");
+    }
+
+    [RelayCommand]
+    private async Task AddAppVar()
+    {
+        var key = NewAppVarKey.Trim();
+        if (string.IsNullOrEmpty(key)) return;
+        if (AppVars.Any(v => string.Equals(v.Key, key, StringComparison.OrdinalIgnoreCase))) return;
+
+        var model = new AppVarModel
+        {
+            Key         = key,
+            Value       = NewAppVarValue,
+            Description = string.IsNullOrWhiteSpace(NewAppVarDescription) ? null : NewAppVarDescription,
+            IsSecret    = NewAppVarIsSecret,
+            IsSystem    = false,
+        };
+        var saved = await _appVarRepo.AddAsync(model);
+        AppVars.Add(new AppVarViewModel(saved));
+
+        NewAppVarKey         = string.Empty;
+        NewAppVarValue       = string.Empty;
+        NewAppVarDescription = null;
+        NewAppVarIsSecret    = false;
+    }
+
+    [RelayCommand]
+    private async Task DeleteAppVar(AppVarViewModel vm)
+    {
+        if (vm.IsSystem) return;
+        await _appVarRepo.DeleteAsync(vm.Id);
+        AppVars.Remove(vm);
     }
 
     [RelayCommand]

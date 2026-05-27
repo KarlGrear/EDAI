@@ -151,8 +151,31 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="24" MaxWidth="560" HorizontalAlignment="Left">
 
-                        <!-- Trigger Event -->
+                        <!-- Trigger Type -->
                         <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Journal Event: fires when the matching journal event is received. Voice: fires when your spoken command matches a voice trigger pattern. Both: fires on journal events AND matching voice commands." />
+                            <TextBlock Text="Trigger Type"
+                                       Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                            <RadioButton Content="Journal Event"
+                                         IsChecked="{Binding TriggerType, Converter={StaticResource EnumToBool}, ConverterParameter=JournalEvent}"
+                                         Style="{StaticResource EDAI.Form.CheckBox}"
+                                         Margin="0,0,16,0" />
+                            <RadioButton Content="Voice"
+                                         IsChecked="{Binding TriggerType, Converter={StaticResource EnumToBool}, ConverterParameter=Voice}"
+                                         Style="{StaticResource EDAI.Form.CheckBox}"
+                                         Margin="0,0,16,0" />
+                            <RadioButton Content="Both"
+                                         IsChecked="{Binding TriggerType, Converter={StaticResource EnumToBool}, ConverterParameter=Both}"
+                                         Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </StackPanel>
+
+                        <!-- Trigger Event (journal only) -->
+                        <DockPanel Margin="0,0,0,4"
+                                   Visibility="{Binding IsJournalTrigger, Converter={StaticResource BoolToVis}}">
                             <controls:HelpIcon DockPanel.Dock="Right"
                                                HelpText="The Elite Dangerous journal event type that activates this pipeline. Select from the list or type a custom event name. The list is loaded from Data\journal_events.json next to the executable — edit that file to add new events." />
                             <TextBlock Text="Trigger Event"
@@ -165,7 +188,47 @@
                                   ItemsSource="{Binding JournalEvents}"
                                   materialDesign:HintAssist.Hint="Select or type an event (e.g. FSDJump)"
                                   Style="{StaticResource EDAI.Form.ComboBox}"
+                                  Visibility="{Binding IsJournalTrigger, Converter={StaticResource BoolToVis}}"
                                   Margin="0,0,0,24" />
+
+                        <!-- Voice Trigger Patterns -->
+                        <DockPanel Margin="0,0,0,4"
+                                   Visibility="{Binding IsVoiceTrigger, Converter={StaticResource BoolToVis}}">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="One pattern per line. Simple mode: words must appear in the spoken text in order (wrap optional words in [brackets]). Regex mode: each line is a .NET regular expression matched against the full transcription." />
+                            <TextBlock Text="Voice Trigger Patterns"
+                                       Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
+                        </DockPanel>
+                        <TextBox Text="{Binding VoiceTriggerPatterns, UpdateSourceTrigger=PropertyChanged}"
+                                 materialDesign:HintAssist.Hint="One pattern per line, e.g.&#x0a;jump [to] [next] system&#x0a;plot course"
+                                 Style="{StaticResource EDAI.Form.TextBox}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 Height="100"
+                                 VerticalScrollBarVisibility="Auto"
+                                 VerticalContentAlignment="Top"
+                                 Visibility="{Binding IsVoiceTrigger, Converter={StaticResource BoolToVis}}"
+                                 Margin="0,0,0,12" />
+
+                        <DockPanel Margin="0,0,0,4"
+                                   Visibility="{Binding IsVoiceTrigger, Converter={StaticResource BoolToVis}}">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Simple: ordered word matching with optional [word] syntax. Regex: each pattern is a .NET regular expression." />
+                            <TextBlock Text="Pattern Mode" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,0,0,24"
+                                    Visibility="{Binding IsVoiceTrigger, Converter={StaticResource BoolToVis}}">
+                            <RadioButton Content="Simple"
+                                         IsChecked="{Binding VoiceTriggerPatternMode, Converter={StaticResource EnumToBool}, ConverterParameter=Simple}"
+                                         Style="{StaticResource EDAI.Form.CheckBox}"
+                                         Margin="0,0,16,0" />
+                            <RadioButton Content="Regex"
+                                         IsChecked="{Binding VoiceTriggerPatternMode, Converter={StaticResource EnumToBool}, ConverterParameter=Regex}"
+                                         Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </StackPanel>
 
                         <!-- Trigger Cooldown -->
                         <DockPanel Margin="0,0,0,4">

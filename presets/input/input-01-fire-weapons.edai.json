@@ -1,0 +1,28 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "configuration": {
+    "pipelineId": "a1b2c3d4-e5f6-4700-8000-000000000101",
+    "lastModified": "2026-05-27T00:00:00Z",
+    "title": "Fire Weapons",
+    "description": "Voice command to fire primary weapons. Say 'fire weapons' or 'open fire'. Requires Allow Game Input permission.",
+    "categoryName": "Input",
+    "isEnabled": true,
+    "triggerType": 1,
+    "triggerEvent": "",
+    "voiceTriggerPatterns": "fire weapons\nopen fire\nfire",
+    "voiceTriggerPatternMode": 0,
+    "triggerTimeoutMs": 2000,
+    "processingType": 2,
+    "processScript": "// Fires primary weapons once. Requires Allow Game Input permission.\n// Check your ED bindings for the exact action name under Weapons.\nawait Input.PressBinding(\"PrimaryFire\");\nResult.Announcement = \"Firing.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": false
+  }
+}

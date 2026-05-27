@@ -1,0 +1,28 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "configuration": {
+    "pipelineId": "a1b2c3d4-e5f6-4700-8000-000000000105",
+    "lastModified": "2026-05-27T00:00:00Z",
+    "title": "Engage FSD",
+    "description": "Voice command to engage the Frame Shift Drive for hyperspace jump or supercruise. Say 'engage FSD' or 'jump'. Requires Allow Game Input permission.",
+    "categoryName": "Input",
+    "isEnabled": true,
+    "triggerType": 1,
+    "triggerEvent": "",
+    "voiceTriggerPatterns": "engage [FSD]\njump\nhyperspace",
+    "voiceTriggerPatternMode": 0,
+    "triggerTimeoutMs": 5000,
+    "processingType": 2,
+    "processScript": "// Engages FSD (jump or supercruise). Uses the combo binding if set.\nawait Input.PressBinding(\"HyperSuperCombination\");\nResult.Announcement = \"Engaging FSD.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": false
+  }
+}

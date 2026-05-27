@@ -17,6 +17,19 @@ namespace EDAI.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.7");
 
+            modelBuilder.Entity("EDAI.Data.Entities.AppVarEntity", b =>
+                {
+                    b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                    b.Property<string>("Description").HasColumnType("TEXT");
+                    b.Property<bool>("IsSecret").HasColumnType("INTEGER");
+                    b.Property<bool>("IsSystem").HasColumnType("INTEGER");
+                    b.Property<string>("Key").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("ValueEncrypted").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("Key").IsUnique();
+                    b.ToTable("AppVars");
+                });
+
             modelBuilder.Entity("EDAI.Data.Entities.CategoryEntity", b =>
                 {
                     b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
@@ -36,6 +49,17 @@ namespace EDAI.Data.Migrations
                     b.Property<int>("SortOrder").HasDefaultValue(0).HasColumnType("INTEGER");
                     b.HasKey("Id");
                     b.ToTable("CodeSnippets");
+                });
+
+            modelBuilder.Entity("EDAI.Data.Entities.ConversationHistoryEntity", b =>
+                {
+                    b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                    b.Property<string>("Content").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("Role").IsRequired().HasColumnType("TEXT");
+                    b.Property<DateTime>("Timestamp").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("Timestamp");
+                    b.ToTable("ConversationHistory");
                 });
 
             modelBuilder.Entity("EDAI.Data.Entities.EventConfigurationEntity", b =>
@@ -68,6 +92,7 @@ namespace EDAI.Data.Migrations
                     b.Property<string>("TriggerConditionScript").HasColumnType("TEXT");
                     b.Property<string>("TriggerEvent").IsRequired().HasDefaultValue("").HasColumnType("TEXT");
                     b.Property<long>("TriggerTimeoutMs").HasColumnType("INTEGER");
+                    b.Property<string>("TriggerType").IsRequired().HasDefaultValue("JournalEvent").HasColumnType("TEXT");
                     b.Property<int>("TtsPitchBase").HasColumnType("INTEGER");
                     b.Property<int>("TtsPitchVariability").HasColumnType("INTEGER");
                     b.Property<int>("TtsRateBase").HasColumnType("INTEGER");
@@ -75,6 +100,8 @@ namespace EDAI.Data.Migrations
                     b.Property<string>("TtsVoiceMode").IsRequired().HasDefaultValue("SystemDefault").HasColumnType("TEXT");
                     b.Property<string>("TtsVoiceOverride").HasColumnType("TEXT");
                     b.Property<DateTime>("UpdatedAt").HasColumnType("TEXT");
+                    b.Property<string>("VoiceTriggerPatternMode").IsRequired().HasDefaultValue("Simple").HasColumnType("TEXT");
+                    b.Property<string>("VoiceTriggerPatterns").HasColumnType("TEXT");
                     b.HasKey("Id");
                     b.HasIndex("CategoryId");
                     b.ToTable("EventConfigurations");
@@ -130,6 +157,8 @@ namespace EDAI.Data.Migrations
                     b.Property<string>("ButtonBackground").HasColumnType("TEXT");
                     b.Property<string>("ButtonForeground").HasColumnType("TEXT");
                     b.Property<string>("ClaudeApiKeyEncrypted").HasColumnType("TEXT");
+                    b.Property<int>("ConversationHistoryMaxAgeHours").HasDefaultValue(2).HasColumnType("INTEGER");
+                    b.Property<int>("ConversationHistoryMaxTurns").HasDefaultValue(20).HasColumnType("INTEGER");
                     b.Property<string>("ControlBackground").HasColumnType("TEXT");
                     b.Property<string>("ControlBorderColor").HasColumnType("TEXT");
                     b.Property<string>("ControlHoverBackground").HasColumnType("TEXT");
@@ -145,6 +174,7 @@ namespace EDAI.Data.Migrations
                     b.Property<double>("EventConfigSelectionWindowWidth").HasDefaultValue(860.0).HasColumnType("REAL");
                     b.Property<string>("FontFamily").HasColumnType("TEXT");
                     b.Property<double>("FontSize").HasColumnType("REAL");
+                    b.Property<string>("GameInputWaitMultiplier").IsRequired().HasDefaultValue("Normal").HasColumnType("TEXT");
                     b.Property<double>("HistoryWindowHeight").HasDefaultValue(640.0).HasColumnType("REAL");
                     b.Property<double?>("HistoryWindowLeft").HasColumnType("REAL");
                     b.Property<double?>("HistoryWindowTop").HasColumnType("REAL");
@@ -182,6 +212,7 @@ namespace EDAI.Data.Migrations
                     b.Property<double?>("ScriptDesignerTop").HasColumnType("REAL");
                     b.Property<double>("ScriptDesignerWidth").HasColumnType("REAL");
                     b.Property<bool>("ScriptingAllowFileSystem").HasColumnType("INTEGER");
+                    b.Property<bool>("ScriptingAllowGameInput").HasColumnType("INTEGER");
                     b.Property<bool>("ScriptingAllowNetwork").HasColumnType("INTEGER");
                     b.Property<bool>("ScriptingAllowProcessExecution").HasColumnType("INTEGER");
                     b.Property<bool>("ScriptingAllowReflection").HasColumnType("INTEGER");

@@ -1,0 +1,28 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "configuration": {
+    "pipelineId": "a1b2c3d4-e5f6-4700-8000-000000000104",
+    "lastModified": "2026-05-27T00:00:00Z",
+    "title": "Activate Shield Cell",
+    "description": "Voice command to activate a shield cell bank. Say 'shield cell' or 'boost shields'. Requires Allow Game Input permission.",
+    "categoryName": "Input",
+    "isEnabled": true,
+    "triggerType": 1,
+    "triggerEvent": "",
+    "voiceTriggerPatterns": "shield cell\nboost shields\nactivate shield cell",
+    "voiceTriggerPatternMode": 0,
+    "triggerTimeoutMs": 3000,
+    "processingType": 2,
+    "processScript": "// Activates a shield cell bank. Check your ED bindings under Defensive (Use Shield Cell).\nawait Input.PressBinding(\"UseShieldCell\");\nResult.Announcement = \"Shield cell activated.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": false
+  }
+}

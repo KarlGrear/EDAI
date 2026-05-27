@@ -38,4 +38,12 @@ public sealed class EventConfigurationModel
     public DateTime LastModified { get; set; }
     public DateTime CreatedAt { get; init; }
     public DateTime UpdatedAt { get; set; }
+
+    // ── Voice trigger (Phase 7A) ─────────────────────────────────────────────
+    public TriggerType TriggerType { get; set; } = TriggerType.JournalEvent;
+    public string? VoiceTriggerPatterns { get; set; }
+    public VoiceTriggerPatternMode VoiceTriggerPatternMode { get; set; } = VoiceTriggerPatternMode.Simple;
+
+    // ── Conversation history (Phase 7B) — transient, not persisted ───────────
+    public IReadOnlyList<ConversationHistoryModel>? ConversationHistory { get; set; }
 }

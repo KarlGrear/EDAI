@@ -1,0 +1,28 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "configuration": {
+    "pipelineId": "a1b2c3d4-e5f6-4700-8000-000000000109",
+    "lastModified": "2026-05-27T00:00:00Z",
+    "title": "Toggle Silent Running",
+    "description": "Voice command to toggle silent running. Say 'silent running' or 'go dark'. Requires Allow Game Input permission.",
+    "categoryName": "Input",
+    "isEnabled": true,
+    "triggerType": 1,
+    "triggerEvent": "",
+    "voiceTriggerPatterns": "silent running\ngo dark\ntoggle silent running",
+    "voiceTriggerPatternMode": 0,
+    "triggerTimeoutMs": 3000,
+    "processingType": 2,
+    "processScript": "// Toggles silent running. Binding is under Ship (Toggle Button Up Input) in ED controls.\nawait Input.PressBinding(\"ToggleButtonUpInput\");\nResult.Announcement = \"Silent running toggled.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": false
+  }
+}

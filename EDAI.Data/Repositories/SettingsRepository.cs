@@ -110,6 +110,8 @@ public sealed class SettingsRepository : ISettingsRepository
         ScriptingAllowNetwork          = e.ScriptingAllowNetwork,
         ScriptingAllowProcessExecution = e.ScriptingAllowProcessExecution,
         ScriptingAllowReflection       = e.ScriptingAllowReflection,
+        ScriptingAllowGameInput        = e.ScriptingAllowGameInput,
+        GameInputWaitMultiplier        = Enum.TryParse<GameInputWaitMultiplier>(e.GameInputWaitMultiplier, out var giwm) ? giwm : GameInputWaitMultiplier.Normal,
         PresetsImported              = e.PresetsImported,
         ResponseLogRetentionLimit    = e.ResponseLogRetentionLimit > 0 ? e.ResponseLogRetentionLimit : 500,
         PresetAutoImportEnabled      = e.PresetAutoImportEnabled,
@@ -180,6 +182,10 @@ public sealed class SettingsRepository : ISettingsRepository
         VoiceOverlayTop             = e.VoiceOverlayTop,
         VoiceOverlayListeningColor  = e.VoiceOverlayListeningColor,
         VoiceOverlayProcessingColor = e.VoiceOverlayProcessingColor,
+
+        // Conversation history
+        ConversationHistoryMaxTurns    = e.ConversationHistoryMaxTurns > 0 ? e.ConversationHistoryMaxTurns : 20,
+        ConversationHistoryMaxAgeHours = e.ConversationHistoryMaxAgeHours > 0 ? e.ConversationHistoryMaxAgeHours : 2,
     };
 
     private static void ApplyToEntity(SettingsModel m, SettingEntity e)
@@ -246,6 +252,8 @@ public sealed class SettingsRepository : ISettingsRepository
         e.ScriptingAllowNetwork          = m.ScriptingAllowNetwork;
         e.ScriptingAllowProcessExecution = m.ScriptingAllowProcessExecution;
         e.ScriptingAllowReflection       = m.ScriptingAllowReflection;
+        e.ScriptingAllowGameInput        = m.ScriptingAllowGameInput;
+        e.GameInputWaitMultiplier        = m.GameInputWaitMultiplier.ToString();
         e.PresetsImported              = m.PresetsImported;
         e.ResponseLogRetentionLimit    = m.ResponseLogRetentionLimit > 0 ? m.ResponseLogRetentionLimit : 500;
         e.PresetAutoImportEnabled      = m.PresetAutoImportEnabled;
@@ -316,6 +324,10 @@ public sealed class SettingsRepository : ISettingsRepository
         e.VoiceOverlayTop             = m.VoiceOverlayTop;
         e.VoiceOverlayListeningColor  = m.VoiceOverlayListeningColor;
         e.VoiceOverlayProcessingColor = m.VoiceOverlayProcessingColor;
+
+        // Conversation history
+        e.ConversationHistoryMaxTurns    = m.ConversationHistoryMaxTurns;
+        e.ConversationHistoryMaxAgeHours = m.ConversationHistoryMaxAgeHours;
     }
 
     private static List<string> ParseStringList(string? json)

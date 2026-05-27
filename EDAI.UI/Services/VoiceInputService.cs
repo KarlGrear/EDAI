@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.Json;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
 using EDAI.Core.Pipeline;
@@ -13,8 +12,8 @@ namespace EDAI.UI.Services;
 ///   1. Hotkey press starts recording (NAudio WaveInEvent).
 ///   2. Second hotkey press (or max-duration timeout) stops recording.
 ///   3. Audio is transcribed by WhisperSpeechEngine (with SapiSpeechEngine as fallback).
-///   4. Transcribed text is fed into the pipeline as a VoiceInput event against a
-///      synthetic EventConfigurationModel built from VoiceInput settings.
+///   4a. If the transcribed text matches a voice-triggered config, that config's pipeline runs.
+///   4b. Otherwise, text is fed into the free-form AI pipeline with conversation history.
 /// </summary>
 public sealed class VoiceInputService : IVoiceInputService, IDisposable
 {
@@ -22,6 +21,8 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
     private readonly ISpeechRecognitionEngine _primaryStт;
     private readonly ISpeechRecognitionEngine _fallbackStт;
     private readonly IPipelineOrchestrator _orchestrator;
+    private readonly IVoiceTriggerMatcher _voiceTriggerMatcher;
+    private readonly IConversationHistoryRepository _conversationHistory;
     private readonly ISettingsRepository _settings;
     private readonly ITtsService _tts;
     private readonly ILogger<VoiceInputService> _logger;
@@ -44,17 +45,21 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
         ISpeechRecognitionEngine primaryStt,
         ISpeechRecognitionEngine fallbackStt,
         IPipelineOrchestrator orchestrator,
+        IVoiceTriggerMatcher voiceTriggerMatcher,
+        IConversationHistoryRepository conversationHistory,
         ISettingsRepository settings,
         ITtsService tts,
         ILogger<VoiceInputService> logger)
     {
-        _hotkey      = hotkey;
-        _primaryStт  = primaryStt;
-        _fallbackStт = fallbackStt;
-        _orchestrator = orchestrator;
-        _settings    = settings;
-        _tts         = tts;
-        _logger      = logger;
+        _hotkey              = hotkey;
+        _primaryStт          = primaryStt;
+        _fallbackStт         = fallbackStt;
+        _orchestrator        = orchestrator;
+        _voiceTriggerMatcher = voiceTriggerMatcher;
+        _conversationHistory = conversationHistory;
+        _settings            = settings;
+        _tts                 = tts;
+        _logger              = logger;
     }
 
     public void Start()
@@ -216,12 +221,10 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
 
     private async Task ProcessAudioAsync(byte[] audio)
     {
-        // Play stop cue immediately — no DB call needed, uses cached setting
         if (_audioCuesEnabled)
             await PlayToneAsync(440f, 100).ConfigureAwait(false);
 
-        // Check minimum recording duration (too short = likely accidental press)
-        int durationMs = (int)(audio.Length / (16000.0 * 2) * 1000); // 16kHz, 16-bit
+        int durationMs = (int)(audio.Length / (16000.0 * 2) * 1000);
         if (durationMs < _cachedMinRecordingMs)
         {
             _logger.LogDebug("Voice recording too short ({Ms}ms), discarding", durationMs);
@@ -245,11 +248,21 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
         _logger.LogInformation("Voice input transcribed: {Text}", text);
         RaiseStateChanged(VoiceInputState.Thinking);
 
-        // Load full settings here — only needed for the pipeline call
         var s = await _settings.GetAsync().ConfigureAwait(false);
         try
         {
-            await RunVoicePipelineAsync(text, s).ConfigureAwait(false);
+            // Phase 7A: check voice-triggered configs before falling through to free-form
+            var voiceMatches = await _voiceTriggerMatcher
+                .FindVoiceMatchesAsync(text).ConfigureAwait(false);
+
+            if (voiceMatches.Count > 0)
+            {
+                await RunVoiceTriggeredAsync(text, voiceMatches).ConfigureAwait(false);
+            }
+            else
+            {
+                await RunFreeFormPipelineAsync(text, s).ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -257,9 +270,30 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
         }
     }
 
-    private async Task RunVoicePipelineAsync(string spokenText, SettingsModel s)
+    /// <summary>
+    /// Phase 7A: one or more configs matched the voice input — run each.
+    /// Does NOT append to conversation history.
+    /// </summary>
+    private async Task RunVoiceTriggeredAsync(string spokenText, IReadOnlyList<EventConfigurationModel> configs)
     {
-        // Build a synthetic config from the global voice settings
+        var safeText = EscapeForJson(spokenText);
+        var triggerJson = $"{{\"event\":\"VoiceInput\",\"query\":\"{safeText}\"}}";
+        var triggerEvent = new ParsedJournalEvent("VoiceInput", triggerJson);
+
+        foreach (var config in configs)
+            await _orchestrator.RunDirectAsync(triggerEvent, config).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Phase 7B: free-form path — load conversation history, run AI, save exchange.
+    /// </summary>
+    private async Task RunFreeFormPipelineAsync(string spokenText, SettingsModel s)
+    {
+        // Load rolling history window
+        var history = await _conversationHistory
+            .GetWindowAsync(s.ConversationHistoryMaxTurns, s.ConversationHistoryMaxAgeHours)
+            .ConfigureAwait(false);
+
         var config = new EventConfigurationModel
         {
             Title                = "Voice Query",
@@ -284,14 +318,37 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
             AnnounceTitle        = false,
             ShowOverlayNotification = true,
             Priority             = AnnouncementPriority.High,
+            ConversationHistory  = history,
         };
 
-        // Sanitize spoken text for JSON embedding
-        var safeText = spokenText.Replace("\"", "'").Replace("\n", " ").Replace("\r", "");
+        var safeText = EscapeForJson(spokenText);
         var triggerJson = $"{{\"event\":\"VoiceInput\",\"query\":\"{safeText}\"}}";
         var triggerEvent = new ParsedJournalEvent("VoiceInput", triggerJson);
 
-        await _orchestrator.RunDirectAsync(triggerEvent, config).ConfigureAwait(false);
+        var response = await _orchestrator.RunDirectAsync(triggerEvent, config).ConfigureAwait(false);
+
+        // Persist the exchange so subsequent queries have context
+        await _conversationHistory.AddAsync(new ConversationHistoryModel
+        {
+            Role      = "user",
+            Content   = spokenText,
+            Timestamp = DateTime.UtcNow,
+        }).ConfigureAwait(false);
+
+        var assistantText = response?.AnnouncedOutput ?? response?.DisplayedOutput;
+        if (!string.IsNullOrWhiteSpace(assistantText))
+        {
+            await _conversationHistory.AddAsync(new ConversationHistoryModel
+            {
+                Role      = "assistant",
+                Content   = assistantText,
+                Timestamp = DateTime.UtcNow,
+            }).ConfigureAwait(false);
+        }
+
+        await _conversationHistory
+            .TrimAsync(s.ConversationHistoryMaxTurns, s.ConversationHistoryMaxAgeHours)
+            .ConfigureAwait(false);
     }
 
     private static Task PlayToneAsync(float frequency, int durationMs, float amplitude = 0.25f)
@@ -345,8 +402,11 @@ public sealed class VoiceInputService : IVoiceInputService, IDisposable
             if (caps.ProductName.StartsWith(deviceName, StringComparison.OrdinalIgnoreCase))
                 return i;
         }
-        return 0; // fallback to default
+        return 0;
     }
+
+    private static string EscapeForJson(string text)
+        => text.Replace("\\", "\\\\").Replace("\"", "'").Replace("\n", " ").Replace("\r", "");
 
     public void Dispose()
     {

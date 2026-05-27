@@ -1,0 +1,28 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "configuration": {
+    "pipelineId": "a1b2c3d4-e5f6-4700-8000-000000000110",
+    "lastModified": "2026-05-27T00:00:00Z",
+    "title": "Toggle Night Vision",
+    "description": "Voice command to toggle night vision. Say 'night vision' or 'toggle night vision'. Requires Allow Game Input permission.",
+    "categoryName": "Input",
+    "isEnabled": true,
+    "triggerType": 1,
+    "triggerEvent": "",
+    "voiceTriggerPatterns": "night vision\ntoggle night vision",
+    "voiceTriggerPatternMode": 0,
+    "triggerTimeoutMs": 3000,
+    "processingType": 2,
+    "processScript": "// Toggles night vision. Binding is under Miscellaneous in ED controls.\nawait Input.PressBinding(\"NightVisionToggle\");\nResult.Announcement = \"Night vision toggled.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": false
+  }
+}

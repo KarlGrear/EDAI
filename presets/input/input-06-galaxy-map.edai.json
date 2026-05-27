@@ -1,0 +1,28 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "configuration": {
+    "pipelineId": "a1b2c3d4-e5f6-4700-8000-000000000106",
+    "lastModified": "2026-05-27T00:00:00Z",
+    "title": "Open Galaxy Map",
+    "description": "Voice command to open the galaxy map. Say 'galaxy map' or 'open galaxy map'. Requires Allow Game Input permission.",
+    "categoryName": "Input",
+    "isEnabled": true,
+    "triggerType": 1,
+    "triggerEvent": "",
+    "voiceTriggerPatterns": "galaxy map\nopen galaxy map",
+    "voiceTriggerPatternMode": 0,
+    "triggerTimeoutMs": 3000,
+    "processingType": 2,
+    "processScript": "// Opens the galaxy map. Binding is under Navigation in ED controls.\nawait Input.PressBinding(\"GalaxyMapOpen\");\nResult.Announcement = \"Opening galaxy map.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": false
+  }
+}

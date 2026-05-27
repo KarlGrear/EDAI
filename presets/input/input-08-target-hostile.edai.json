@@ -1,0 +1,28 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "configuration": {
+    "pipelineId": "a1b2c3d4-e5f6-4700-8000-000000000108",
+    "lastModified": "2026-05-27T00:00:00Z",
+    "title": "Target Nearest Hostile",
+    "description": "Voice command to target the nearest hostile ship. Say 'target hostile' or 'target nearest hostile'. Requires Allow Game Input permission.",
+    "categoryName": "Input",
+    "isEnabled": true,
+    "triggerType": 1,
+    "triggerEvent": "",
+    "voiceTriggerPatterns": "target hostile\ntarget nearest hostile\nengage target",
+    "voiceTriggerPatternMode": 0,
+    "triggerTimeoutMs": 2000,
+    "processingType": 2,
+    "processScript": "// Targets the nearest hostile. Binding is under Targeting in ED controls.\nawait Input.PressBinding(\"SelectTargetedHostile\");\nResult.Announcement = \"Targeting nearest hostile.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": false
+  }
+}

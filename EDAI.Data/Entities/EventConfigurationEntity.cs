@@ -38,4 +38,7 @@ public sealed class EventConfigurationEntity
     public DateTime LastModified { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public string TriggerType { get; set; } = "JournalEvent";
+    public string? VoiceTriggerPatterns { get; set; }
+    public string VoiceTriggerPatternMode { get; set; } = "Simple";
 }

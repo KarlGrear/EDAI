@@ -48,6 +48,18 @@ public sealed class PromptBuilder : IPromptBuilder
             sb.AppendLine();
         }
 
+        // Phase 7B: inject prior conversation turns for free-form voice queries
+        if (cfg.ConversationHistory is { Count: > 0 })
+        {
+            sb.AppendLine("Prior conversation:");
+            foreach (var turn in cfg.ConversationHistory)
+            {
+                var role = turn.Role == "assistant" ? "ARIA" : "Commander";
+                sb.AppendLine($"{role}: {turn.Content}");
+            }
+            sb.AppendLine();
+        }
+
         sb.AppendLine("Journal event data:");
         sb.AppendLine(context.TriggeringEvent.RawJson);
         sb.AppendLine();

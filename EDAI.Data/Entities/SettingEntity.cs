@@ -65,6 +65,8 @@ public sealed class SettingEntity
     public bool ScriptingAllowNetwork { get; set; }
     public bool ScriptingAllowProcessExecution { get; set; }
     public bool ScriptingAllowReflection { get; set; }
+    public bool ScriptingAllowGameInput { get; set; }
+    public string GameInputWaitMultiplier { get; set; } = "Normal";
     public bool PresetsImported { get; set; }
     public bool PresetAutoImportEnabled { get; set; } = true;
     public int ResponseLogRetentionLimit { get; set; } = 500;
@@ -135,4 +137,8 @@ public sealed class SettingEntity
     public double? VoiceOverlayTop { get; set; }
     public string? VoiceOverlayListeningColor { get; set; }
     public string? VoiceOverlayProcessingColor { get; set; }
+
+    // ── Conversation history (Phase 7B) ──────────────────────────────────────
+    public int ConversationHistoryMaxTurns { get; set; } = 20;
+    public int ConversationHistoryMaxAgeHours { get; set; } = 2;
 }

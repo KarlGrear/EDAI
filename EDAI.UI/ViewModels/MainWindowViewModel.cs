@@ -16,6 +16,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly INavigationService _navigation;
     private readonly IErrorService _errorService;
     private readonly IDialogService _dialogs;
+    private readonly IConversationHistoryRepository _conversationHistory;
 
     public ObservableCollection<ResponseDisplayItem> Responses { get; } = [];
     public ObservableCollection<EventLogItem> EventLog { get; } = [];
@@ -51,14 +52,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ISettingsRepository settingsRepo,
         INavigationService navigation,
         IErrorService errorService,
-        IDialogService dialogs)
+        IDialogService dialogs,
+        IConversationHistoryRepository conversationHistory)
     {
-        _dispatcher   = dispatcher;
-        _tts          = tts;
-        _settingsRepo = settingsRepo;
-        _navigation   = navigation;
-        _errorService = errorService;
-        _dialogs      = dialogs;
+        _dispatcher           = dispatcher;
+        _tts                  = tts;
+        _settingsRepo         = settingsRepo;
+        _navigation           = navigation;
+        _errorService         = errorService;
+        _dialogs              = dialogs;
+        _conversationHistory  = conversationHistory;
 
         _dispatcher.ResponseReceived        += OnResponseReceived;
         _errorService.MinorErrorOccurred    += OnMinorError;
@@ -150,6 +153,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearResponses() => Responses.Clear();
+
+    [RelayCommand]
+    private async Task ForgetMemory()
+    {
+        await _conversationHistory.ClearAllAsync();
+        StatusMessage = "Conversation memory cleared.";
+    }
 
     // ── Response / error handlers ─────────────────────────────────────────────
 

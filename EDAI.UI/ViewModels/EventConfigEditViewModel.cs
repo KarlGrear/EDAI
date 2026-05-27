@@ -57,7 +57,30 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
     private static readonly string DefaultTestJson = "{\n  \"event\": \"TestEvent\",\n  \"StarSystem\": \"Sol\"\n}";
 
     // Trigger
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsJournalTrigger))]
+    [NotifyPropertyChangedFor(nameof(IsVoiceTrigger))]
+    private TriggerType _triggerType = TriggerType.JournalEvent;
+
     [ObservableProperty] private string _triggerEvent = string.Empty;
+    [ObservableProperty] private string? _voiceTriggerPatterns;
+    [ObservableProperty] private VoiceTriggerPatternMode _voiceTriggerPatternMode = VoiceTriggerPatternMode.Simple;
+
+    public ObservableCollection<TriggerType> TriggerTypes { get; } =
+    [
+        TriggerType.JournalEvent,
+        TriggerType.Voice,
+        TriggerType.Both,
+    ];
+
+    public ObservableCollection<VoiceTriggerPatternMode> VoiceTriggerPatternModes { get; } =
+    [
+        VoiceTriggerPatternMode.Simple,
+        VoiceTriggerPatternMode.Regex,
+    ];
+
+    public bool IsJournalTrigger => TriggerType != TriggerType.Voice;
+    public bool IsVoiceTrigger   => TriggerType != TriggerType.JournalEvent;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTriggerConditionScript))]
@@ -194,7 +217,10 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
         Description = m.Description ?? string.Empty;
         SelectedCategory = Categories.FirstOrDefault(c => c?.Id == m.CategoryId);
         IsEnabled = m.IsEnabled;
+        TriggerType = m.TriggerType;
         TriggerEvent = m.TriggerEvent;
+        VoiceTriggerPatterns = m.VoiceTriggerPatterns;
+        VoiceTriggerPatternMode = m.VoiceTriggerPatternMode;
         Prompt = m.Prompt;
         DisplayTitle = m.DisplayTitle;
         AnnounceTitle = m.AnnounceTitle;
@@ -374,7 +400,10 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
         Description            = string.IsNullOrWhiteSpace(Description) ? null : Description,
         CategoryId             = SelectedCategory?.Id,
         IsEnabled              = IsEnabled,
+        TriggerType            = TriggerType,
         TriggerEvent           = TriggerEvent,
+        VoiceTriggerPatterns   = string.IsNullOrWhiteSpace(VoiceTriggerPatterns) ? null : VoiceTriggerPatterns,
+        VoiceTriggerPatternMode = VoiceTriggerPatternMode,
         Prompt                 = Prompt,
         DisplayTitle           = DisplayTitle,
         AnnounceTitle          = AnnounceTitle,

@@ -32,7 +32,9 @@ public interface IPipelineOrchestrator
     /// <summary>
     /// Runs the full pipeline for a specific configuration directly, without enqueueing.
     /// Awaits completion so callers can track when the AI response has been dispatched.
+    /// Returns the parsed AI response so callers (e.g. voice input) can save it to
+    /// conversation history. Returns null when the pipeline produced no response.
     /// Used by voice input so the Thinking overlay stays visible for the full AI round-trip.
     /// </summary>
-    Task RunDirectAsync(ParsedJournalEvent journalEvent, EventConfigurationModel config, CancellationToken cancellationToken = default);
+    Task<AiResponse?> RunDirectAsync(ParsedJournalEvent journalEvent, EventConfigurationModel config, CancellationToken cancellationToken = default);
 }

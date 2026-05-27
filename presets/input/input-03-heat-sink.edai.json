@@ -1,0 +1,28 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "configuration": {
+    "pipelineId": "a1b2c3d4-e5f6-4700-8000-000000000103",
+    "lastModified": "2026-05-27T00:00:00Z",
+    "title": "Deploy Heat Sink",
+    "description": "Voice command to deploy a heat sink. Say 'heat sink' or 'deploy heat sink'. Requires Allow Game Input permission.",
+    "categoryName": "Input",
+    "isEnabled": true,
+    "triggerType": 1,
+    "triggerEvent": "",
+    "voiceTriggerPatterns": "deploy heat sink\nheat sink\nheat",
+    "voiceTriggerPatternMode": 0,
+    "triggerTimeoutMs": 3000,
+    "processingType": 2,
+    "processScript": "// Deploys a heat sink. Check your ED bindings under Ship (Heat Sink Launcher).\nawait Input.PressBinding(\"HeatSink_toggle\");\nResult.Announcement = \"Heat sink deployed.\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": false
+  }
+}

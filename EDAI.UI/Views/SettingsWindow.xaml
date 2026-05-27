@@ -771,6 +771,36 @@
                                      Margin="0,0,0,8" />
                         </StackPanel>
 
+                        <Separator Margin="0,0,0,20" />
+
+                        <!-- ── Conversation Memory ── -->
+                        <TextBlock Text="Conversation Memory"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
+                        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,16"
+                                   Text="When a voice command doesn't match any trigger pattern, it runs as a free-form AI query. Recent turns of that conversation are included in each follow-up prompt." />
+
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Maximum number of conversation turns (each user + assistant exchange = 1 turn) to include as context. Higher values give the AI more context but use more tokens." />
+                            <TextBlock Text="Max Turns (per side)" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBox materialDesign:HintAssist.Hint="20"
+                                 Text="{Binding ConversationHistoryMaxTurns, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource EDAI.Form.TextBox}"
+                                 Margin="0,0,0,16" />
+
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Conversation turns older than this many hours are excluded from context even if they're within the turn limit." />
+                            <TextBlock Text="Max Age (hours)" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBox materialDesign:HintAssist.Hint="2"
+                                 Text="{Binding ConversationHistoryMaxAgeHours, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource EDAI.Form.TextBox}"
+                                 Margin="0,0,0,8" />
+
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -821,6 +851,28 @@
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
                         </DockPanel>
 
+                        <!-- Game Input -->
+                        <DockPanel Margin="0,0,0,8">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Grants scripts access to Input.* and Journal.WhenNext — sending key presses to Elite Dangerous and awaiting journal events. Requires the game to be in focus. Use with caution." />
+                            <CheckBox Content="Allow Game Input (Input.* / Journal.WhenNext)"
+                                      IsChecked="{Binding ScriptingAllowGameInput}"
+                                      Style="{StaticResource EDAI.Form.CheckBox}" />
+                        </DockPanel>
+
+                        <DockPanel Margin="0,0,0,12">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Scales all Input.Wait() durations and key-hold times. Slow (1.5×) gives the game more time to process inputs; Fast (0.7×) reduces delays for responsive systems." />
+                            <TextBlock Text="Input timing:" DockPanel.Dock="Left"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Foreground="{DynamicResource MaterialDesignBody}" />
+                            <ComboBox ItemsSource="{Binding GameInputWaitMultipliers}"
+                                      SelectedItem="{Binding SelectedGameInputWaitMultiplier}"
+                                      DisplayMemberPath="Display"
+                                      Style="{StaticResource EDAI.Form.ComboBox}"
+                                      Width="160" HorizontalAlignment="Left" />
+                        </DockPanel>
+
                         <Separator Margin="0,8,0,16" />
 
                         <!-- Session -->
@@ -838,6 +890,112 @@
 
                     </StackPanel>
                 </ScrollViewer>
+            </TabItem>
+
+            <!-- ══════════════════════════════════════════════════════════════ -->
+            <!-- APP VARS                                                        -->
+            <!-- ══════════════════════════════════════════════════════════════ -->
+            <TabItem Header="App Vars">
+                <DockPanel Margin="0,14,0,0">
+
+                    <!-- Add new var row at the bottom -->
+                    <Border DockPanel.Dock="Bottom"
+                            BorderThickness="0,1,0,0"
+                            BorderBrush="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}"
+                            Padding="0,12,0,0"
+                            Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Add Variable" FontSize="12" Opacity="0.7" Margin="0,0,0,8" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         materialDesign:HintAssist.Hint="Key *"
+                                         Text="{Binding NewAppVarKey, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource EDAI.Form.TextBox}" />
+                                <TextBox Grid.Column="2"
+                                         materialDesign:HintAssist.Hint="Value"
+                                         Text="{Binding NewAppVarValue, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource EDAI.Form.TextBox}" />
+                                <TextBox Grid.Column="4"
+                                         materialDesign:HintAssist.Hint="Description (optional)"
+                                         Text="{Binding NewAppVarDescription, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource EDAI.Form.TextBox}" />
+                                <CheckBox Grid.Column="6"
+                                          Content="Secret"
+                                          IsChecked="{Binding NewAppVarIsSecret}"
+                                          Style="{StaticResource EDAI.Form.CheckBox}" />
+                                <Button Grid.Column="8"
+                                        Content="Add"
+                                        Command="{Binding AddAppVarCommand}"
+                                        Style="{StaticResource EDAI.Button.Primary}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,12"
+                                       Text="Persistent key-value pairs available in scripts as AppVars[&quot;KEY&quot;]. System entries (API keys) are created automatically and cannot be deleted. Values marked Secret are encrypted with DPAPI." />
+
+                            <DataGrid ItemsSource="{Binding AppVars}"
+                                      SelectedItem="{Binding SelectedAppVar}"
+                                      AutoGenerateColumns="False"
+                                      CanUserAddRows="False"
+                                      CanUserDeleteRows="False"
+                                      CanUserReorderColumns="False"
+                                      CanUserSortColumns="True"
+                                      IsReadOnly="False"
+                                      HeadersVisibility="Column">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Key"
+                                                        Binding="{Binding Key}"
+                                                        Width="160"
+                                                        IsReadOnly="True" />
+                                    <DataGridTextColumn Header="Value"
+                                                        Binding="{Binding Value, UpdateSourceTrigger=LostFocus}"
+                                                        Width="*" />
+                                    <DataGridTextColumn Header="Description"
+                                                        Binding="{Binding Description}"
+                                                        Width="200"
+                                                        IsReadOnly="True" />
+                                    <DataGridCheckBoxColumn Header="Secret"
+                                                            Binding="{Binding IsSecret}"
+                                                            Width="60"
+                                                            IsReadOnly="True" />
+                                    <DataGridCheckBoxColumn Header="System"
+                                                            Binding="{Binding IsSystem}"
+                                                            Width="60"
+                                                            IsReadOnly="True" />
+                                    <DataGridTemplateColumn Header="" Width="60">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="Del"
+                                                        Command="{Binding DataContext.DeleteAppVarCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                                                        IsEnabled="{Binding IsSystem, Converter={StaticResource InverseBool}}"
+                                                        Padding="4,0"
+                                                        Height="24"
+                                                        FontSize="11" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                </DockPanel>
             </TabItem>
 
         </TabControl>

@@ -21,6 +21,134 @@ public class CodeSnippetRepository : ICodeSnippetRepository
         await SeedDefaultsIfEmptyAsync(context);
     }
 
+    public async Task SeedApiSnippetsAsync()
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        if (await context.CodeSnippets.AnyAsync(s => s.Name == "Spansh" && s.ItemType == 1))
+            return;
+
+        var maxSort = await context.CodeSnippets.MaxAsync(s => (int?)s.SortOrder) ?? 42;
+        var next = maxSort + 1;
+
+        var snippets = new CodeSnippetEntity[]
+        {
+            // Spansh
+            Sep("Spansh", next++),
+            Row("Autocomplete System", "var results = Spansh.AutocompleteSystem(\"Sol\");\nvar first = results?.AsArray()?[0]?[\"name\"]?.GetValue<string>();", next++),
+            Row("Nearest Populated", "var x = Status?[\"Pos\"]?[\"x\"]?.GetValue<double>() ?? 0.0;\nvar y = Status?[\"Pos\"]?[\"y\"]?.GetValue<double>() ?? 0.0;\nvar z = Status?[\"Pos\"]?[\"z\"]?.GetValue<double>() ?? 0.0;\nvar nearest = Spansh.NearestPopulated(x, y, z);\nvar name = nearest?[\"system\"]?[\"name\"]?.GetValue<string>();", next++),
+            Row("Neutron Route", "var route = Spansh.NeutronRoute(\"Sol\", \"Colonia\");\nvar jumps = route?[\"jumps\"]?.GetValue<int>() ?? 0;", next++),
+            Row("Road to Riches", "var body = JsonNode.Parse(\"\"\"\n{\"reference_system\":\"Sol\",\"max_distance\":500,\"min_value\":300000,\"max_results\":10}\n\"\"\")!;\nvar result = Spansh.RoadToRiches(body);\nvar systems = result?[\"systems\"]?.AsArray();", next++),
+            Row("Exobiology Route", "var body = JsonNode.Parse(\"\"\"\n{\"starting_system\":\"Sol\",\"max_distance_from_route\":500,\"max_results\":10,\"species\":[]}\n\"\"\")!;\nvar result = Spansh.ExobiologyRoute(body);", next++),
+            Row("Fleet Carrier Route", "var body = JsonNode.Parse(\"\"\"\n{\"starting_system\":\"Sol\",\"ending_system\":\"Colonia\",\"carrier_fuel\":1000,\"used_capacity\":0}\n\"\"\")!;\nvar result = Spansh.FleetCarrierRoute(body);\nvar jumps = result?[\"result\"]?[\"jumps\"]?.AsArray();", next++),
+            Row("Tourist Route", "var body = JsonNode.Parse(\"\"\"\n{\"starting_system\":\"Sol\",\"range\":10,\"systems\":[]}\n\"\"\")!;\nvar result = Spansh.TouristRoute(body);", next++),
+            Row("Ammonia World Route", "var body = JsonNode.Parse(\"\"\"\n{\"starting_system\":\"Sol\",\"radius\":500,\"max_results\":5}\n\"\"\")!;\nvar result = Spansh.AmmoniaRoute(body);\nvar count = result?[\"results\"]?.AsArray()?.Count ?? 0;", next++),
+            Row("Generic Stars Route", "var body = JsonNode.Parse(\"\"\"\n{\"starting_system\":\"Sol\",\"range\":10,\"max_results\":10,\"spectral_classes\":[\"A\",\"B\"]}\n\"\"\")!;\nvar result = Spansh.GenericStarsRoute(body);", next++),
+            Row("Search Systems", "var body = JsonNode.Parse(\"\"\"\n{\"filters\":{\"allegiance\":{\"value\":[\"Federation\"]}},\"sort\":[{\"distance\":{\"direction\":\"asc\"}}],\"size\":10,\"page\":0,\"reference_system\":\"Sol\"}\n\"\"\")!;\nvar result = Spansh.SearchSystems(body);\nvar systems = result?[\"results\"]?.AsArray();", next++),
+            Row("Search Bodies", "var body = JsonNode.Parse(\"\"\"\n{\"filters\":{\"subtype\":{\"value\":[\"Ammonia world\"]}},\"sort\":[{\"distance\":{\"direction\":\"asc\"}}],\"size\":10,\"page\":0,\"reference_system\":\"Sol\"}\n\"\"\")!;\nvar result = Spansh.SearchBodies(body);", next++),
+            Row("Search Stations", "var body = JsonNode.Parse(\"\"\"\n{\"filters\":{\"has_large_pad\":{\"value\":true}},\"sort\":[{\"distance\":{\"direction\":\"asc\"}}],\"size\":10,\"page\":0,\"reference_system\":\"Sol\"}\n\"\"\")!;\nvar result = Spansh.SearchStations(body);", next++),
+
+            // EDSM
+            Sep("EDSM", next++),
+            Row("Get System Info", "var system = Edsm.GetSystem(Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"Sol\");\nvar allegiance = system?[\"information\"]?[\"allegiance\"]?.GetValue<string>();", next++),
+            Row("Get Sphere Systems", "var currentSystem = Status?[\"StarSystem\"]?.GetValue<string>() ?? \"Sol\";\nvar nearby = Edsm.GetSphereSystems(currentSystem, 20);\nvar count = nearby?.AsArray()?.Count ?? 0;", next++),
+            Row("Get Cube Systems", "var cube = Edsm.GetCubeSystems(\"Sol\", 100);\nvar systems = cube?.AsArray();", next++),
+            Row("Get System Bodies", "var bodies = Edsm.GetBodies(Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"Sol\");\nvar bodyList = bodies?[\"bodies\"]?.AsArray();", next++),
+            Row("Get Estimated Value", "var value = Edsm.GetEstimatedValue(Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"Sol\");\nvar estimated = value?[\"estimatedValue\"]?.GetValue<long>() ?? 0L;", next++),
+            Row("Get System Stations", "var stations = Edsm.GetStations(Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"Sol\");\nvar stationList = stations?[\"stations\"]?.AsArray();", next++),
+            Row("Get System Factions", "var factions = Edsm.GetFactions(Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"Sol\");\nvar controlling = factions?[\"controllingFaction\"]?[\"name\"]?.GetValue<string>();", next++),
+            Row("Get System Traffic", "var traffic = Edsm.GetTraffic(Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"Sol\");\nvar total = traffic?[\"traffic\"]?[\"total\"]?.GetValue<int>() ?? 0;", next++),
+            Row("Get System Deaths", "var deaths = Edsm.GetDeaths(Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"Sol\");\nvar total = deaths?[\"deaths\"]?[\"total\"]?.GetValue<int>() ?? 0;", next++),
+            Row("Get Commander Position", "var cmdrName = AppVars.GetValueOrDefault(\"EDSM_COMMANDER_NAME\") ?? \"\";\nvar apiKey = AppVars.GetValueOrDefault(\"EDSM_API_KEY\") ?? \"\";\nvar pos = Edsm.GetCommanderPosition(cmdrName, apiKey);\nvar system = pos?[\"system\"]?.GetValue<string>();", next++),
+            Row("Get Commander Credits", "var cmdrName = AppVars.GetValueOrDefault(\"EDSM_COMMANDER_NAME\") ?? \"\";\nvar apiKey = AppVars.GetValueOrDefault(\"EDSM_API_KEY\") ?? \"\";\nvar credits = Edsm.GetCommanderCredits(cmdrName, apiKey);\nvar balance = credits?.AsArray()?[0]?[\"credits\"]?.GetValue<long>() ?? 0L;", next++),
+            Row("Get Position From Logs", "var cmdrName = AppVars.GetValueOrDefault(\"EDSM_COMMANDER_NAME\") ?? \"\";\nvar apiKey = AppVars.GetValueOrDefault(\"EDSM_API_KEY\") ?? \"\";\nvar logs = Edsm.GetPositionFromLogs(cmdrName, apiKey);\nvar lastSystem = logs?[\"system\"]?.GetValue<string>();", next++),
+
+            // Inara
+            Sep("Inara", next++),
+            Row("Get Commander Profile", "var events = new JsonArray {\n    new JsonObject { [\"eventName\"] = \"getCommanderProfile\", [\"eventTimestamp\"] = DateTime.UtcNow.ToString(\"o\"), [\"eventData\"] = new JsonObject { [\"searchName\"] = AppVars.GetValueOrDefault(\"EDSM_COMMANDER_NAME\") ?? \"\" } }\n};\nvar result = Inara.Post(events, JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(AppVars)));\nvar profile = result?[\"events\"]?.AsArray()?[0]?[\"eventData\"];", next++),
+            Row("Get Commander Squadron", "var events = new JsonArray {\n    new JsonObject { [\"eventName\"] = \"getCommanderSquadron\", [\"eventTimestamp\"] = DateTime.UtcNow.ToString(\"o\"), [\"eventData\"] = new JsonObject { [\"searchName\"] = AppVars.GetValueOrDefault(\"EDSM_COMMANDER_NAME\") ?? \"\" } }\n};\nvar result = Inara.Post(events, JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(AppVars)));", next++),
+            Row("Get Commander Fleet Carrier", "var events = new JsonArray {\n    new JsonObject { [\"eventName\"] = \"getCommanderFleetCarrier\", [\"eventTimestamp\"] = DateTime.UtcNow.ToString(\"o\"), [\"eventData\"] = new JsonObject { [\"searchName\"] = AppVars.GetValueOrDefault(\"EDSM_COMMANDER_NAME\") ?? \"\" } }\n};\nvar result = Inara.Post(events, JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(AppVars)));", next++),
+            Row("Get Community Goals", "var events = new JsonArray {\n    new JsonObject { [\"eventName\"] = \"getCommunityGoals\", [\"eventTimestamp\"] = DateTime.UtcNow.ToString(\"o\"), [\"eventData\"] = new JsonObject() }\n};\nvar result = Inara.Post(events, JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(AppVars)));\nvar goals = result?[\"events\"]?.AsArray()?[0]?[\"eventData\"]?.AsArray();", next++),
+            Row("Get Station Market", "var stationName = Trigger?[\"StationName\"]?.GetValue<string>() ?? \"\";\nvar systemName = Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"\";\nvar events = new JsonArray {\n    new JsonObject { [\"eventName\"] = \"getStationMarket\", [\"eventTimestamp\"] = DateTime.UtcNow.ToString(\"o\"),\n        [\"eventData\"] = new JsonObject { [\"stationName\"] = stationName, [\"systemName\"] = systemName } }\n};\nvar result = Inara.Post(events, JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(AppVars)));", next++),
+            Row("Get Station Shipyard", "var stationName = Trigger?[\"StationName\"]?.GetValue<string>() ?? \"\";\nvar systemName = Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"\";\nvar events = new JsonArray {\n    new JsonObject { [\"eventName\"] = \"getStationShipyard\", [\"eventTimestamp\"] = DateTime.UtcNow.ToString(\"o\"),\n        [\"eventData\"] = new JsonObject { [\"stationName\"] = stationName, [\"systemName\"] = systemName } }\n};\nvar result = Inara.Post(events, JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(AppVars)));", next++),
+            Row("Get Station Outfitting", "var stationName = Trigger?[\"StationName\"]?.GetValue<string>() ?? \"\";\nvar systemName = Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"\";\nvar events = new JsonArray {\n    new JsonObject { [\"eventName\"] = \"getStationOutfitting\", [\"eventTimestamp\"] = DateTime.UtcNow.ToString(\"o\"),\n        [\"eventData\"] = new JsonObject { [\"stationName\"] = stationName, [\"systemName\"] = systemName } }\n};\nvar result = Inara.Post(events, JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(AppVars)));", next++),
+            Row("Get Systems", "var events = new JsonArray {\n    new JsonObject { [\"eventName\"] = \"getSystems\", [\"eventTimestamp\"] = DateTime.UtcNow.ToString(\"o\"),\n        [\"eventData\"] = new JsonArray { Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"Sol\" } }\n};\nvar result = Inara.Post(events, JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(AppVars)));\nvar systems = result?[\"events\"]?.AsArray()?[0]?[\"eventData\"]?.AsArray();", next++),
+        };
+
+        await context.CodeSnippets.AddRangeAsync(snippets);
+        await context.SaveChangesAsync();
+
+        static CodeSnippetEntity Sep(string name, int sortOrder) =>
+            new() { Name = name, Code = "", SortOrder = sortOrder, ItemType = 1, IsExpanded = true };
+
+        static CodeSnippetEntity Row(string name, string code, int sortOrder) =>
+            new() { Name = name, Code = code, SortOrder = sortOrder, ItemType = 0, IsExpanded = true };
+    }
+
+    public async Task SeedGameInputSnippetsAsync()
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        if (await context.CodeSnippets.AnyAsync(s => s.Name == "Game Input" && s.ItemType == 1))
+            return;
+
+        var maxSort = await context.CodeSnippets.MaxAsync(s => (int?)s.SortOrder) ?? 0;
+        var next = maxSort + 1;
+
+        var snippets = new CodeSnippetEntity[]
+        {
+            Sep("Game Input", next++),
+            Row("Press Key",
+                "// Requires: Allow Game Input permission\n" +
+                "await Input.Press(\"Key_Space\");",
+                next++),
+            Row("Hold Key",
+                "// Hold a key down for a duration (milliseconds)\n" +
+                "await Input.Hold(\"Key_Space\", durationMs: 500);",
+                next++),
+            Row("Key Sequence",
+                "// Press a sequence of keys with waits between\n" +
+                "await Input.Press(\"Key_T\");\n" +
+                "await Input.Wait(200);\n" +
+                "await Input.Press(\"Key_UpArrow\");\n" +
+                "await Input.Wait(100);",
+                next++),
+            Row("Press Binding",
+                "// Fire using the player's configured ED binding\n" +
+                "await Input.PressBinding(\"PrimaryFire\");",
+                next++),
+            Row("Hold Binding",
+                "// Hold a binding for a duration (milliseconds)\n" +
+                "await Input.HoldBinding(\"PrimaryFire\", durationMs: 2000);",
+                next++),
+            Row("Read Clipboard",
+                "var text = Input.GetClipboard();\n" +
+                "Result.Display = $\"Clipboard: {text}\";",
+                next++),
+            Row("Set Clipboard + Paste",
+                "// Write text to clipboard then paste into focused field\n" +
+                "await Input.SetClipboard(\"Hello, ARIA here!\");\n" +
+                "await Input.Wait(50);\n" +
+                "await Input.Paste();",
+                next++),
+            Row("Await Journal Event",
+                "// Register BEFORE the input that triggers the event\n" +
+                "var waiter = Journal.WhenNext(\"FSDJump\", timeoutMs: 30000);\n" +
+                "await Input.PressBinding(\"HyperSuperCombination\");\n" +
+                "var evt = await waiter;\n" +
+                "if (evt != null)\n" +
+                "    Result.Announcement = $\"Arrived at {evt[\\\"StarSystem\\\"]?.GetValue<string>()}\";",
+                next++),
+        };
+
+        await context.CodeSnippets.AddRangeAsync(snippets);
+        await context.SaveChangesAsync();
+
+        static CodeSnippetEntity Sep(string name, int sortOrder) =>
+            new() { Name = name, Code = "", SortOrder = sortOrder, ItemType = 1, IsExpanded = true };
+
+        static CodeSnippetEntity Row(string name, string code, int sortOrder) =>
+            new() { Name = name, Code = code, SortOrder = sortOrder, ItemType = 0, IsExpanded = true };
+    }
+
     public async Task<List<CodeSnippetModel>> GetAllAsync()
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

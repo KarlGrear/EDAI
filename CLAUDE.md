@@ -52,6 +52,8 @@ Use `EDAI.Button.Primary` (defined in `App.xaml`, `BasedOn MaterialDesignRaisedB
 
 **After every code change — add, update, or remove tests as appropriate.** When a class is deleted, delete its test file. When a new class is added, add a corresponding test file. When behavior changes, update the relevant tests. Never leave tests exercising code that no longer exists.
 
+Test subdirectories: `Data/Repositories/`, `Input/`, `Journal/`, `Matching/`, `Models/`, `OpenAI/`, `Pipeline/`, `Scripting/`, `TTS/`, `UI/Services/`.
+
 ---
 
 ## UI Theme Rules
@@ -115,7 +117,11 @@ Every new UI element — form controls, panels, borders, text, separators — **
 `PipelineOrchestrator.SendAiAsync(prompt, modelOverride)` routes to `IClaudeService` or `IOpenAIService` based on the effective model string. Claude is used when the model name starts with `"claude-"` (case-insensitive). Both services are registered as singletons; only one is called per pipeline run. Per-config `ModelOverride` takes precedence over the app-default model from settings.
 
 ### Voice Input
-`IVoiceInputService` (implemented by `VoiceInputService`) listens for a configurable global hotkey via `IGlobalHotkeyService`. On activation it records audio, transcribes via `WhisperSpeechEngine` (OpenAI Whisper API) or `SapiSpeechEngine` (offline SAPI), then runs the transcribed text through a standalone AI call using settings from `SettingsModel.Voice*` properties. State changes (`Idle → Listening → Transcribing → Thinking → Idle`) are surfaced via `IVoiceInputService.StateChanged` and drive `VoiceOverlayWindow` (a small always-on-top HUD). Push-to-talk mode is controlled by `VoicePttMode` (`Toggle | Hold`). Voice input is started/stopped by `App.xaml.cs` based on `SettingsModel.VoiceInputEnabled`.
+`IVoiceInputService` (implemented by `VoiceInputService`) listens for a configurable global hotkey via `IGlobalHotkeyService`. On activation it records audio, transcribes via `WhisperSpeechEngine` (OpenAI Whisper API) or `SapiSpeechEngine` (offline SAPI), then:
+1. Checks `IVoiceTriggerMatcher.FindVoiceMatchesAsync` against the transcription — if any configs match, each runs through `IPipelineOrchestrator.RunDirectAsync`; the response is stored to `IConversationHistoryRepository`.
+2. If no voice-trigger configs match, the transcribed text is sent as a conversational AI call using `SettingsModel.Voice*` settings; history context is prepended from `IConversationHistoryRepository.GetWindowAsync`.
+
+State changes (`Idle → Listening → Transcribing → Thinking → Idle`) are surfaced via `IVoiceInputService.StateChanged` and drive `VoiceOverlayWindow` (a small always-on-top HUD). Push-to-talk mode is controlled by `VoicePttMode` (`Toggle | Hold`). Voice input is started/stopped by `App.xaml.cs` based on `SettingsModel.VoiceInputEnabled`.
 
 ### Custom Controls (`EDAI.UI/Controls/`)
 New reusable controls live here. Current controls:
@@ -141,7 +147,7 @@ Current converters:
 - `BoolToExpandArrowConverter` — `true → "▾"`, `false → "▸"`
 - `InverseBoolConverter` — `true → false`, `false → true`
 - `InverseBoolToVisibilityConverter` — `true → Collapsed`, `false → Visible`
-- `EnumToBoolConverter` — compares enum value to `ConverterParameter`; returns `bool`. Used for radio-button-style enum binding.
+- `EnumToBoolConverter` — compares enum value to `ConverterParameter`; returns `bool`. Used for radio-button-style enum binding and `TriggerType` / `VoiceTriggerPatternMode` radio buttons.
 
 ---
 
@@ -163,7 +169,9 @@ Current converters:
 
 **`ConfigPipeline`** — internal per-config unbounded channel queue. Multiple configs run concurrently; triggers within the same config are serialized. `PipelineOrchestrator` keeps a `ConcurrentDictionary<int, ConfigPipeline>` (one per config).
 
-**`TriggerMatcher`** — loads all enabled configs and returns those whose `TriggerEvent` matches `ParsedJournalEvent.EventType` (case-insensitive string comparison). One event type per config.
+**`TriggerMatcher`** — loads all enabled configs and returns those whose `TriggerEvent` matches `ParsedJournalEvent.EventType` (case-insensitive string comparison). Configs with `TriggerType = Voice` are excluded — they only fire from voice. Configs with `TriggerType = JournalEvent` or `Both` are included.
+
+**`VoiceTriggerMatcher`** — `IVoiceTriggerMatcher` / `VoiceTriggerMatcher` in `EDAI.Core/Matching/`. Loaded by `VoiceInputService`. For each enabled config with `TriggerType = Voice | Both`, tests the transcribed text against `VoiceTriggerPatterns` using either Simple or Regex mode. Simple mode: ordered word matching with `[optional]` words; each pattern line is independent. Regex mode: each pattern line is a .NET regex tested with `RegexOptions.IgnoreCase`; invalid patterns are skipped (no exception). Configs with `TriggerType = JournalEvent` are excluded.
 
 **`PromptBuilder`** — assembles the AI user message: config prompt → triggering event JSON → selected aux files (Status, NavRoute, Market, etc.) → filtered session variables → schema instruction. The schema instruction tells the model to respond with `{"Display": "...", "Announcement": "..."}`.
 
@@ -191,7 +199,10 @@ Key properties on `EventConfigurationModel`:
 
 | Property | Type | Purpose |
 |---|---|---|
-| `TriggerEvent` | `string` | Single journal event type name (e.g. `"FSDJump"`) |
+| `TriggerType` | `TriggerType` | `JournalEvent \| Voice \| Both` — controls whether config fires from journal, voice commands, or either |
+| `VoiceTriggerPatterns` | `string?` | Multi-line patterns (one per line) matched against STT transcript |
+| `VoiceTriggerPatternMode` | `VoiceTriggerPatternMode` | `Simple` (ordered word match + `[optional]`) or `Regex` (.NET regex per line) |
+| `TriggerEvent` | `string` | Single journal event type name (e.g. `"FSDJump"`); only used when `TriggerType != Voice` |
 | `ProcessingType` | `ScriptProcessingType` | `None \| Ai \| Script` |
 | `ProcessScript` | `string?` | C# process script source |
 | `TriggerConditionScript` | `string?` | C# condition script, evaluated before processing |
@@ -300,10 +311,15 @@ C# scripting via Roslyn (`Microsoft.CodeAnalysis.CSharp.Scripting`). Two script 
 | `ShipLocker` | `JsonNode` | ShipLocker.json |
 | `ModulesInfo` | `JsonNode` | ModulesInfo.json |
 | `Session` | `JsonNode` | session.json — **always read fresh from disk at each access** |
+| `AppVars` | `IReadOnlyDictionary<string, string?>` | Snapshot of all AppVar key-value pairs loaded at script start; secrets decrypted |
+| `Binds` | `IBindsReader` | Elite Dangerous keybindings (all scripts) |
+| `Input` | `ScriptInputGlobal` | Keyboard input methods — **process scripts only, requires Allow Game Input** |
+| `Journal` | `ScriptJournalGlobal` | Event-await methods — **process scripts only, requires Allow Game Input** |
 | `Result` | `ScriptResult` | **Process scripts only** |
 
 Aux file globals are `null` if the file doesn't exist — scripts must null-check.
 `Session` is also `null` when session.json doesn't exist yet. Unlike the other aux globals (snapshots taken at script start), `Session` re-reads the file on every property access so concurrent pipeline writes are immediately visible.
+`AppVars` is an empty dictionary (never null) if no entries exist.
 
 **Session write methods (available in all scripts):**
 
@@ -369,7 +385,7 @@ Window position/size persisted in `SettingsModel` (`ScriptDesignerLeft`, `Script
 
 ### Code Snippets Library
 
-Persistent, database-backed library of reusable script fragments. Managed via `ICodeSnippetRepository` / `CodeSnippetRepository`. Seeded with ~42 built-in snippets across 8 categories on first run.
+Persistent, database-backed library of reusable script fragments. Managed via `ICodeSnippetRepository` / `CodeSnippetRepository`. Seeded with ~42 built-in snippets across 8 categories on first run, plus 35 external API snippets across 3 categories (Spansh, EDSM, Inara) added via `SeedApiSnippetsAsync()`, plus 8 Game Input snippets added via `SeedGameInputSnippetsAsync()`. All seedings are idempotent.
 
 **Models:**
 - `CodeSnippetModel` — `Id, Name, Code, SortOrder, ItemType (Snippet|Separator), IsExpanded`
@@ -384,3 +400,219 @@ Persistent, database-backed library of reusable script fragments. Managed via `I
 **Expanded editor overlay:** Clicking into the small code editor fires `EditorExpansionRequested`; the host window shows a full-screen overlay `Border` (no new window). Two-way sync uses `_expandedEditorSyncing` flag to prevent feedback loops.
 
 **`JsonTextBox` control:** Built-in Format JSON action, Ctrl+F Find/Replace bar (floats top-right), adorner-based match highlighting (current match = bright orange; other matches = light orange). Case-sensitive toggle, previous/next, replace single/all.
+
+---
+
+## Voice Triggers
+
+Configs can fire from voice commands in addition to (or instead of) journal events. Controlled by `TriggerType` on each `EventConfigurationModel`:
+
+| Value | Fires from |
+|---|---|
+| `JournalEvent` (default) | Journal events only — existing behavior |
+| `Voice` | Voice commands only |
+| `Both` | Either journal event or voice command |
+
+### Pattern Matching
+
+When `TriggerType` includes voice (`Voice` or `Both`), the config's `VoiceTriggerPatterns` is a multi-line string where each line is an independent pattern.
+
+**Simple mode** (`VoiceTriggerPatternMode.Simple`):
+- Pattern words must appear in the transcript in the same left-to-right order (non-contiguous is fine).
+- Words wrapped in `[brackets]` are optional — the match succeeds whether they appear or not.
+- Matching is case-insensitive.
+- Example: `"jump [to] system"` matches "jump to the next system" and "jump system now".
+
+**Regex mode** (`VoiceTriggerPatternMode.Regex`):
+- Each line is a .NET regular expression tested with `RegexOptions.IgnoreCase`.
+- Invalid patterns are silently skipped (no exception thrown).
+- Example: `@"\bjump\b"` matches any transcript containing the word "jump".
+
+### Flow
+`VoiceInputService.HandleTranscriptionAsync`:
+1. Calls `IVoiceTriggerMatcher.FindVoiceMatchesAsync(transcript)`.
+2. For each matching config, calls `IPipelineOrchestrator.RunDirectAsync(config, syntheticEvent)` which returns an `AiResponse?`.
+3. Stores `user` + `assistant` turns in `IConversationHistoryRepository` if the response is non-null.
+4. If no voice-trigger configs matched, falls back to the conversational voice AI call (uses history window).
+
+---
+
+## Conversational Memory
+
+Rolling conversation history for the voice AI fallback path, stored in the `ConversationHistory` SQLite table.
+
+**Repository:** `IConversationHistoryRepository` / `ConversationHistoryRepository`
+
+**Model:** `ConversationHistoryModel` — `Id`, `Role` (`"user"` | `"assistant"`), `Content`, `Timestamp`
+
+**Key methods:**
+- `AddAsync(entry)` — append a turn
+- `GetWindowAsync(maxTurns, maxAgeHours)` — returns the most recent `maxTurns` entries that are no older than `maxAgeHours`, ordered chronologically (oldest first)
+- `TrimAsync(maxTurns, maxAgeHours)` — prunes entries beyond the window; called after each voice exchange
+- `ClearAllAsync()` — wipes the entire history
+
+**Settings:** `SettingsModel.ConversationHistoryMaxTurns` (default 20) and `ConversationHistoryMaxAgeHours` (default 2), editable in Settings → Voice tab.
+
+**UI:** "Forget Conversation Memory" button in the main toolbar (`BrainOff` icon) calls `ClearAllAsync()`.
+
+---
+
+## AppVars
+
+Persistent application-level key-value store for user-configurable values (API keys, preferences, etc.). Stored in the `AppVars` SQLite table.
+
+**Repository:** `IAppVarRepository` / `AppVarRepository`
+
+**Model:** `AppVarModel` — `Id`, `Key`, `Value`, `Description`, `IsSecret` (bool), `IsSystem` (bool)
+
+**Secret handling:** When `IsSecret = true`, the value is encrypted with Windows DPAPI via `DpapiHelper` before being written to `ValueEncrypted`. On read, `DpapiHelper.Decrypt` is applied. The plain `Value` property on the model always holds the decrypted string.
+
+**System entries:** 4 entries seeded at startup by `SeedSystemEntriesAsync()` (idempotent):
+
+| Key | Purpose |
+|---|---|
+| `SPANSH_API_KEY` | Spansh API authentication |
+| `EDSM_API_KEY` | EDSM API authentication |
+| `EDSM_COMMANDER_NAME` | EDSM commander name for flight log queries |
+| `INARA_API_KEY` | Inara API authentication |
+
+System entries (`IsSystem = true`) cannot be deleted via `DeleteAsync` — the method is a no-op for them.
+
+**Scripts:** AppVars are exposed as `IReadOnlyDictionary<string, string?> AppVars` in `ScriptGlobals`. The dictionary is populated async by `BuildScriptGlobalsAsync` before script execution. Values are pre-decrypted; scripts access them as plain strings.
+
+**UI:** Settings → App Vars tab. DataGrid shows all vars; Value column is editable. Delete button disabled for system entries. Form at bottom adds new (non-system) entries.
+
+---
+
+## External API Script Globals
+
+Three static helper classes in `EDAI.Core/Globals/` provide methods for calling external APIs from scripts. Access them via `using static` directives:
+
+```csharp
+using static SpanshGlobal;
+using static EdsmGlobal;
+using static InaraGlobal;
+```
+
+These classes are **not** auto-injected — they must be listed as user-authored global scripts or referenced explicitly. API keys are read from `AppVars` inside each method. All methods are `async Task<JsonNode?>` returning null on error (never throw).
+
+**SpanshGlobal** — route planning and galaxy data:
+`AutocompleteSystem`, `NearestPopulated`, `NeutronRoute`, `RoadToRiches`, `ExobiologyRoute`, `FleetCarrierRoute`, `TouristRoute`, `AmmoniaRoute`, `GenericStarsRoute`, `SearchSystems`, `SearchBodies`, `SearchStations`
+
+**EdsmGlobal** — EDSM system and commander data:
+`GetSystem`, `GetSphereSystems`, `GetCubeSystems`, `GetBodies`, `GetEstimatedValue`, `GetStations`, `GetFactions`, `GetTraffic`, `GetDeaths`, `GetCommanderPosition`, `GetCommanderCredits`, `GetPositionFromLogs`
+
+**InaraGlobal** — Inara profile and market data:
+`getCommanderProfile`, `getCommanderSquadron`, `getCommanderFleetCarrier`, `getCommunityGoals`, `getStationMarket`, `getStationShipyard`, `getStationOutfitting`, `getSystems`
+
+Requires the Network permission to be enabled in App Settings (`System.Net.Http` namespace gate). Code snippets for all 35 methods are seeded into the Code Snippets Library under Spansh/EDSM/Inara categories.
+
+---
+
+## Game Input Automation
+
+Scripts can send keyboard input to Elite Dangerous and react to the resulting journal events. Controlled by the **Allow Game Input** permission (App Settings → Scripting, off by default). Also requires `<UseWindowsForms>true</UseWindowsForms>` already present in `EDAI.UI.csproj`.
+
+### Permission and Timing
+
+**`ScriptingAllowGameInput`** (`bool`, default `false`) — gates access to the `Input.*` and `Journal.*` globals. When false, calling any method on those globals throws `InvalidOperationException`.
+
+**`GameInputWaitMultiplier`** (`GameInputWaitMultiplier` enum, default `Normal`) — scales all `Input.Wait` durations:
+- `Slow` = 1.5× — for older machines or games with longer loading times
+- `Normal` = 1.0×
+- `Fast` = 0.7× — for high-end machines
+
+Both settings are stored in the `Settings` table and editable in Settings → Scripting tab.
+
+### Key Scan Code Layer
+
+**`ScanCodeMap`** (`EDAI.Core/Input/ScanCodeMap.cs`, `internal`) — maps Elite Dangerous key names (e.g. `"Key_Space"`, `"Key_F1"`) to hardware scan codes. `TryGet(keyName, out ushort scan, out bool extended)` returns false for unknown keys. `AllKeyNames` returns the full set. Case-insensitive. Access via `InternalsVisibleTo("EDAI.Tests")`.
+
+**`SendInputHelper`** (`EDAI.Core/Input/SendInputHelper.cs`, `internal`) — P/Invoke wrapper around Win32 `SendInput`. Always uses `KEYEVENTF_SCANCODE`; adds `KEYEVENTF_EXTENDEDKEY` for navigation keys (arrows, Home, End, Insert, Delete, PgUp/PgDn, NumLock, etc.). Returns false when the key name is unknown (no exception). `KeyDownAsync(key)`, `KeyUpAsync(key)`, `KeyPressAsync(key, holdMs)`.
+
+### Binds Parsing
+
+**`IBindsReader`** (`EDAI.Core/Interfaces/IBindsReader.cs`) — `this[string actionName]` returns `KeyBinding?`; `HasKeyboard(string)` returns bool; `IsHold(string)` returns bool.
+
+**`BindsParser`** (`EDAI.Core/Input/BindsParser.cs`) — reads `StartPreset.start` then `{preset}.binds` from the Elite Dangerous bindings directory. Uses `XDocument` to parse keyboard bindings; ignores `{NoDevice}` entries. Implements `IDisposable` — owns a `FileSystemWatcher` that hot-reloads on `.binds` changes. Key lookup is case-insensitive. Registered as `IBindsReader` singleton in `App.xaml.cs`.
+
+**`KeyBinding`** record — `PrimaryKey`, `PrimaryModifier`, `SecondaryKey`, `SecondaryModifier`, `IsHold`.
+
+**`NullBindsReader`** (`EDAI.Core/Input/NullBindsReader.cs`, `internal`) — null object; all lookups return null/false.
+
+### Clipboard Abstraction
+
+**`IClipboardService`** (`EDAI.Core/Interfaces/IClipboardService.cs`) — `GetText()` returns `string?`; `SetTextAsync(string)` returns `Task`.
+
+**`ClipboardService`** (`EDAI.UI/Services/ClipboardService.cs`) — marshals all clipboard calls to the WPF `Dispatcher` (Win32 clipboard requires an STA thread). Uses `System.Windows.Clipboard` explicitly to avoid ambiguity with `System.Windows.Forms.Clipboard`.
+
+**`NullClipboardService`** (`EDAI.Core/Input/NullClipboardService.cs`, `internal`) — null object.
+
+### Journal Event Bus
+
+**`IJournalEventBus`** (`EDAI.Core/Interfaces/IJournalEventBus.cs`) — `Publish(eventType, data)`, `WhenNextAsync(eventType, timeoutMs, ct)`, `WhenNextAnyAsync(eventTypes[], timeoutMs, ct)`.
+
+**`JournalEventBus`** (`EDAI.Core/Pipeline/JournalEventBus.cs`) — one-shot `TaskCompletionSource<JsonNode?>` bus. Keyed `ConcurrentDictionary<string, ConcurrentDictionary<Guid, TCS>>`. Each `WhenNextAsync` registration uses a unique `Guid`; `Publish` removes and fires all matching slots. Timeout uses `CancellationTokenSource.CreateLinkedTokenSource`. The cancellation registration variable **must** be named (e.g. `reg`), not `_`, because `_` conflicts with the discard operator used in `TryRemove(id, out _)`.
+
+`PipelineOrchestrator.ProcessAsync` calls `_journalEventBus.Publish(...)` for every parsed event before routing to config pipelines. The publish call is wrapped in `try/catch` — event bus errors must never propagate into the pipeline.
+
+**`NullJournalEventBus`** (`EDAI.Core/Pipeline/NullJournalEventBus.cs`, `internal`) — null object; `WhenNextAsync` / `WhenNextAnyAsync` return null immediately.
+
+### Script Globals — Input and Journal
+
+Both globals are populated in `PipelineOrchestrator.BuildScriptGlobalsAsync`. Condition scripts receive `ScriptInputGlobal.Disabled` and `ScriptJournalGlobal.Disabled` (game-input-not-allowed stubs) to prevent accidental input from condition evaluations.
+
+**`ScriptInputGlobal`** (`EDAI.Core/Scripting/ScriptInputGlobal.cs`) — exposed as `Input` in process scripts:
+
+| Method | Description |
+|---|---|
+| `Press(key)` | Tap a key by name (returns `bool`: false if unknown key) |
+| `Hold(key, ms)` | Hold a key for `ms` milliseconds |
+| `KeyDown(key)` | Send key-down only |
+| `KeyUp(key)` | Send key-up only |
+| `Wait(ms)` | Delay scaled by `WaitMultiplier` |
+| `PressBinding(action)` | Press the primary keyboard binding for an ED action |
+| `HoldBinding(action, ms)` | Hold the primary keyboard binding |
+| `GetClipboard()` | Read clipboard text — **no permission gate** (available in all scripts) |
+| `SetClipboard(text)` | Write to clipboard — requires Allow Game Input + process script |
+| `Paste()` | Send Ctrl+V |
+
+`GetClipboard()` is the only method with no guards. All other methods throw `InvalidOperationException` if called from a condition script or when Allow Game Input is false.
+
+**`ScriptJournalGlobal`** (`EDAI.Core/Scripting/ScriptJournalGlobal.cs`) — exposed as `Journal` in process scripts:
+
+| Method | Description |
+|---|---|
+| `WhenNext(eventType, timeoutMs)` | Returns `Task<JsonNode?>` completing on next matching event or null on timeout |
+| `WhenNextAny(eventTypes[], timeoutMs)` | Returns `Task<JsonNode?>` completing on first matching event from the list |
+
+Both methods throw if called from a condition script or without Allow Game Input. **Call these BEFORE** sending the key that triggers the event — register the waiter first, then press.
+
+### Globals Table Update
+
+The `ScriptGlobals` type gains three new properties:
+
+| Variable | Type | Available in |
+|---|---|---|
+| `Binds` | `IBindsReader` | All scripts |
+| `Input` | `ScriptInputGlobal` | Process scripts (condition scripts get disabled stub) |
+| `Journal` | `ScriptJournalGlobal` | Process scripts (condition scripts get disabled stub) |
+
+### Settings — New Fields
+
+| Field | Type | Default | Purpose |
+|---|---|---|---|
+| `ScriptingAllowGameInput` | `bool` | `false` | Permission gate for Input.* / Journal.* |
+| `GameInputWaitMultiplier` | `GameInputWaitMultiplier` | `Normal` | Wait timing scale |
+
+Stored as `INTEGER` and `TEXT` in the `Settings` table (migration `20260527130000_AddGameInputSettings`).
+
+### Code Snippets
+
+`SeedGameInputSnippetsAsync()` (idempotent, keyed on separator name `"Game Input"`) seeds 8 snippets:
+`Press Key`, `Hold Key`, `Key Sequence`, `Press Binding`, `Hold Binding`, `Read Clipboard`, `Set Clipboard + Paste`, `Await Journal Event`.
+
+### Input Presets
+
+10 presets in `presets/input/` (`CategoryName: "Input"`, `triggerType: 1` Voice, `processingType: 2` Script):
+`fire-weapons`, `deploy-hardpoints`, `boost`, `supercruise`, `hyperspace-jump`, `landing-gear`, `cargo-scoop`, `silent-running`, `chaff`, `night-vision`.

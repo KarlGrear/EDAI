@@ -99,4 +99,38 @@ public sealed class TriggerMatcherTests
         var results = await matcher.FindMatchesAsync(new ParsedJournalEvent("FSDJump", "{}"), cts.Token);
         Assert.Single(results);
     }
+
+    [Fact]
+    public async Task FindMatchesAsync_VoiceOnlyConfig_IsExcludedFromJournalMatching()
+    {
+        var voiceOnly = new EventConfigurationModel
+        {
+            Id = 1, Title = "Voice Only", IsEnabled = true,
+            TriggerEvent = "FSDJump",
+            TriggerType  = TriggerType.Voice,
+        };
+        var repo = new Mock<IEventConfigurationRepository>();
+        repo.Setup(r => r.GetEnabledAsync()).ReturnsAsync([voiceOnly]);
+        var matcher = new TriggerMatcher(repo.Object, NullLogger<TriggerMatcher>.Instance);
+
+        var results = await matcher.FindMatchesAsync(new ParsedJournalEvent("FSDJump", "{}"));
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public async Task FindMatchesAsync_BothTriggerType_IsIncludedInJournalMatching()
+    {
+        var both = new EventConfigurationModel
+        {
+            Id = 1, Title = "Both", IsEnabled = true,
+            TriggerEvent = "FSDJump",
+            TriggerType  = TriggerType.Both,
+        };
+        var repo = new Mock<IEventConfigurationRepository>();
+        repo.Setup(r => r.GetEnabledAsync()).ReturnsAsync([both]);
+        var matcher = new TriggerMatcher(repo.Object, NullLogger<TriggerMatcher>.Instance);
+
+        var results = await matcher.FindMatchesAsync(new ParsedJournalEvent("FSDJump", "{}"));
+        Assert.Single(results);
+    }
 }

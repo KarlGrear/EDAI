@@ -89,6 +89,12 @@
                         Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
                     <materialDesign:PackIcon Kind="DeleteSweep" />
                 </Button>
+                <Button Command="{Binding ForgetMemoryCommand}"
+                        Style="{StaticResource MaterialDesignToolButton}"
+                        ToolTip="Forget Conversation Memory"
+                        Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
+                    <materialDesign:PackIcon Kind="BrainOff" />
+                </Button>
                 <Button Command="{Binding ShowAboutCommand}"
                         Style="{StaticResource MaterialDesignToolButton}"
                         ToolTip="About Elite Dangerous AI"

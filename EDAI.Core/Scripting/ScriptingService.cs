@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using EDAI.Core.Globals;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
 using Microsoft.CodeAnalysis;
@@ -18,6 +19,9 @@ public sealed class ScriptingService : IScriptingService
     private readonly ILogger<ScriptingService> _logger;
 
     private volatile ScriptingPermissions _permissions = new();
+
+    public bool IsGameInputAllowed => _permissions.GameInput;
+    public double WaitMultiplier   => _permissions.WaitMultiplier;
     private volatile IReadOnlyList<GlobalScriptModel> _globalScripts = [];
 
     // Cached delegates; Error != null means compilation failed — stored so we don't retry on every trigger.
@@ -311,7 +315,8 @@ public sealed class ScriptingService : IScriptingService
             typeof(Enumerable).Assembly,          // System.Linq
             typeof(JsonNode).Assembly,            // System.Text.Json
             typeof(StringBuilder).Assembly,       // System.Text
-            typeof(ScriptResult).Assembly,        // EDAI.Core
+            typeof(ScriptResult).Assembly,        // EDAI.Core (includes Spansh, Edsm, Inara)
+            typeof(HttpClient).Assembly,          // System.Net.Http (needed by API globals)
         };
 
         var imports = new List<string>
@@ -322,6 +327,7 @@ public sealed class ScriptingService : IScriptingService
             "System.Text",
             "System.Text.Json",
             "System.Text.Json.Nodes",
+            "EDAI.Core.Globals",               // Spansh, Edsm, Inara available by type name
         };
 
         if (p.FileSystem)        imports.Add("System.IO");

@@ -26,6 +26,10 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
     private readonly IJournalAuxFileReader _auxReader;
     private readonly IScriptingService _scriptingService;
     private readonly ISessionService _sessionService;
+    private readonly IAppVarRepository _appVarRepo;
+    private readonly IJournalEventBus _journalEventBus;
+    private readonly IBindsReader _bindsReader;
+    private readonly IClipboardService _clipboardService;
     private readonly ILogger<PipelineOrchestrator> _logger;
 
     public event EventHandler<ParsedJournalEvent>? EventReceived;
@@ -46,6 +50,10 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         IJournalAuxFileReader auxReader,
         IScriptingService scriptingService,
         ISessionService sessionService,
+        IAppVarRepository appVarRepo,
+        IJournalEventBus journalEventBus,
+        IBindsReader bindsReader,
+        IClipboardService clipboardService,
         ILogger<PipelineOrchestrator> logger)
     {
         _triggerMatcher   = triggerMatcher;
@@ -59,12 +67,17 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         _auxReader        = auxReader;
         _scriptingService = scriptingService;
         _sessionService   = sessionService;
+        _appVarRepo       = appVarRepo;
+        _journalEventBus  = journalEventBus;
+        _bindsReader      = bindsReader;
+        _clipboardService = clipboardService;
         _logger           = logger;
     }
 
     public async Task ProcessAsync(ParsedJournalEvent journalEvent, CancellationToken cancellationToken = default)
     {
         EventReceived?.Invoke(this, journalEvent);
+        PublishToEventBus(journalEvent);
 
         IReadOnlyList<EventConfigurationModel> matches;
         try
@@ -104,19 +117,19 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         return Task.CompletedTask;
     }
 
-    public async Task RunDirectAsync(
+    public async Task<AiResponse?> RunDirectAsync(
         ParsedJournalEvent journalEvent,
         EventConfigurationModel config,
         CancellationToken cancellationToken = default)
     {
         EventReceived?.Invoke(this, journalEvent);
 
-        if (IsCooldownActive(journalEvent.EventType, config)) return;
+        if (IsCooldownActive(journalEvent.EventType, config)) return null;
 
-        await RunAsync(config, journalEvent).ConfigureAwait(false);
+        return await RunAsync(config, journalEvent).ConfigureAwait(false);
     }
 
-    private async Task RunAsync(EventConfigurationModel config, ParsedJournalEvent triggeringEvent)
+    private async Task<AiResponse?> RunAsync(EventConfigurationModel config, ParsedJournalEvent triggeringEvent)
     {
         _logger.LogInformation("Pipeline: {Config} triggered by {Event} (cooldown={CooldownMs}ms)",
             config.Title, triggeringEvent.EventType, config.TriggerTimeoutMs);
@@ -125,7 +138,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
             // ── 1. Trigger condition (script only) ────────────────────────────────
             if (!string.IsNullOrWhiteSpace(config.TriggerConditionScript))
             {
-                var globals = BuildScriptGlobals(triggeringEvent);
+                var globals = await BuildScriptGlobalsAsync(triggeringEvent, isConditionScript: true).ConfigureAwait(false);
                 var (triggerPassed, conditionError) = await _scriptingService
                     .EvaluateConditionAsync(config.TriggerConditionScript, globals, CancellationToken.None)
                     .ConfigureAwait(false);
@@ -135,13 +148,13 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
                     _logger.LogWarning("Pipeline: {Config} condition script error: {Error}", config.Title, conditionError);
                     await DispatchScriptErrorAsync(config, triggeringEvent,
                         $"Condition script error — {config.Title}\n{conditionError}").ConfigureAwait(false);
-                    return;
+                    return null;
                 }
 
                 if (!triggerPassed)
                 {
                     _logger.LogDebug("Pipeline: {Config} trigger condition false, skipping", config.Title);
-                    return;
+                    return null;
                 }
             }
 
@@ -158,12 +171,12 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
                     _promptBuilder.Build(context);
                     context.RawAiResponse = await SendAiAsync(context.BuiltPrompt!, config.ModelOverride)
                         .ConfigureAwait(false);
-                    if (string.IsNullOrWhiteSpace(context.RawAiResponse)) return;
+                    if (string.IsNullOrWhiteSpace(context.RawAiResponse)) return null;
                     break;
 
                 case ScriptProcessingType.Script:
-                    if (string.IsNullOrWhiteSpace(config.ProcessScript)) return;
-                    var scriptGlobals = BuildScriptGlobals(triggeringEvent);
+                    if (string.IsNullOrWhiteSpace(config.ProcessScript)) return null;
+                    var scriptGlobals = await BuildScriptGlobalsAsync(triggeringEvent, isConditionScript: false).ConfigureAwait(false);
                     var scriptResult = await _scriptingService
                         .RunProcessScriptAsync(config.ProcessScript, scriptGlobals, CancellationToken.None)
                         .ConfigureAwait(false);
@@ -172,7 +185,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
                         _logger.LogWarning("Pipeline: {Config} process script error: {Error}", config.Title, scriptResult.Error);
                         await DispatchScriptErrorAsync(config, triggeringEvent,
                             $"Process script error — {config.Title}\n{scriptResult.Error}").ConfigureAwait(false);
-                        return;
+                        return null;
                     }
                     context.RawAiResponse = scriptResult.ToJson();
                     break;
@@ -186,11 +199,14 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
             await _outputDispatcher
                 .DispatchAsync(context, CancellationToken.None)
                 .ConfigureAwait(false);
+
+            return context.ParsedResponse;
         }
         catch (Exception ex)
         {
             _errorService.ReportMinor(nameof(PipelineOrchestrator),
                 $"Pipeline run failed for '{config.Title}': {ex.Message}", ex);
+            return null;
         }
     }
 
@@ -224,13 +240,27 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         return await _openAiService.SendAsync(prompt, modelOverride, CancellationToken.None).ConfigureAwait(false);
     }
 
-    private ScriptGlobals BuildScriptGlobals(ParsedJournalEvent trigger)
+    private async Task<ScriptGlobals> BuildScriptGlobalsAsync(ParsedJournalEvent trigger, bool isConditionScript = false)
     {
         static JsonNode? ParseOrNull(string? json)
         {
             if (string.IsNullOrWhiteSpace(json)) return null;
             try { return JsonNode.Parse(json); } catch { return null; }
         }
+
+        IReadOnlyDictionary<string, string?> appVars;
+        try
+        {
+            var vars = await _appVarRepo.GetAllAsync().ConfigureAwait(false);
+            appVars = vars.ToDictionary(v => v.Key, v => v.Value);
+        }
+        catch
+        {
+            appVars = new Dictionary<string, string?>();
+        }
+
+        var gameInputAllowed = _scriptingService.IsGameInputAllowed;
+        var waitMultiplier   = _scriptingService.WaitMultiplier;
 
         return new ScriptGlobals(_sessionService)
         {
@@ -243,7 +273,23 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
             Shipyard    = ParseOrNull(_auxReader.Read("shipyard")),
             ShipLocker  = ParseOrNull(_auxReader.Read("shipLocker")),
             ModulesInfo = ParseOrNull(_auxReader.Read("modulesinfo")),
+            AppVars     = appVars,
+            Binds       = _bindsReader,
+            Input       = new ScriptInputGlobal(_bindsReader, _clipboardService, waitMultiplier, isConditionScript, gameInputAllowed),
+            Journal     = new ScriptJournalGlobal(_journalEventBus, isConditionScript, gameInputAllowed),
         };
+    }
+
+    private void PublishToEventBus(ParsedJournalEvent journalEvent)
+    {
+        try
+        {
+            JsonNode data = string.IsNullOrWhiteSpace(journalEvent.RawJson)
+                ? new JsonObject()
+                : JsonNode.Parse(journalEvent.RawJson) ?? new JsonObject();
+            _journalEventBus.Publish(journalEvent.EventType, data);
+        }
+        catch { /* event bus publish must never throw into the pipeline */ }
     }
 
     private bool IsCooldownActive(string eventType, EventConfigurationModel config)

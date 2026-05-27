@@ -28,7 +28,10 @@ public sealed class ConfigExportPayload
 
     // Trigger
     public bool IsEnabled { get; init; }
+    public TriggerType TriggerType { get; init; } = TriggerType.JournalEvent;
     public string TriggerEvent { get; init; } = string.Empty;
+    public string? VoiceTriggerPatterns { get; init; }
+    public VoiceTriggerPatternMode VoiceTriggerPatternMode { get; init; } = VoiceTriggerPatternMode.Simple;
     public string? TriggerConditionScript { get; init; }
     public long TriggerTimeoutMs { get; init; }
 

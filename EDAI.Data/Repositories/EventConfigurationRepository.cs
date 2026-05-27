@@ -137,6 +137,9 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
         LastModified           = e.LastModified,
         CreatedAt              = e.CreatedAt,
         UpdatedAt              = e.UpdatedAt,
+        TriggerType            = Enum.TryParse<TriggerType>(e.TriggerType, out var tt) ? tt : TriggerType.JournalEvent,
+        VoiceTriggerPatterns   = e.VoiceTriggerPatterns,
+        VoiceTriggerPatternMode = Enum.TryParse<VoiceTriggerPatternMode>(e.VoiceTriggerPatternMode, out var vtpm) ? vtpm : VoiceTriggerPatternMode.Simple,
     };
 
     private static EventConfigurationEntity ToEntity(EventConfigurationModel m)
@@ -180,6 +183,9 @@ public sealed class EventConfigurationRepository : IEventConfigurationRepository
         e.Priority               = m.Priority.ToString();
         e.PipelineId             = m.PipelineId;
         e.LastModified           = m.LastModified;
+        e.TriggerType            = m.TriggerType.ToString();
+        e.VoiceTriggerPatterns   = m.VoiceTriggerPatterns;
+        e.VoiceTriggerPatternMode = m.VoiceTriggerPatternMode.ToString();
     }
 
     private static List<string> ParseStringList(string? json)

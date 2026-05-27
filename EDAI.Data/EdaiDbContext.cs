@@ -18,6 +18,8 @@ public sealed class EdaiDbContext : DbContext
     public DbSet<VoiceCacheEntity> VoiceCache => Set<VoiceCacheEntity>();
     public DbSet<CodeSnippetEntity> CodeSnippets => Set<CodeSnippetEntity>();
     public DbSet<GlobalScriptEntity> GlobalScripts => Set<GlobalScriptEntity>();
+    public DbSet<ConversationHistoryEntity> ConversationHistory => Set<ConversationHistoryEntity>();
+    public DbSet<AppVarEntity> AppVars => Set<AppVarEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

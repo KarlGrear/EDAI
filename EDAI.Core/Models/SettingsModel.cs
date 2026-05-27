@@ -82,6 +82,10 @@ public sealed class SettingsModel
     public bool ScriptingAllowNetwork { get; set; }
     public bool ScriptingAllowProcessExecution { get; set; }
     public bool ScriptingAllowReflection { get; set; }
+    public bool ScriptingAllowGameInput { get; set; }
+
+    // ── Game input ───────────────────────────────────────────────────────────
+    public GameInputWaitMultiplier GameInputWaitMultiplier { get; set; } = GameInputWaitMultiplier.Normal;
     public bool PresetsImported { get; set; }
     public int ResponseLogRetentionLimit { get; set; } = 500;
 
@@ -147,6 +151,10 @@ public sealed class SettingsModel
     public int VoiceMaxRecordingSeconds { get; set; } = 30;
     public int VoiceMinRecordingMs { get; set; } = 300;
     public VoicePttMode VoicePttMode { get; set; } = VoicePttMode.Toggle;
+
+    // ── Conversation history ─────────────────────────────────────────────────
+    public int ConversationHistoryMaxTurns { get; set; } = 20;
+    public int ConversationHistoryMaxAgeHours { get; set; } = 2;
 
     // ── Voice overlay ────────────────────────────────────────────────────────
     public bool   VoiceOverlayEnabled { get; set; } = true;

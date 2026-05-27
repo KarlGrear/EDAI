@@ -24,6 +24,12 @@ public interface IScriptingService
     /// <summary>Replaces the active set of enabled global scripts used for injection.</summary>
     void UpdateGlobalScripts(IReadOnlyList<GlobalScriptModel> globals);
 
+    /// <summary>Returns true when the Allow Game Input permission is currently set.</summary>
+    bool IsGameInputAllowed { get; }
+
+    /// <summary>Returns the current wait multiplier for Input.Wait() calls (1.0 = Normal).</summary>
+    double WaitMultiplier { get; }
+
     /// <summary>
     /// Compiles and runs a script for the designer test runner.
     /// Returns the result JSON (process) or "true"/"false" (condition).
