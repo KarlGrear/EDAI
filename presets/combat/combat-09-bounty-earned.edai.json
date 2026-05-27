@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340049",
-    "lastModified": "2026-05-20T12:00:00Z",
+    "lastModified": "2026-05-27T00:00:00Z",
     "title": "Combat Bounty Earned",
     "description": "Announces total bounty reward and victim faction after a combat kill.",
     "categoryName": "Combat",
@@ -11,7 +11,7 @@
     "triggerEvent": "Bounty",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// On Bounty: formats reward as comma-separated credits with optional victim faction note.\nvar totalReward = Trigger?[\"TotalReward\"]?.GetValue<long>() ?? 0L;\nvar victimFaction = Trigger?[\"VictimFaction\"]?.GetValue<string>() ?? \"\";\nvar credits = totalReward.ToString(\"N0\");\nvar factionNote = !string.IsNullOrEmpty(victimFaction) ? $\" {victimFaction}.\" : \".\";\nResult.Announcement = $\"Bounty claimed. {credits} credits.{factionNote}\";\nResult.Display = $\"Bounty: {credits} Cr\\n{victimFaction}\".TrimEnd();",
+    "processScript": "using static FormatHelpers;\n// On Bounty: formats reward as comma-separated credits with optional victim faction note.\nvar totalReward = Trigger?[\"TotalReward\"]?.GetValue<long>() ?? 0L;\nvar victimFaction = Trigger?[\"VictimFaction\"]?.GetValue<string>() ?? \"\";\nvar factionNote = !string.IsNullOrEmpty(victimFaction) ? $\" {victimFaction}.\" : \".\";\nResult.Announcement = $\"Bounty claimed. {Credits(totalReward)}.{factionNote}\";\nResult.Display = $\"Bounty: {Credits(totalReward)}\\n{victimFaction}\".TrimEnd();",
     "prompt": "",
     "displayTitle": false,
     "announceTitle": false,

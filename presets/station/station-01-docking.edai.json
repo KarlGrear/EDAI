@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340061",
-    "lastModified": "2026-05-20T12:00:00Z",
+    "lastModified": "2026-05-27T00:00:00Z",
     "title": "Docking Confirmation",
     "description": "Announces station name and type in plain English on arrival. Also writes the current station to session state.",
     "categoryName": "Station",
@@ -11,7 +11,7 @@
     "triggerEvent": "Docked",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// On Docked: maps StationType to plain English; stores current station in session and resets cargo threshold tracker.\nvar station = Trigger?[\"StationName\"]?.GetValue<string>() ?? \"Unknown\";\nvar stationType = Trigger?[\"StationType\"]?.GetValue<string>() ?? \"\";\nvar system = Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"\";\n\nSetSession(\"current_station\", JsonValue.Create(station));\nSetSession(\"cargo_threshold_announced\", JsonValue.Create(0));\n\nvar stationTypeDesc = stationType switch\n{\n    \"Coriolis\" => \"Coriolis station\",\n    \"Ocellus\" => \"Ocellus station\",\n    \"Orbis\" => \"Orbis station\",\n    \"Outpost\" => \"outpost\",\n    \"SurfaceStation\" => \"surface port\",\n    \"FleetCarrier\" => \"fleet carrier\",\n    \"AsteroidBase\" => \"asteroid base\",\n    \"MegaShip\" => \"megaship\",\n    \"OnFootSettlement\" => \"settlement\",\n    _ => stationType.Length > 0 ? stationType : \"station\"\n};\n\nResult.Announcement = $\"Docked at {station}. {char.ToUpper(stationTypeDesc[0]) + stationTypeDesc[1..]}, {system}.\";\nResult.Display = $\"Docked: {station}\\n{char.ToUpper(stationTypeDesc[0]) + stationTypeDesc[1..]}, {system}\";",
+    "processScript": "using static StationHelpers;\n// On Docked: maps StationType to plain English; stores current station in session and resets cargo threshold tracker.\nvar station = Trigger?[\"StationName\"]?.GetValue<string>() ?? \"Unknown\";\nvar stationType = Trigger?[\"StationType\"]?.GetValue<string>() ?? \"\";\nvar system = Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"\";\n\nSetSession(\"current_station\", JsonValue.Create(station));\nSetSession(\"cargo_threshold_announced\", JsonValue.Create(0));\n\nvar stationTypeDesc = DescribeType(stationType);\n\nResult.Announcement = $\"Docked at {station}. {char.ToUpper(stationTypeDesc[0]) + stationTypeDesc[1..]}, {system}.\";\nResult.Display = $\"Docked: {station}\\n{char.ToUpper(stationTypeDesc[0]) + stationTypeDesc[1..]}, {system}\";",
     "prompt": "",
     "displayTitle": false,
     "announceTitle": false,

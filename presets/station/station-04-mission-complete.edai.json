@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340064",
-    "lastModified": "2026-05-22T12:00:00Z",
+    "lastModified": "2026-05-27T00:00:00Z",
     "title": "Mission Complete",
     "description": "Announces mission name, credit reward, and issuing faction on completion.",
     "categoryName": "Station",
@@ -11,7 +11,7 @@
     "triggerEvent": "MissionCompleted",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// On MissionCompleted: announces mission completion with credit reward and issuing faction.\nvar missionName = Trigger?[\"LocalisedName\"]?.GetValue<string>()\n    ?? Trigger?[\"Name\"]?.GetValue<string>()\n    ?? \"Mission\";\nvar reward = Trigger?[\"Reward\"]?.GetValue<long>() ?? 0L;\nvar faction = Trigger?[\"Faction\"]?.GetValue<string>() ?? \"\";\n\nvar rewardNote = reward > 0 ? $\" Reward: {reward:N0} credits.\" : \"\";\nvar factionNote = !string.IsNullOrEmpty(faction) ? $\" {faction}.\" : \"\";\n\nResult.Announcement = $\"Mission complete.{rewardNote}{factionNote}\";\nResult.Display = $\"Mission Complete\\n{missionName}\\n{(reward > 0 ? reward.ToString(\"N0\") + \" Cr\" : \"\")}\".TrimEnd();",
+    "processScript": "using static FormatHelpers;\n// On MissionCompleted: announces mission completion with credit reward and issuing faction.\nvar missionName = Trigger?[\"LocalisedName\"]?.GetValue<string>()\n    ?? Trigger?[\"Name\"]?.GetValue<string>()\n    ?? \"Mission\";\nvar reward = Trigger?[\"Reward\"]?.GetValue<long>() ?? 0L;\nvar faction = Trigger?[\"Faction\"]?.GetValue<string>() ?? \"\";\n\nvar rewardNote = reward > 0 ? $\" Reward: {Credits(reward)}.\" : \"\";\nvar factionNote = !string.IsNullOrEmpty(faction) ? $\" {faction}.\" : \"\";\n\nResult.Announcement = $\"Mission complete.{rewardNote}{factionNote}\";\nResult.Display = $\"Mission Complete\\n{missionName}\\n{(reward > 0 ? Credits(reward) : \"\")}\".TrimEnd();",
     "prompt": "",
     "displayTitle": false,
     "announceTitle": false,

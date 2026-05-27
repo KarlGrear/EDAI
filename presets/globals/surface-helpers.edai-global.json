@@ -1,0 +1,11 @@
+{
+  "edaiExportVersion": "1.0",
+  "edaiExportType": "GlobalScript",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "script": {
+    "name": "SurfaceHelpers",
+    "source": "public static class SurfaceHelpers\n{\n    public static bool IsPlanetarySurface(string? bodyType) =>\n        bodyType == \"Planet\" || bodyType == \"Moon\";\n\n    public static string SrvTypeName(JsonNode? trigger) =>\n        trigger?[\"SRVType_Localised\"]?.GetValue<string>()\n        ?? trigger?[\"SRVType\"]?.GetValue<string>()\n        ?? \"SRV\";\n}",
+    "isEnabled": true,
+    "lastModified": "2026-05-27T00:00:00Z"
+  }
+}

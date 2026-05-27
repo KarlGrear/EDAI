@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T18:17:21.476527Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340015",
-    "lastModified": "2026-05-22T15:00:00Z",
+    "lastModified": "2026-05-27T00:00:00Z",
     "title": "Route Set Confirmation",
     "description": "When a nav route is plotted, announces the destination system and total jump count. Also reports how many systems on the route are not scoopable so you know before you start. Stores destination in session for use by nav-01.",
     "categoryName": "Navigation",
@@ -11,7 +11,7 @@
     "triggerEvent": "NavRoute",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// On NavRoute: reads NavRoute.json to announce destination system, total jump count, and unscoopable system count on the route.\n// Stores destination in session so nav-01 can announce arrival at the final system.\nvar route = NavRoute?[\"Route\"]?.AsArray();\nif (route == null || route.Count < 2) return;\n\nvar destination = route[route.Count - 1]?[\"StarSystem\"]?.GetValue<string>() ?? \"Unknown\";\nvar jumpCount = route.Count - 1;\n\nSetSession(\"session_route_destination\", JsonValue.Create(destination));\n\nvar scoopable = new HashSet<string> { \"O\", \"B\", \"A\", \"F\", \"G\", \"K\", \"M\" };\nint unscoopableCount = 0;\nfor (int i = 1; i < route.Count; i++)\n{\n    var sc = route[i]?[\"StarClass\"]?.GetValue<string>() ?? \"\";\n    if (!scoopable.Contains(sc)) unscoopableCount++;\n}\n\nvar scoopNote = unscoopableCount > 0\n    ? $\" {unscoopableCount} unscoopable system{(unscoopableCount == 1 ? \"\" : \"s\")} on route.\"\n    : \"\";\n\nResult.Announcement = $\"Route plotted. {jumpCount} jump{(jumpCount == 1 ? \"\" : \"s\")} to {destination}.{scoopNote}\";\nResult.Display = $\"Route to {destination}\\n{jumpCount} jumps{(unscoopableCount > 0 ? $\" | {unscoopableCount} unscoopable\" : \"\")}\";",
+    "processScript": "using static StarHelpers;\nusing static TextHelpers;\n// On NavRoute: reads NavRoute.json to announce destination system, total jump count, and unscoopable system count on the route.\n// Stores destination in session so nav-01 can announce arrival at the final system.\nvar route = NavRoute?[\"Route\"]?.AsArray();\nif (route == null || route.Count < 2) return;\n\nvar destination = route[route.Count - 1]?[\"StarSystem\"]?.GetValue<string>() ?? \"Unknown\";\nvar jumpCount = route.Count - 1;\n\nSetSession(\"session_route_destination\", JsonValue.Create(destination));\n\nint unscoopableCount = 0;\nfor (int i = 1; i < route.Count; i++)\n{\n    var sc = route[i]?[\"StarClass\"]?.GetValue<string>() ?? \"\";\n    if (!IsScoopable(sc)) unscoopableCount++;\n}\n\nvar scoopNote = unscoopableCount > 0\n    ? $\" {unscoopableCount} unscoopable {Plural(unscoopableCount, \"system\", \"systems\")} on route.\"\n    : \"\";\n\nResult.Announcement = $\"Route plotted. {jumpCount} {Plural(jumpCount, \"jump\", \"jumps\")} to {destination}.{scoopNote}\";\nResult.Display = $\"Route to {destination}\\n{jumpCount} {Plural(jumpCount, \"jump\", \"jumps\")}{(unscoopableCount > 0 ? $\" | {unscoopableCount} unscoopable\" : \"\")}\";",
     "prompt": "",
     "aiIncludeStatus": false,
     "aiIncludeNavRoute": false,

@@ -1,19 +1,24 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
 using EDAI.Core.Scripting;
+using EDAI.UI.Services;
 
 namespace EDAI.UI.ViewModels;
 
 public sealed partial class ScriptDesignerViewModel : ObservableObject
 {
-    private readonly IScriptingService _scriptingService;
-    private readonly ISessionService _sessionService;
-    private readonly IGlobalScriptRepository _globalScriptRepo;
+    private readonly IScriptingService           _scriptingService;
+    private readonly ISessionService             _sessionService;
+    private readonly IGlobalScriptRepository     _globalScriptRepo;
     private readonly IEventConfigurationRepository _eventConfigRepo;
+    private readonly IGlobalScriptExportService  _globalScriptExportService;
+    private readonly IFileDialogService          _fileDialogs;
+    private readonly IDialogService              _dialogs;
 
     // ── Script selector ────────────────────────────────────────────────────
     public ObservableCollection<ScriptSelectorItem> ScriptOptions { get; } = [];
@@ -94,12 +99,18 @@ public sealed partial class ScriptDesignerViewModel : ObservableObject
         IScriptingService scriptingService,
         ISessionService sessionService,
         IGlobalScriptRepository globalScriptRepo,
-        IEventConfigurationRepository eventConfigRepo)
+        IEventConfigurationRepository eventConfigRepo,
+        IGlobalScriptExportService globalScriptExportService,
+        IFileDialogService fileDialogs,
+        IDialogService dialogs)
     {
-        _scriptingService = scriptingService;
-        _sessionService   = sessionService;
-        _globalScriptRepo = globalScriptRepo;
-        _eventConfigRepo  = eventConfigRepo;
+        _scriptingService          = scriptingService;
+        _sessionService            = sessionService;
+        _globalScriptRepo          = globalScriptRepo;
+        _eventConfigRepo           = eventConfigRepo;
+        _globalScriptExportService = globalScriptExportService;
+        _fileDialogs               = fileDialogs;
+        _dialogs                   = dialogs;
     }
 
     // ── Synchronous setup (called before ShowDialog) ───────────────────────
@@ -419,6 +430,110 @@ public sealed partial class ScriptDesignerViewModel : ObservableObject
             References.Add($"No scripts reference '{global.Name}'.");
             HasReferences = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task ExportGlobalAsync()
+    {
+        if (!IsGlobalScript || CurrentScript?.GlobalScript is not { } global) return;
+
+        var safeName = string.Concat(global.Name.Split(Path.GetInvalidFileNameChars()));
+        var path = _fileDialogs.SaveFile(
+            title: "Export Global Script",
+            defaultFileName: $"{safeName}.edai-global.json",
+            filter: "EDAI Global Script (*.edai-global.json)|*.edai-global.json|All files (*.*)|*.*");
+
+        if (path == null) return;
+
+        try
+        {
+            // Serialize the saved state (not unsaved editor text)
+            var json = _globalScriptExportService.Serialize(global);
+            await File.WriteAllTextAsync(path, json);
+            ValidationOutput    = $"Exported to {Path.GetFileName(path)}.";
+            HasValidationErrors = false;
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError("Export Error", $"Export failed:\n{ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportGlobalAsync()
+    {
+        var path = _fileDialogs.OpenFile(
+            title: "Import Global Script",
+            filter: "EDAI Global Script (*.edai-global.json)|*.edai-global.json|All files (*.*)|*.*");
+
+        if (path == null) return;
+
+        string json;
+        try
+        {
+            json = await File.ReadAllTextAsync(path);
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError("Import Error", $"Could not read file:\n{ex.Message}");
+            return;
+        }
+
+        var (valid, error, payload) = _globalScriptExportService.Deserialize(json);
+        if (!valid || payload == null)
+        {
+            _dialogs.ShowError("Import Error", $"Invalid global script file:\n{error}");
+            return;
+        }
+
+        var existing = await _globalScriptRepo.GetByNameAsync(payload.Name);
+
+        if (existing != null && existing.UpdatedAt > payload.LastModified)
+        {
+            if (!_dialogs.Confirm("Existing Script is Newer",
+                    $"The existing global script '{existing.Name}' was last modified on {existing.UpdatedAt:g} UTC.\n" +
+                    $"The script you are importing was last modified on {payload.LastModified:g} UTC.\n\n" +
+                    "The existing script is newer. Import anyway?"))
+                return;
+        }
+
+        if (existing != null)
+        {
+            existing.Script    = payload.Source;
+            existing.UpdatedAt = payload.LastModified;
+            await _globalScriptRepo.UpdateAsync(existing);
+
+            // Refresh the selector item text if it's currently loaded
+            var item = ScriptOptions.FirstOrDefault(o => o.GlobalScript?.Id == existing.Id);
+            if (item is not null)
+            {
+                var idx = ScriptOptions.IndexOf(item);
+                ScriptOptions[idx] = new ScriptSelectorItem(existing.Name, existing);
+            }
+
+            ValidationOutput    = $"Updated '{existing.Name}'.";
+        }
+        else
+        {
+            var model = await _globalScriptRepo.AddAsync(new GlobalScriptModel
+            {
+                Name      = payload.Name,
+                Script    = payload.Source,
+                IsEnabled = false, // disabled by default — user reviews before enabling
+                SortOrder = ScriptOptions.Count(o => o.IsGlobalScript),
+                UpdatedAt = payload.LastModified,
+            });
+
+            var newItem = new ScriptSelectorItem(model.Name, model);
+            ScriptOptions.Add(newItem);
+            await ActivateItemAsync(newItem);
+
+            ValidationOutput = $"Imported '{model.Name}' (disabled — enable when ready).";
+        }
+
+        HasValidationErrors = false;
+        await RefreshGlobalScriptsInServiceAsync();
+        GlobalScriptsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]

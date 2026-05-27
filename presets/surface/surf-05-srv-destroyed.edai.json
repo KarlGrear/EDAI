@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340035",
-    "lastModified": "2026-05-20T12:00:00Z",
+    "lastModified": "2026-05-27T00:00:00Z",
     "title": "SRV Destroyed",
     "description": "Alert when your SRV is destroyed. Includes vehicle type name.",
     "categoryName": "Surface",
@@ -11,7 +11,7 @@
     "triggerEvent": "SRVDestroyed",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// On SRVDestroyed: announces SRV type and confirms no ground vehicle is available.\nvar srvType = Trigger?[\"SRVType_Localised\"]?.GetValue<string>()\n    ?? Trigger?[\"SRVType\"]?.GetValue<string>()\n    ?? \"SRV\";\nResult.Announcement = $\"{srvType} destroyed. No ground vehicle available.\";\nResult.Display = $\"{srvType} Lost\";",
+    "processScript": "using static SurfaceHelpers;\n// On SRVDestroyed: announces SRV type and confirms no ground vehicle is available.\nvar srvType = SrvTypeName(Trigger);\nResult.Announcement = $\"{srvType} destroyed. No ground vehicle available.\";\nResult.Display = $\"{srvType} Lost\";",
     "prompt": "",
     "displayTitle": true,
     "announceTitle": false,

@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340091",
-    "lastModified": "2026-05-20T12:00:00Z",
+    "lastModified": "2026-05-27T00:00:00Z",
     "title": "Unidentified Signal Source",
     "description": "Announces USS type in plain English when you drop into one. Uses threat level to vary urgency.",
     "categoryName": "Signals",
@@ -11,7 +11,7 @@
     "triggerEvent": "USSDrop",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// On USSDrop: maps USS type to plain English; selects urgency prefix by threat level (0–1=entered, 2–3=detected, 4+=high threat).\nvar ussType = Trigger?[\"USSType_Localised\"]?.GetValue<string>()\n    ?? (Trigger?[\"USSType\"]?.GetValue<string>() ?? \"\")\n        .Replace(\"$\", \"\").Replace(\";\", \"\").Replace(\"_\", \" \")\n    ?? \"Unknown signal\";\nvar threat = Trigger?[\"USSThreat\"]?.GetValue<int>() ?? 0;\n\nvar prefix = threat >= 4 ? \"High threat signal source.\"\n    : threat >= 2 ? \"Signal source detected.\"\n    : \"Signal source entered.\";\n\nResult.Announcement = $\"{prefix} {ussType}.\";\nResult.Display = $\"USS: {ussType}{(threat > 0 ? $\"\\nThreat Level {threat}\" : \"\")}\";",
+    "processScript": "using static TextHelpers;\n// On USSDrop: maps USS type to plain English; selects urgency prefix by threat level (0–1=entered, 2–3=detected, 4+=high threat).\nvar ussType = Localised(Trigger?[\"USSType_Localised\"]?.GetValue<string>(), Trigger?[\"USSType\"]?.GetValue<string>(), \"Unknown signal\");\nvar threat = Trigger?[\"USSThreat\"]?.GetValue<int>() ?? 0;\n\nvar prefix = threat >= 4 ? \"High threat signal source.\"\n    : threat >= 2 ? \"Signal source detected.\"\n    : \"Signal source entered.\";\n\nResult.Announcement = $\"{prefix} {ussType}.\";\nResult.Display = $\"USS: {ussType}{(threat > 0 ? $\"\\nThreat Level {threat}\" : \"\")}\";",
     "prompt": "",
     "displayTitle": false,
     "announceTitle": false,

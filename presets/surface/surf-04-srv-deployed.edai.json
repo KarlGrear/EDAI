@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340034",
-    "lastModified": "2026-05-20T12:00:00Z",
+    "lastModified": "2026-05-27T00:00:00Z",
     "title": "SRV Deployed",
     "description": "Announces SRV deployment with vehicle type name. Skips NPC-controlled launches.",
     "categoryName": "Surface",
@@ -12,7 +12,7 @@
     "triggerConditionScript": "// Passes only player-controlled SRV launches; skips NPC-controlled deployments.\nreturn Trigger?[\"PlayerControlled\"]?.GetValue<bool>() ?? true;",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// Announces SRV type (localised name preferred) and deployment confirmation.\nvar srvType = Trigger?[\"SRVType_Localised\"]?.GetValue<string>()\n    ?? Trigger?[\"SRVType\"]?.GetValue<string>()\n    ?? \"SRV\";\nResult.Announcement = $\"{srvType} deployed. Ground systems active.\";",
+    "processScript": "using static SurfaceHelpers;\n// Announces SRV type (localised name preferred) and deployment confirmation.\nvar srvType = SrvTypeName(Trigger);\nResult.Announcement = $\"{srvType} deployed. Ground systems active.\";",
     "prompt": "",
     "displayTitle": false,
     "announceTitle": false,

@@ -11,18 +11,21 @@ namespace EDAI.UI;
 
 public partial class MainWindow : Window
 {
-    private readonly MainWindowViewModel _viewModel;
-    private readonly ISettingsRepository _settingsRepo;
-    private readonly IPresetImportService _presetImportService;
+    private readonly MainWindowViewModel    _viewModel;
+    private readonly ISettingsRepository    _settingsRepo;
+    private readonly IPresetImportService   _presetImportService;
+    private readonly IGlobalScriptPresetService _globalScriptPresetService;
 
     public MainWindow(
         MainWindowViewModel viewModel,
         ISettingsRepository settingsRepo,
-        IPresetImportService presetImportService)
+        IPresetImportService presetImportService,
+        IGlobalScriptPresetService globalScriptPresetService)
     {
-        _viewModel           = viewModel;
-        _settingsRepo        = settingsRepo;
-        _presetImportService = presetImportService;
+        _viewModel                 = viewModel;
+        _settingsRepo              = settingsRepo;
+        _presetImportService       = presetImportService;
+        _globalScriptPresetService = globalScriptPresetService;
         DataContext = viewModel;
         InitializeComponent();
         Loaded += OnLoaded;
@@ -62,6 +65,18 @@ public partial class MainWindow : Window
 
         await ProcessCandidatesAsync(
             updatedConfigs,
+            settings.PresetUpdatedConfigBehavior,
+            isUpdate: true);
+
+        var (newScripts, updatedScripts) = await _globalScriptPresetService.ScanAsync();
+
+        await ProcessGlobalCandidatesAsync(
+            newScripts,
+            settings.PresetNewConfigBehavior,
+            isUpdate: false);
+
+        await ProcessGlobalCandidatesAsync(
+            updatedScripts,
             settings.PresetUpdatedConfigBehavior,
             isUpdate: true);
     }
@@ -125,6 +140,77 @@ public partial class MainWindow : Window
                 case PresetImportChoice.YesToAll:
                     importAll = true;
                     await _presetImportService.ApplyAsync(candidate.Payload, candidate.ExistingId);
+                    break;
+
+                case PresetImportChoice.No:
+                    break;
+
+                case PresetImportChoice.NoToAll:
+                    skipAll = true;
+                    break;
+            }
+        }
+    }
+
+    private async Task ProcessGlobalCandidatesAsync(
+        List<GlobalScriptPresetCandidate> candidates,
+        PresetImportBehavior behavior,
+        bool isUpdate)
+    {
+        if (candidates.Count == 0 || behavior == PresetImportBehavior.Never)
+            return;
+
+        if (behavior == PresetImportBehavior.Automatic)
+        {
+            foreach (var candidate in candidates)
+                await _globalScriptPresetService.ApplyAsync(candidate.Payload, candidate.ExistingId);
+            return;
+        }
+
+        // Prompt mode — iterate with Yes / Yes to All / No / No to All
+        bool importAll = false;
+        bool skipAll   = false;
+
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (skipAll) break;
+
+            var candidate = candidates[i];
+
+            if (importAll)
+            {
+                await _globalScriptPresetService.ApplyAsync(candidate.Payload, candidate.ExistingId);
+                continue;
+            }
+
+            string header = isUpdate
+                ? "Updated Global Script Available"
+                : "New Global Script Available";
+
+            int remaining = candidates.Count - i;
+
+            var dialog = new PresetImportChoiceDialog(
+                header,
+                candidate.Payload.Name,
+                category: null,
+                description: null,
+                remaining)
+            {
+                Owner = this
+            };
+
+            App.ApplyFontToWindow(dialog);
+            dialog.ShowDialog();
+
+            switch (dialog.Choice)
+            {
+                case PresetImportChoice.Yes:
+                    await _globalScriptPresetService.ApplyAsync(candidate.Payload, candidate.ExistingId);
+                    break;
+
+                case PresetImportChoice.YesToAll:
+                    importAll = true;
+                    await _globalScriptPresetService.ApplyAsync(candidate.Payload, candidate.ExistingId);
                     break;
 
                 case PresetImportChoice.No:

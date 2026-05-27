@@ -29,7 +29,7 @@
                 </Button>
                 <Button x:Name="ImportPresetsButton"
                         Style="{StaticResource MaterialDesignToolButton}"
-                        ToolTip="Add/Update Preset Configurations"
+                        ToolTip="Add/Update Presets"
                         Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
                     <materialDesign:PackIcon Kind="PackageVariantClosed" />
                 </Button>

@@ -32,6 +32,21 @@
                             BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
                             Height="28" Padding="8,0" Margin="4,0,0,0"
                             ToolTip="Create a new global script" />
+                    <Button Content="Export"
+                            Command="{Binding ExportGlobalCommand}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                            BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                            Height="28" Padding="8,0" Margin="4,0,0,0"
+                            Visibility="{Binding IsGlobalScript, Converter={StaticResource BoolToVis}}"
+                            ToolTip="Export this global script to a shareable .edai-global.json file" />
+                    <Button Content="Import"
+                            Command="{Binding ImportGlobalCommand}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                            BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                            Height="28" Padding="8,0" Margin="4,0,0,0"
+                            ToolTip="Import a global script from a .edai-global.json file" />
                     <Button Content="Delete"
                             Command="{Binding DeleteGlobalCommand}"
                             Style="{StaticResource MaterialDesignOutlinedButton}"

@@ -33,8 +33,9 @@ public sealed class GlobalScriptInjectorTests
             new() { Name = "Helpers", Script = "public static class Helpers { public static int MyFunc() => 42; }" },
         };
         var result = GlobalScriptInjector.Assemble(script, globals);
-        Assert.StartsWith("public static class Helpers", result);
-        Assert.Contains("using static Helpers;", result);
+        // using static directives must precede type declarations (Roslyn CS1529)
+        Assert.StartsWith("using static Helpers;", result);
+        Assert.Contains("public static class Helpers", result);
     }
 
     [Fact]

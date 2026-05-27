@@ -1,0 +1,11 @@
+{
+  "edaiExportVersion": "1.0",
+  "edaiExportType": "GlobalScript",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "script": {
+    "name": "TextHelpers",
+    "source": "public static class TextHelpers\n{\n    /// <summary>Returns \"a\" or \"an\" depending on whether the word starts with a vowel sound.</summary>\n    public static string Article(string word) =>\n        string.IsNullOrEmpty(word) ? \"a\" :\n        \"AEIOUaeiou\".Contains(word[0]) ? \"an\" : \"a\";\n\n    /// <summary>Pluralises a word by appending 's' when count != 1.</summary>\n    public static string Plural(int count, string singular, string plural) =>\n        count == 1 ? singular : plural;\n\n    /// <summary>Truncates a string to maxLength characters, appending '…' if trimmed.</summary>\n    public static string Truncate(string? value, int maxLength)\n    {\n        if (string.IsNullOrEmpty(value) || value.Length <= maxLength) return value ?? string.Empty;\n        return value[..maxLength] + \"\\u2026\";\n    }\n\n    /// <summary>Converts a camelCase or PascalCase identifier to a human-readable label.</summary>\n    public static string Humanise(string identifier)\n    {\n        if (string.IsNullOrEmpty(identifier)) return identifier;\n        var sb = new System.Text.StringBuilder();\n        foreach (char c in identifier)\n        {\n            if (char.IsUpper(c) && sb.Length > 0) sb.Append(' ');\n            sb.Append(c);\n        }\n        return sb.ToString();\n    }\n\n    public static string Localised(string? localised, string? raw, string fallback = \"Unknown\")\n    {\n        if (!string.IsNullOrEmpty(localised)) return localised;\n        if (!string.IsNullOrEmpty(raw)) return raw.Replace(\"$\", \"\").Replace(\";\", \"\").Replace(\"_\", \" \").Trim();\n        return fallback;\n    }\n}",
+    "isEnabled": true,
+    "lastModified": "2026-05-27T00:00:00Z"
+  }
+}

@@ -3,7 +3,7 @@
   "exportedAt": "2026-05-20T00:00:00Z",
   "configuration": {
     "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340024",
-    "lastModified": "2026-05-20T12:00:00Z",
+    "lastModified": "2026-05-27T00:00:00Z",
     "title": "System Survey Complete",
     "description": "Fires when FSS scan has found all bodies in the system (FSSAllBodiesFound). Announces the body count as a satisfying completion signal.",
     "categoryName": "Scanning",
@@ -11,7 +11,7 @@
     "triggerEvent": "FSSAllBodiesFound",
     "triggerTimeoutMs": 0,
     "processingType": 2,
-    "processScript": "// On FSSAllBodiesFound: announces the system name and total body count as a survey-complete confirmation.\nvar system = Trigger?[\"SystemName\"]?.GetValue<string>() ?? \"this system\";\nvar count = Trigger?[\"Count\"]?.GetValue<int>() ?? 0;\nResult.Announcement = $\"System survey complete. {count} bod{(count == 1 ? \"y\" : \"ies\")} catalogued in {system}.\";\nResult.Display = $\"System Mapped: {system}\\n{count} bodies\";",
+    "processScript": "using static TextHelpers;\n// On FSSAllBodiesFound: announces the system name and total body count as a survey-complete confirmation.\nvar system = Trigger?[\"SystemName\"]?.GetValue<string>() ?? \"this system\";\nvar count = Trigger?[\"Count\"]?.GetValue<int>() ?? 0;\nResult.Announcement = $\"System survey complete. {count} {Plural(count, \"body\", \"bodies\")} catalogued in {system}.\";\nResult.Display = $\"System Mapped: {system}\\n{count} bodies\";",
     "prompt": "",
     "displayTitle": false,
     "announceTitle": false,

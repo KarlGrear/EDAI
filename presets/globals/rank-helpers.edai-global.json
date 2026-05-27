@@ -1,0 +1,11 @@
+{
+  "edaiExportVersion": "1.0",
+  "edaiExportType": "GlobalScript",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "script": {
+    "name": "RankHelpers",
+    "source": "public static class RankHelpers\n{\n    public static readonly string[] CombatRanks  = { \"Harmless\", \"Mostly Harmless\", \"Novice\", \"Competent\", \"Expert\", \"Master\", \"Dangerous\", \"Deadly\", \"Elite\" };\n    public static readonly string[] TradeRanks   = { \"Penniless\", \"Mostly Penniless\", \"Peddler\", \"Dealer\", \"Merchant\", \"Broker\", \"Entrepreneur\", \"Tycoon\", \"Elite\" };\n    public static readonly string[] ExploreRanks = { \"Aimless\", \"Mostly Aimless\", \"Scout\", \"Surveyor\", \"Trailblazer\", \"Pathfinder\", \"Ranger\", \"Pioneer\", \"Elite\" };\n    public static readonly string[] CqcRanks     = { \"Helpless\", \"Mostly Helpless\", \"Amateur\", \"Semi Professional\", \"Professional\", \"Champion\", \"Hero\", \"Gladiator\", \"Elite\" };\n    public static readonly string[] EmpireRanks  = { \"None\", \"Outsider\", \"Serf\", \"Master\", \"Squire\", \"Knight\", \"Lord\", \"Baron\", \"Viscount\", \"Count\", \"Earl\", \"Marquis\", \"Duke\", \"Prince\", \"King\" };\n    public static readonly string[] FedRanks     = { \"None\", \"Recruit\", \"Cadet\", \"Midshipman\", \"Petty Officer\", \"Chief Petty Officer\", \"Warrant Officer\", \"Ensign\", \"Lieutenant\", \"Lieutenant Commander\", \"Post Commander\", \"Post Captain\", \"Rear Admiral\", \"Vice Admiral\", \"Admiral\" };\n\n    public static string RankName(string[] ranks, int index) =>\n        index >= 0 && index < ranks.Length ? ranks[index] : ranks[ranks.Length - 1];\n}",
+    "isEnabled": true,
+    "lastModified": "2026-05-27T00:00:00Z"
+  }
+}

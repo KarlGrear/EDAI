@@ -1,0 +1,11 @@
+{
+  "edaiExportVersion": "1.0",
+  "edaiExportType": "GlobalScript",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "script": {
+    "name": "StationHelpers",
+    "source": "public static class StationHelpers\n{\n    public static string DescribeType(string? stationType) =>\n        stationType switch\n        {\n            \"Coriolis\"         => \"Coriolis station\",\n            \"Ocellus\"          => \"Ocellus station\",\n            \"Orbis\"            => \"Orbis station\",\n            \"Outpost\"          => \"outpost\",\n            \"SurfaceStation\"   => \"surface port\",\n            \"FleetCarrier\"     => \"fleet carrier\",\n            \"AsteroidBase\"     => \"asteroid base\",\n            \"MegaShip\"         => \"megaship\",\n            \"OnFootSettlement\" => \"settlement\",\n            _                  => !string.IsNullOrEmpty(stationType) ? stationType : \"station\"\n        };\n}",
+    "isEnabled": true,
+    "lastModified": "2026-05-27T00:00:00Z"
+  }
+}

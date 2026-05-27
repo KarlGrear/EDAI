@@ -84,13 +84,18 @@ public partial class App : Application
         var settingsRepo = _services.GetRequiredService<ISettingsRepository>();
         var settings = await settingsRepo.GetAsync();
 
-        // Auto-import presets on first run
+        // Auto-import presets on first run (event configs + global scripts)
         if (!settings.PresetsImported)
         {
             var exportService = _services.GetRequiredService<IConfigExportService>();
             var configRepo = _services.GetRequiredService<IEventConfigurationRepository>();
             var categoryRepo = _services.GetRequiredService<ICategoryRepository>();
             await ImportPresetsAsync(exportService, configRepo, categoryRepo);
+
+            var globalExportService   = _services.GetRequiredService<IGlobalScriptExportService>();
+            var globalScriptRepoBootstrap = _services.GetRequiredService<IGlobalScriptRepository>();
+            await ImportGlobalScriptPresetsAsync(globalExportService, globalScriptRepoBootstrap);
+
             settings.PresetsImported = true;
             await settingsRepo.SaveAsync(settings);
         }
@@ -428,12 +433,17 @@ public partial class App : Application
         sc.AddSingleton<IOutputDispatcher, OutputDispatcher>();
         sc.AddSingleton<IPipelineOrchestrator, PipelineOrchestrator>();
         sc.AddSingleton<IConfigExportService, ConfigExportService>();
+        sc.AddSingleton<IGlobalScriptExportService, GlobalScriptExportService>();
         sc.AddSingleton<IScriptingService, ScriptingService>();
         sc.AddSingleton<IPresetImportService>(sp => new PresetImportService(
             sp.GetRequiredService<IConfigExportService>(),
             sp.GetRequiredService<IEventConfigurationRepository>(),
             sp.GetRequiredService<ICategoryRepository>(),
             Path.Combine(AppContext.BaseDirectory, "Presets")));
+        sc.AddSingleton<IGlobalScriptPresetService>(sp => new GlobalScriptPresetService(
+            sp.GetRequiredService<IGlobalScriptExportService>(),
+            sp.GetRequiredService<IGlobalScriptRepository>(),
+            Path.Combine(AppContext.BaseDirectory, "Presets", "globals")));
 
         // Overlay services
         sc.AddSingleton<INotificationOverlayService, NotificationOverlayService>();
@@ -773,6 +783,39 @@ public partial class App : Application
                     Priority               = payload.Priority,
                 };
                 await configRepo.AddAsync(model);
+            }
+            catch
+            {
+                // Silently skip preset files that fail to parse — startup should never be blocked
+            }
+        }
+    }
+
+    private static async Task ImportGlobalScriptPresetsAsync(
+        IGlobalScriptExportService exportService,
+        IGlobalScriptRepository scriptRepo)
+    {
+        var globalsDir = Path.Combine(AppContext.BaseDirectory, "Presets", "globals");
+        if (!Directory.Exists(globalsDir)) return;
+
+        foreach (var file in Directory.GetFiles(globalsDir, "*.edai-global.json"))
+        {
+            try
+            {
+                var json = await File.ReadAllTextAsync(file);
+                var (valid, _, payload) = exportService.Deserialize(json);
+                if (!valid || payload is null) continue;
+
+                // Skip if a script with this name already exists (idempotent)
+                if (await scriptRepo.GetByNameAsync(payload.Name) is not null) continue;
+
+                await scriptRepo.AddAsync(new GlobalScriptModel
+                {
+                    Name      = payload.Name,
+                    Script    = payload.Source,
+                    IsEnabled = payload.IsEnabled,
+                    UpdatedAt = payload.LastModified,
+                });
             }
             catch
             {

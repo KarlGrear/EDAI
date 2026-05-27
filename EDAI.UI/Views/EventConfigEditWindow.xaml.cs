@@ -1,18 +1,22 @@
 using System.Windows;
 using EDAI.Core.Interfaces;
+using EDAI.UI.Services;
 using EDAI.UI.ViewModels;
 
 namespace EDAI.UI.Views;
 
 public partial class EventConfigEditWindow : Window
 {
-    private readonly EventConfigEditViewModel _viewModel;
-    private readonly IScriptingService _scriptingService;
-    private readonly ISessionService _sessionService;
-    private readonly ISettingsRepository _settingsRepo;
-    private readonly ICodeSnippetRepository _codeSnippetRepo;
-    private readonly IGlobalScriptRepository _globalScriptRepo;
+    private readonly EventConfigEditViewModel  _viewModel;
+    private readonly IScriptingService         _scriptingService;
+    private readonly ISessionService           _sessionService;
+    private readonly ISettingsRepository       _settingsRepo;
+    private readonly ICodeSnippetRepository    _codeSnippetRepo;
+    private readonly IGlobalScriptRepository   _globalScriptRepo;
     private readonly IEventConfigurationRepository _eventConfigRepo;
+    private readonly IGlobalScriptExportService _globalScriptExportService;
+    private readonly IFileDialogService         _fileDialogs;
+    private readonly IDialogService             _dialogs;
 
     public EventConfigEditWindow(
         EventConfigEditViewModel viewModel,
@@ -21,23 +25,30 @@ public partial class EventConfigEditWindow : Window
         ISettingsRepository settingsRepo,
         ICodeSnippetRepository codeSnippetRepo,
         IGlobalScriptRepository globalScriptRepo,
-        IEventConfigurationRepository eventConfigRepo)
+        IEventConfigurationRepository eventConfigRepo,
+        IGlobalScriptExportService globalScriptExportService,
+        IFileDialogService fileDialogs,
+        IDialogService dialogs)
     {
-        _viewModel        = viewModel;
-        _scriptingService = scriptingService;
-        _sessionService   = sessionService;
-        _settingsRepo     = settingsRepo;
-        _codeSnippetRepo  = codeSnippetRepo;
-        _globalScriptRepo = globalScriptRepo;
-        _eventConfigRepo  = eventConfigRepo;
-        DataContext       = viewModel;
+        _viewModel                 = viewModel;
+        _scriptingService          = scriptingService;
+        _sessionService            = sessionService;
+        _settingsRepo              = settingsRepo;
+        _codeSnippetRepo           = codeSnippetRepo;
+        _globalScriptRepo          = globalScriptRepo;
+        _eventConfigRepo           = eventConfigRepo;
+        _globalScriptExportService = globalScriptExportService;
+        _fileDialogs               = fileDialogs;
+        _dialogs                   = dialogs;
+        DataContext                = viewModel;
         InitializeComponent();
         _viewModel.CloseRequested += (_, _) => Close();
 
         viewModel.OpenScriptDesigner = (isProcessScript, existingScript, testTriggerJson) =>
         {
             var designerVm = new ScriptDesignerViewModel(
-                _scriptingService, _sessionService, _globalScriptRepo, _eventConfigRepo);
+                _scriptingService, _sessionService, _globalScriptRepo, _eventConfigRepo,
+                _globalScriptExportService, _fileDialogs, _dialogs);
             var snippetsVm = new CodeSnippetsViewModel(_codeSnippetRepo);
             designerVm.Setup(isProcessScript, existingScript, testTriggerJson);
 

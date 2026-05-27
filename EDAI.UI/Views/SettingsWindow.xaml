@@ -427,28 +427,28 @@
                     <StackPanel Margin="0,14,0,0">
 
                         <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,0,0,16"
-                                   Text="EDAI ships with a library of preset configurations. These settings control whether preset configurations are automatically checked and imported when the application loads." />
+                                   Text="EDAI ships with a library of presets covering event configurations and global scripts. These settings control whether presets are automatically checked and imported when the application loads." />
 
                         <!-- Auto-import on load toggle -->
                         <DockPanel Margin="0,0,0,20">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="When enabled, EDAI scans the Presets directory on each startup and applies the New Configs and Updated Configs rules below. The Add/Update Presets toolbar button always runs the scan regardless of this setting." />
-                            <CheckBox Content="Add and update configs from presets on load"
+                                               HelpText="When enabled, EDAI scans the Presets directory on each startup and applies the New Presets and Updated Presets rules below to both event configuration presets and global script presets. The Add/Update Presets toolbar button always runs the scan regardless of this setting." />
+                            <CheckBox Content="Add and update presets on load"
                                       IsChecked="{Binding PresetAutoImportEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
                         </DockPanel>
 
                         <Separator Margin="0,0,0,20" />
 
-                        <!-- New configs -->
-                        <TextBlock Text="New Configurations"
+                        <!-- New presets -->
+                        <TextBlock Text="New Presets"
                                    Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
                                    Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
                                    Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Controls what happens when a preset configuration is found that does not yet exist in your database. Never: silently skip. Automatic: import without prompting. Prompt: show a confirmation dialog for each new preset." />
-                            <TextBlock Text="When new preset configs are available" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                               HelpText="Controls what happens when a preset (event configuration or global script) is found that does not yet exist in your database. Never: silently skip. Automatic: import without prompting. Prompt: show a confirmation dialog for each new preset." />
+                            <TextBlock Text="When new presets are available" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox ItemsSource="{Binding PresetImportBehaviors}"
                                   SelectedItem="{Binding SelectedPresetNewBehavior}"
@@ -458,15 +458,15 @@
 
                         <Separator Margin="0,0,0,20" />
 
-                        <!-- Updated configs -->
-                        <TextBlock Text="Updated Configurations"
+                        <!-- Updated presets -->
+                        <TextBlock Text="Updated Presets"
                                    Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
                                    Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
                                    Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Controls what happens when a preset configuration exists in your database but the preset file has a newer LastModified timestamp. Never: silently skip. Automatic: update without prompting. Prompt: show a confirmation dialog for each updated preset." />
-                            <TextBlock Text="When updated preset configs are available" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                               HelpText="Controls what happens when a preset (event configuration or global script) exists in your database but the preset file has a newer timestamp. Never: silently skip. Automatic: update without prompting. Prompt: show a confirmation dialog for each updated preset." />
+                            <TextBlock Text="When updated presets are available" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox ItemsSource="{Binding PresetImportBehaviors}"
                                   SelectedItem="{Binding SelectedPresetUpdatedBehavior}"

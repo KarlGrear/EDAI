@@ -50,6 +50,10 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <Link>Presets\%(RecursiveDir)%(Filename)%(Extension)</Link>
     </Content>
+    <Content Include="..\presets\globals\*.edai-global.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <Link>Presets\globals\%(Filename)%(Extension)</Link>
+    </Content>
     <Content Include="Data\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

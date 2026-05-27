@@ -1,0 +1,11 @@
+{
+  "edaiExportVersion": "1.0",
+  "edaiExportType": "GlobalScript",
+  "exportedAt": "2026-05-27T00:00:00Z",
+  "script": {
+    "name": "FormatHelpers",
+    "source": "public static class FormatHelpers\n{\n    /// <summary>Formats a credit value with commas and the CR suffix, e.g. 1,234,567 CR.</summary>\n    public static string Credits(long amount) =>\n        $\"{amount:N0} CR\";\n\n    /// <summary>Formats a large number with K/M/B suffix for compact display.</summary>\n    public static string Compact(long value) => value switch\n    {\n        >= 1_000_000_000 => $\"{value / 1_000_000_000.0:F1}B\",\n        >= 1_000_000     => $\"{value / 1_000_000.0:F1}M\",\n        >= 1_000         => $\"{value / 1_000.0:F1}K\",\n        _                => value.ToString()\n    };\n\n    /// <summary>Formats a distance in light-years to two decimal places.</summary>\n    public static string LightYears(double ly) => $\"{ly:F2} ly\";\n\n    /// <summary>Formats a mass in solar masses to two decimal places.</summary>\n    public static string SolarMasses(double sm) => $\"{sm:F2} SM\";\n\n    /// <summary>Formats a temperature in Kelvin with no decimal places.</summary>\n    public static string Kelvin(double k) => $\"{k:F0} K\";\n\n    /// <summary>Converts a Unix timestamp (seconds) to a UTC DateTime string.</summary>\n    public static string FromUnixTime(long unixSeconds) =>\n        DateTimeOffset.FromUnixTimeSeconds(unixSeconds).UtcDateTime.ToString(\"yyyy-MM-dd HH:mm\") + \" UTC\";\n}",
+    "isEnabled": true,
+    "lastModified": "2026-05-27T00:00:00Z"
+  }
+}
