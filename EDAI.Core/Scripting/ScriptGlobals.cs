@@ -25,7 +25,6 @@ public sealed class ScriptGlobals
     }
 
     public JsonNode? Trigger     { get; init; }
-    public JsonArray? Secondary  { get; init; }
     public JsonNode? NavRoute    { get; init; }
     public JsonNode? Status      { get; init; }
     public JsonNode? Market      { get; init; }
@@ -56,6 +55,12 @@ public sealed class ScriptGlobals
     /// Returns null when the key doesn't exist or has no value.
     /// </summary>
     public IReadOnlyDictionary<string, string?> AppVars { get; init; } = new Dictionary<string, string?>();
+
+    /// <summary>
+    /// Chronological snapshot of recent journal events (oldest at index 0, newest at end).
+    /// Capped at 500 entries (JournalEventStore.Capacity). Available in all scripts.
+    /// </summary>
+    public JsonArray EventHistory { get; init; } = new JsonArray();
 
     /// <summary>
     /// Phase 8: read-only access to the active Elite Dangerous keyboard bindings.

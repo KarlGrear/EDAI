@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
             await _viewModel.LoadAsync();
             OpenAiApiKeyBox.Password  = _viewModel.OpenAiApiKey;
             ClaudeApiKeyBox.Password  = _viewModel.ClaudeApiKey;
+            GeminiApiKeyBox.Password  = _viewModel.GeminiApiKey;
         };
         _viewModel.CloseRequested += (_, _) => Close();
         _viewModel.ShowConfirmation = (message, title) =>
@@ -126,4 +127,7 @@ public partial class SettingsWindow : Window
 
     private void ClaudeApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)
         => _viewModel.ClaudeApiKey = ClaudeApiKeyBox.Password;
+
+    private void GeminiApiKeyBox_PasswordChanged(object sender, RoutedEventArgs e)
+        => _viewModel.GeminiApiKey = GeminiApiKeyBox.Password;
 }

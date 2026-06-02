@@ -195,8 +195,9 @@ public sealed partial class EventConfigEditViewModel : ObservableValidator
         var settings = await _settingsRepo.GetAsync();
         AvailableAiModels.Clear();
         foreach (var m in AiModelItem.All.Where(m =>
-            (m.Provider == "OpenAI" && !string.IsNullOrWhiteSpace(settings.OpenAiApiKey)) ||
-            (m.Provider == "Claude" && !string.IsNullOrWhiteSpace(settings.ClaudeApiKey))))
+            (m.Provider == "OpenAI"  && !string.IsNullOrWhiteSpace(settings.OpenAiApiKey)) ||
+            (m.Provider == "Claude"  && !string.IsNullOrWhiteSpace(settings.ClaudeApiKey)) ||
+            (m.Provider == "Gemini"  && !string.IsNullOrWhiteSpace(settings.GeminiApiKey))))
         {
             AvailableAiModels.Add(m);
         }

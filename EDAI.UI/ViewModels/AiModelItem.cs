@@ -22,5 +22,10 @@ public sealed record AiModelItem(string ModelId, string Provider)
         new("claude-opus-4-7",              "Claude"),
         new("claude-sonnet-4-6",            "Claude"),
         new("claude-haiku-4-5-20251001",    "Claude"),
+        new("gemini-2.0-flash",             "Gemini"),
+        new("gemini-2.0-flash-lite",        "Gemini"),
+        new("gemini-1.5-pro",               "Gemini"),
+        new("gemini-1.5-flash",             "Gemini"),
+        new("gemini-1.5-flash-8b",          "Gemini"),
     ];
 }

@@ -1,6 +1,6 @@
 # Elite Dangerous AI (EDAI)
 
-Windows desktop app: tails Elite Dangerous journal files → routes configured events through OpenAI or Claude → displays responses + reads them via TTS. Token-conscious — only user-configured events trigger AI calls.
+Windows desktop app: tails Elite Dangerous journal files → routes configured events through OpenAI, Claude, or Gemini → displays responses + reads them via TTS. Token-conscious — only user-configured events trigger AI calls.
 
 **Artifacts next to executable:** `EDAI.db` (SQLite), `EDAI.log` (flat file), `voice_cache/` (Edge TTS mp3s), `session.json` (mutable session state), `Presets/` (bundled preset configs)
 
@@ -107,14 +107,19 @@ Every new UI element — form controls, panels, borders, text, separators — **
 
 ## Architecture Conventions
 - ViewModels have zero WPF type references. Confirmation dialogs: `Func<string, string, bool>? ShowConfirmation` delegate, wired in code-behind to `MessageBox.Show`. Navigation from VMs: `Action? OpenXxxRequested` delegate, same pattern.
-- All service contracts in `EDAI.Core/Interfaces/`. All registrations in `App.xaml.cs BuildServiceProvider()`. Key registered services include repositories, pipeline services, TTS, scripting, `INotificationOverlayService`, `IVoiceInputService`, `IGlobalHotkeyService`, `IGlobalScriptRepository`, `IFileDialogService`, and all ViewModels/Windows.
+- All service contracts in `EDAI.Core/Interfaces/`. All registrations in `App.xaml.cs BuildServiceProvider()`. Key registered services include repositories, pipeline services, TTS, scripting, `INotificationOverlayService`, `IVoiceInputService`, `IGlobalHotkeyService`, `IGlobalScriptRepository`, `IFileDialogService`, `IGeminiService`, and all ViewModels/Windows.
 - `JournalPathOptions` mutable singleton: set `.Path` after `settingsRepo.GetAsync()` but **before** `watcher.StartAsync()`.
 - `ActionQueue` priority FIFO: all output ops (display, TTS, response log writes) go through it in order. Higher-priority actions (`AnnouncementPriority`: `Low`, `Medium`, `High`, `Critical`) pre-empt lower-priority ones. Priority is set per-config via `EventConfigurationModel.Priority`.
-- API keys encrypted with Windows DPAPI (`ProtectedData.CurrentUser`); decrypted in `SettingsRepository.ToModel()`. Both `OpenAiApiKey` and `ClaudeApiKey` are DPAPI-encrypted.
+- API keys encrypted with Windows DPAPI (`ProtectedData.CurrentUser`); decrypted in `SettingsRepository.ToModel()`. `OpenAiApiKey`, `ClaudeApiKey`, and `GeminiApiKey` are all DPAPI-encrypted.
 - `async/await` throughout — no `.Result` or `.Wait()`. Null safety: `<Nullable>enable</Nullable>` in all projects. One class per file.
 
 ### AI Provider Routing
-`PipelineOrchestrator.SendAiAsync(prompt, modelOverride)` routes to `IClaudeService` or `IOpenAIService` based on the effective model string. Claude is used when the model name starts with `"claude-"` (case-insensitive). Both services are registered as singletons; only one is called per pipeline run. Per-config `ModelOverride` takes precedence over the app-default model from settings.
+`PipelineOrchestrator.SendAiAsync(prompt, modelOverride)` routes to the appropriate service based on the effective model string (case-insensitive prefix match):
+- `"claude-"` → `IClaudeService`
+- `"gemini-"` → `IGeminiService`
+- anything else → `IOpenAIService`
+
+All three services are registered as singletons; only one is called per pipeline run. Per-config `ModelOverride` takes precedence over the app-default model from settings.
 
 ### Voice Input
 `IVoiceInputService` (implemented by `VoiceInputService`) listens for a configurable global hotkey via `IGlobalHotkeyService`. On activation it records audio, transcribes via `WhisperSpeechEngine` (OpenAI Whisper API) or `SapiSpeechEngine` (offline SAPI), then:
@@ -165,13 +170,13 @@ Current converters:
 
 ### Key pipeline classes
 
-**`PipelineContext`** — mutable state bag threaded through a single pipeline run. Properties: `Config`, `TriggeringEvent`, `BuiltPrompt`, `RawAiResponse`, `ParsedResponse`.
+**`PipelineContext`** — mutable state bag threaded through a single pipeline run. Properties: `Config`, `TriggeringEvent`, `BuiltPrompt`, `RawAiResponse`, `ParsedResponse`, `SkipResponseLog` (when true, `OutputDispatcher` skips the response log write — used for script error notifications).
 
 **`ConfigPipeline`** — internal per-config unbounded channel queue. Multiple configs run concurrently; triggers within the same config are serialized. `PipelineOrchestrator` keeps a `ConcurrentDictionary<int, ConfigPipeline>` (one per config).
 
 **`TriggerMatcher`** — loads all enabled configs and returns those whose `TriggerEvent` matches `ParsedJournalEvent.EventType` (case-insensitive string comparison). Configs with `TriggerType = Voice` are excluded — they only fire from voice. Configs with `TriggerType = JournalEvent` or `Both` are included.
 
-**`VoiceTriggerMatcher`** — `IVoiceTriggerMatcher` / `VoiceTriggerMatcher` in `EDAI.Core/Matching/`. Loaded by `VoiceInputService`. For each enabled config with `TriggerType = Voice | Both`, tests the transcribed text against `VoiceTriggerPatterns` using either Simple or Regex mode. Simple mode: ordered word matching with `[optional]` words; each pattern line is independent. Regex mode: each pattern line is a .NET regex tested with `RegexOptions.IgnoreCase`; invalid patterns are skipped (no exception). Configs with `TriggerType = JournalEvent` are excluded.
+**`VoiceTriggerMatcher`** — `IVoiceTriggerMatcher` / `VoiceTriggerMatcher` in `EDAI.Core/Pipeline/`. Loaded by `VoiceInputService`. For each enabled config with `TriggerType = Voice | Both`, tests the transcribed text against `VoiceTriggerPatterns` using either Simple or Regex mode. Simple mode: ordered word matching with `[optional]` words; each pattern line is independent. Regex mode: each pattern line is a .NET regex tested with `RegexOptions.IgnoreCase`; invalid patterns are skipped (no exception). Configs with `TriggerType = JournalEvent` are excluded.
 
 **`PromptBuilder`** — assembles the AI user message: config prompt → triggering event JSON → selected aux files (Status, NavRoute, Market, etc.) → filtered session variables → schema instruction. The schema instruction tells the model to respond with `{"Display": "...", "Announcement": "..."}`.
 
@@ -302,7 +307,6 @@ C# scripting via Roslyn (`Microsoft.CodeAnalysis.CSharp.Scripting`). Two script 
 | Variable | Type | Source |
 |---|---|---|
 | `Trigger` | `JsonNode` | The journal event that fired |
-| `Secondary` | `JsonArray?` | Always an empty array (reserved) |
 | `NavRoute` | `JsonNode` | NavRoute.json |
 | `Status` | `JsonNode` | Status.json |
 | `Market` | `JsonNode` | Market.json |
@@ -312,6 +316,7 @@ C# scripting via Roslyn (`Microsoft.CodeAnalysis.CSharp.Scripting`). Two script 
 | `ModulesInfo` | `JsonNode` | ModulesInfo.json |
 | `Session` | `JsonNode` | session.json — **always read fresh from disk at each access** |
 | `AppVars` | `IReadOnlyDictionary<string, string?>` | Snapshot of all AppVar key-value pairs loaded at script start; secrets decrypted |
+| `EventHistory` | `JsonArray` | Chronological snapshot of recent journal events (oldest at index 0, newest at end); capped at 500; available in all scripts |
 | `Binds` | `IBindsReader` | Elite Dangerous keybindings (all scripts) |
 | `Input` | `ScriptInputGlobal` | Keyboard input methods — **process scripts only, requires Allow Game Input** |
 | `Journal` | `ScriptJournalGlobal` | Event-await methods — **process scripts only, requires Allow Game Input** |
@@ -588,9 +593,9 @@ Both globals are populated in `PipelineOrchestrator.BuildScriptGlobalsAsync`. Co
 
 Both methods throw if called from a condition script or without Allow Game Input. **Call these BEFORE** sending the key that triggers the event — register the waiter first, then press.
 
-### Globals Table Update
+### Script Globals
 
-The `ScriptGlobals` type gains three new properties:
+`ScriptGlobals` properties for game input:
 
 | Variable | Type | Available in |
 |---|---|---|
@@ -598,7 +603,7 @@ The `ScriptGlobals` type gains three new properties:
 | `Input` | `ScriptInputGlobal` | Process scripts (condition scripts get disabled stub) |
 | `Journal` | `ScriptJournalGlobal` | Process scripts (condition scripts get disabled stub) |
 
-### Settings — New Fields
+### Settings
 
 | Field | Type | Default | Purpose |
 |---|---|---|---|

@@ -13,108 +13,33 @@
         Background="{DynamicResource MaterialDesign.Brush.Background}"
         FontFamily="{materialDesign:MaterialDesignFont}">
 
-    <Grid x:Name="WindowRootGrid">
     <DockPanel Margin="12">
 
-        <!-- ── Script selector toolbar ──────────────────────────────── -->
+        <!-- ── Toolbar ───────────────────────────────────────────────────── -->
         <Border DockPanel.Dock="Top"
                 Background="{DynamicResource EDAI.Brush.ToolbarBackground}"
                 CornerRadius="4"
                 Margin="0,0,0,8"
                 Padding="8,6">
-            <DockPanel>
-                <!-- Right-side action buttons -->
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="New"
-                            Command="{Binding NewGlobalCommand}"
-                            Style="{StaticResource MaterialDesignOutlinedButton}"
-                            Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                            BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                            Height="28" Padding="8,0" Margin="4,0,0,0"
-                            ToolTip="Create a new global script" />
-                    <Button Content="Export"
-                            Command="{Binding ExportGlobalCommand}"
-                            Style="{StaticResource MaterialDesignOutlinedButton}"
-                            Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                            BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                            Height="28" Padding="8,0" Margin="4,0,0,0"
-                            Visibility="{Binding IsGlobalScript, Converter={StaticResource BoolToVis}}"
-                            ToolTip="Export this global script to a shareable .edai-global.json file" />
-                    <Button Content="Import"
-                            Command="{Binding ImportGlobalCommand}"
-                            Style="{StaticResource MaterialDesignOutlinedButton}"
-                            Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                            BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                            Height="28" Padding="8,0" Margin="4,0,0,0"
-                            ToolTip="Import a global script from a .edai-global.json file" />
-                    <Button Content="Delete"
-                            Command="{Binding DeleteGlobalCommand}"
-                            Style="{StaticResource MaterialDesignOutlinedButton}"
-                            Foreground="#FFEE3333"
-                            BorderBrush="#FFEE3333"
-                            Height="28" Padding="8,0" Margin="4,0,0,0"
-                            Visibility="{Binding IsGlobalScript, Converter={StaticResource BoolToVis}}"
-                            ToolTip="Delete this global script" />
-                    <Button Content="Find Refs"
-                            Command="{Binding FindReferencesCommand}"
-                            Style="{StaticResource MaterialDesignOutlinedButton}"
-                            Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                            BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                            Height="28" Padding="8,0" Margin="4,0,0,0"
-                            Visibility="{Binding IsGlobalScript, Converter={StaticResource BoolToVis}}"
-                            ToolTip="Find all scripts that reference this global" />
-                </StackPanel>
-
-                <!-- Left: selector + global metadata -->
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Functions:"
-                               VerticalAlignment="Center"
-                               Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                               Margin="0,0,6,0" />
-                    <ComboBox x:Name="ScriptSelectorCombo"
-                              ItemsSource="{Binding ScriptOptions}"
-                              Style="{StaticResource ToolbarComboBoxStyle}"
-                              Width="220"
-                              SelectionChanged="OnScriptSelectorChanged"
-                              Margin="0,0,12,0">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding DisplayName}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-
-                    <!-- Global script metadata — visible only for globals -->
-                    <StackPanel Orientation="Horizontal"
-                                Visibility="{Binding IsGlobalScript, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Name:"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                                   Margin="0,0,6,0" />
-                        <TextBox Text="{Binding CurrentGlobalName, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource ToolbarTextBoxStyle}"
-                                 Width="180"
-                                 Margin="0,0,12,0"
-                                 ToolTip="Class name used in using static directives" />
-                        <CheckBox Content="Enabled"
-                                  IsChecked="{Binding CurrentGlobalEnabled}"
-                                  Style="{StaticResource EDAI.Form.CheckBox}"
-                                  Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                                  BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
-                                  VerticalAlignment="Center" />
-                        <!-- Dirty indicator -->
-                        <TextBlock Text=" *"
-                                   Foreground="Orange"
-                                   FontWeight="Bold"
-                                   VerticalAlignment="Center"
-                                   ToolTip="Unsaved changes"
-                                   Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
-                    </StackPanel>
-                </StackPanel>
-            </DockPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Browse Snippets"
+                        Click="OnBrowseSnippets"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                        BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                        Height="28" Padding="8,0"
+                        ToolTip="Browse and insert snippets and global script methods" />
+                <Button Content="Open Manager"
+                        Click="OnOpenManager"
+                        Style="{StaticResource MaterialDesignOutlinedButton}"
+                        Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                        BorderBrush="{DynamicResource EDAI.Brush.ToolbarForeground}"
+                        Height="28" Padding="8,0" Margin="6,0,0,0"
+                        ToolTip="Open the Snippet Manager to create or edit global scripts and snippets" />
+            </StackPanel>
         </Border>
 
-        <!-- ── Bottom action bar ──────────────────────────────────────── -->
+        <!-- ── Bottom action bar ─────────────────────────────────────────── -->
         <Grid DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -157,7 +82,7 @@
                     ToolTip="Save changes without closing"
                     Margin="0,0,8,0" />
             <Button Grid.Column="3" x:Name="OkButton"
-                    Content="{Binding OkButtonLabel}"
+                    Content="OK"
                     IsDefault="True"
                     Click="OkButton_Click"
                     Style="{StaticResource EDAI.Button.Primary}"
@@ -169,304 +94,48 @@
                     Style="{StaticResource MaterialDesignOutlinedButton}" />
         </Grid>
 
-        <!-- ── Main content ───────────────────────────────────────────── -->
+        <!-- ── Main content ──────────────────────────────────────────────── -->
         <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="300" />
-                <ColumnDefinition Width="5" />
-                <ColumnDefinition Width="280" MinWidth="160" />
-            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="2*" MinHeight="200" />
+                <RowDefinition Height="5" />
+                <RowDefinition Height="*" MinHeight="120" />
+            </Grid.RowDefinitions>
 
-            <!-- Left: Editor + Test section -->
-            <Grid Grid.Column="0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="2*" MinHeight="200" />
-                    <RowDefinition Height="5" />
-                    <RowDefinition Height="*" MinHeight="120" />
-                </Grid.RowDefinitions>
+            <!-- Script editor with Find/Replace overlay -->
+            <Grid Grid.Row="0">
+                <Border BorderBrush="{DynamicResource EDAI.Brush.ControlBorder}"
+                        BorderThickness="1">
+                    <avalonEdit:TextEditor x:Name="ScriptEditor"
+                                           FontFamily="Consolas,Courier New,monospace"
+                                           FontSize="13"
+                                           ShowLineNumbers="True"
+                                           WordWrap="False"
+                                           Background="{DynamicResource MaterialDesign.Brush.Background}"
+                                           Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
+                                           KeyDown="OnScriptEditorKeyDown">
+                        <avalonEdit:TextEditor.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Format Code" Click="OnFormatCode" />
+                                <MenuItem Header="Find / Replace…" Click="OnOpenScriptFindBar" InputGestureText="Ctrl+F" />
+                                <Separator />
+                                <MenuItem Header="Save as Snippet…" Click="OnSaveAsSnippet" />
+                                <Separator />
+                                <MenuItem Header="Undo" Command="ApplicationCommands.Undo" />
+                                <MenuItem Header="Redo" Command="ApplicationCommands.Redo" />
+                                <Separator />
+                                <MenuItem Header="Cut" Command="ApplicationCommands.Cut" />
+                                <MenuItem Header="Copy" Command="ApplicationCommands.Copy" />
+                                <MenuItem Header="Paste" Command="ApplicationCommands.Paste" />
+                                <Separator />
+                                <MenuItem Header="Select All" Command="ApplicationCommands.SelectAll" />
+                            </ContextMenu>
+                        </avalonEdit:TextEditor.ContextMenu>
+                    </avalonEdit:TextEditor>
+                </Border>
 
-                <!-- Script editor with Find/Replace overlay -->
-                <Grid Grid.Row="0">
-                    <Border BorderBrush="{DynamicResource EDAI.Brush.ControlBorder}"
-                            BorderThickness="1">
-                        <avalonEdit:TextEditor x:Name="ScriptEditor"
-                                               FontFamily="Consolas,Courier New,monospace"
-                                               FontSize="13"
-                                               ShowLineNumbers="True"
-                                               WordWrap="False"
-                                               Background="{DynamicResource MaterialDesign.Brush.Background}"
-                                               Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
-                                               KeyDown="OnScriptEditorKeyDown"
-                                               AllowDrop="True"
-                                               DragOver="OnScriptEditorDragOver"
-                                               Drop="OnSnippetDropped">
-                            <avalonEdit:TextEditor.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Format Code" Click="OnFormatCode" />
-                                    <MenuItem Header="Find / Replace…" Click="OnOpenScriptFindBar" InputGestureText="Ctrl+F" />
-                                    <Separator />
-                                    <MenuItem Header="Undo" Command="ApplicationCommands.Undo" />
-                                    <MenuItem Header="Redo" Command="ApplicationCommands.Redo" />
-                                    <Separator />
-                                    <MenuItem Header="Cut" Command="ApplicationCommands.Cut" />
-                                    <MenuItem Header="Copy" Command="ApplicationCommands.Copy" />
-                                    <MenuItem Header="Paste" Command="ApplicationCommands.Paste" />
-                                    <Separator />
-                                    <MenuItem Header="Select All" Command="ApplicationCommands.SelectAll" />
-                                </ContextMenu>
-                            </avalonEdit:TextEditor.ContextMenu>
-                        </avalonEdit:TextEditor>
-                    </Border>
-
-                    <!-- Find/Replace overlay bar -->
-                    <Border x:Name="ScriptFindBar"
-                            HorizontalAlignment="Right" VerticalAlignment="Top"
-                            Panel.ZIndex="1" Visibility="Collapsed"
-                            Width="460"
-                            Background="{DynamicResource MaterialDesign.Brush.Card.Background}"
-                            BorderBrush="{DynamicResource EDAI.Brush.ControlBorder}"
-                            BorderThickness="1" CornerRadius="4"
-                            Margin="8" Padding="12,10"
-                            TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}">
-                        <StackPanel>
-                            <DockPanel Height="36" Margin="0,0,0,8">
-                                <Button DockPanel.Dock="Right" Content="✕" Click="OnCloseScriptFindBar"
-                                        Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
-                                        ToolTip="Close (Esc)" Margin="6,0,0,0" />
-                                <Button DockPanel.Dock="Right" Content="▼" Click="OnScriptFindNext"
-                                        Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
-                                        ToolTip="Next (Enter)" Margin="0,0,2,0" />
-                                <Button DockPanel.Dock="Right" Content="▲" Click="OnScriptFindPrev"
-                                        Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
-                                        ToolTip="Previous (Shift+Enter)" Margin="0,0,2,0" />
-                                <TextBlock x:Name="ScriptMatchCount" DockPanel.Dock="Right"
-                                           VerticalAlignment="Center" FontSize="10" Opacity="0.6"
-                                           Margin="6,0,4,0" MinWidth="45" TextAlignment="Right"
-                                           Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
-                                <Button x:Name="ScriptToggleReplaceButton" DockPanel.Dock="Left"
-                                        Content="⊕" Click="OnScriptToggleReplace"
-                                        Style="{StaticResource MaterialDesignIconButton}"
-                                        Width="34" Height="34" ToolTip="Toggle replace"
-                                        Margin="0,0,4,0" FontSize="20" />
-                                <CheckBox x:Name="ScriptCaseSensitiveCheck" DockPanel.Dock="Right"
-                                          Content="Aa" Margin="0,0,8,0" VerticalAlignment="Center"
-                                          FontSize="10" ToolTip="Case sensitive"
-                                          Checked="OnScriptSearchOptionsChanged"
-                                          Unchecked="OnScriptSearchOptionsChanged"
-                                          Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
-                                <TextBox x:Name="ScriptFindBox"
-                                         materialDesign:HintAssist.Hint="Find…"
-                                         Style="{StaticResource EDAI.Form.TextBox}"
-                                         FontSize="12" Height="32" VerticalContentAlignment="Center"
-                                         Padding="8,4"
-                                         TextChanged="OnScriptFindTextChanged"
-                                         KeyDown="OnScriptFindBoxKeyDown"
-                                         Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
-                            </DockPanel>
-                            <DockPanel x:Name="ScriptReplaceRow" Height="36" Visibility="Collapsed">
-                                <Button DockPanel.Dock="Right" Content="All" Click="OnScriptReplaceAll"
-                                        Style="{StaticResource MaterialDesignFlatButton}"
-                                        Padding="8,0" Height="32" Margin="6,0,0,0" />
-                                <Button DockPanel.Dock="Right" Content="Replace" Click="OnScriptReplace"
-                                        Style="{StaticResource MaterialDesignFlatButton}"
-                                        Padding="8,0" Height="32" Margin="0,0,2,0" />
-                                <TextBox x:Name="ScriptReplaceBox"
-                                         materialDesign:HintAssist.Hint="Replace with…"
-                                         Style="{StaticResource EDAI.Form.TextBox}"
-                                         FontSize="12" Height="32" VerticalContentAlignment="Center"
-                                         Padding="8,4"
-                                         Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
-                            </DockPanel>
-                        </StackPanel>
-                    </Border>
-                </Grid>
-
-                <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" Height="5" />
-
-                <!-- Test section — switches between event-script and global-script panels -->
-                <Grid Grid.Row="2">
-
-                    <!-- Event script test (Trigger JSON + output) -->
-                    <Grid Visibility="{Binding ShowEventTestPanel, Converter={StaticResource BoolToVis}}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="2*" MinHeight="60" />
-                            <RowDefinition Height="5" />
-                            <RowDefinition Height="*" MinHeight="60" />
-                        </Grid.RowDefinitions>
-
-                        <DockPanel Grid.Row="0" Margin="0,0,0,4">
-                            <Button DockPanel.Dock="Right"
-                                    Content="Run Test"
-                                    Command="{Binding TestRunCommand}"
-                                    Style="{StaticResource MaterialDesignOutlinedButton}"
-                                    IsEnabled="{Binding IsTestRunning, Converter={StaticResource InverseBoolConverter}}"
-                                    Margin="8,0,0,0" />
-                            <TextBlock Text="Test Trigger JSON" FontSize="11" Opacity="0.7"
-                                       VerticalAlignment="Center" />
-                        </DockPanel>
-
-                        <controls:JsonTextBox Grid.Row="1"
-                                              Text="{Binding TestTriggerJson, UpdateSourceTrigger=PropertyChanged}"
-                                              AcceptsReturn="True"
-                                              HorizontalScrollBarVisibility="Auto"
-                                              TextWrapping="NoWrap" />
-
-                        <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" Height="5" />
-
-                        <DockPanel Grid.Row="3">
-                            <TextBlock DockPanel.Dock="Top" Text="Output"
-                                       FontSize="11" Opacity="0.7" Margin="0,2,0,2" />
-                            <TextBox Text="{Binding TestOutput, Mode=OneWay}"
-                                     IsReadOnly="True"
-                                     FontFamily="Consolas,Courier New,monospace"
-                                     FontSize="12" Padding="6"
-                                     TextWrapping="NoWrap"
-                                     HorizontalScrollBarVisibility="Auto"
-                                     VerticalScrollBarVisibility="Auto"
-                                     Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
-                                     Background="{DynamicResource MaterialDesign.Brush.Background}"
-                                     BorderBrush="{DynamicResource EDAI.Brush.ControlBorder}"
-                                     BorderThickness="1"
-                                     CaretBrush="{DynamicResource MaterialDesign.Brush.Foreground}">
-                                <TextBox.Template>
-                                    <ControlTemplate TargetType="TextBox">
-                                        <Border Background="{TemplateBinding Background}"
-                                                BorderBrush="{TemplateBinding BorderBrush}"
-                                                BorderThickness="{TemplateBinding BorderThickness}">
-                                            <ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}" />
-                                        </Border>
-                                    </ControlTemplate>
-                                </TextBox.Template>
-                            </TextBox>
-                        </DockPanel>
-                    </Grid>
-
-                    <!-- Global script test (expression + output) -->
-                    <Grid Visibility="{Binding ShowGlobalTestPanel, Converter={StaticResource BoolToVis}}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" MinHeight="60" />
-                        </Grid.RowDefinitions>
-
-                        <DockPanel Grid.Row="0" Margin="0,0,0,4">
-                            <Button DockPanel.Dock="Right"
-                                    Content="Run"
-                                    Command="{Binding RunGlobalTestCommand}"
-                                    Style="{StaticResource MaterialDesignOutlinedButton}"
-                                    IsEnabled="{Binding IsGlobalTestRunning, Converter={StaticResource InverseBoolConverter}}"
-                                    Margin="8,0,0,0" />
-                            <TextBlock Text="Test Expression" FontSize="11" Opacity="0.7"
-                                       VerticalAlignment="Center" />
-                        </DockPanel>
-
-                        <TextBox Grid.Row="1"
-                                 Text="{Binding TestExpression, UpdateSourceTrigger=PropertyChanged}"
-                                 materialDesign:HintAssist.Hint="e.g. MyClass.MyMethod(42)"
-                                 Style="{StaticResource EDAI.Form.TextBox}"
-                                 FontFamily="Consolas,Courier New,monospace"
-                                 FontSize="12"
-                                 Margin="0,0,0,6" />
-
-                        <DockPanel Grid.Row="2">
-                            <TextBlock DockPanel.Dock="Top" Text="Output"
-                                       FontSize="11" Opacity="0.7" Margin="0,2,0,2" />
-                            <TextBox Text="{Binding GlobalTestOutput, Mode=OneWay}"
-                                     IsReadOnly="True"
-                                     FontFamily="Consolas,Courier New,monospace"
-                                     FontSize="12" Padding="6"
-                                     TextWrapping="NoWrap"
-                                     HorizontalScrollBarVisibility="Auto"
-                                     VerticalScrollBarVisibility="Auto"
-                                     Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
-                                     Background="{DynamicResource MaterialDesign.Brush.Background}"
-                                     BorderBrush="{DynamicResource EDAI.Brush.ControlBorder}"
-                                     BorderThickness="1"
-                                     CaretBrush="{DynamicResource MaterialDesign.Brush.Foreground}">
-                                <TextBox.Template>
-                                    <ControlTemplate TargetType="TextBox">
-                                        <Border Background="{TemplateBinding Background}"
-                                                BorderBrush="{TemplateBinding BorderBrush}"
-                                                BorderThickness="{TemplateBinding BorderThickness}">
-                                            <ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}" />
-                                        </Border>
-                                    </ControlTemplate>
-                                </TextBox.Template>
-                            </TextBox>
-                        </DockPanel>
-
-                        <!-- Find References results -->
-                        <Border Grid.Row="2"
-                                Visibility="{Binding HasReferences, Converter={StaticResource BoolToVis}}"
-                                Background="{DynamicResource MaterialDesign.Brush.Card.Background}"
-                                BorderBrush="{DynamicResource EDAI.Brush.ControlBorder}"
-                                BorderThickness="1" CornerRadius="4" Padding="8"
-                                Panel.ZIndex="1"
-                                VerticalAlignment="Bottom"
-                                MaxHeight="160">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Top"
-                                           Text="References"
-                                           FontSize="11" FontWeight="SemiBold"
-                                           Margin="0,0,0,4" />
-                                <ListBox ItemsSource="{Binding References}"
-                                         FontSize="11"
-                                         Background="Transparent"
-                                         BorderThickness="0" />
-                            </DockPanel>
-                        </Border>
-                    </Grid>
-                </Grid>
-            </Grid>
-
-            <GridSplitter Grid.Column="1" VerticalAlignment="Stretch"
-                          HorizontalAlignment="Center" Width="5"
-                          ResizeDirection="Columns" />
-
-            <!-- Right: Code Snippets Panel — visible for process scripts and global scripts -->
-            <controls:CodeSnippetPanel x:Name="SnippetPanel"
-                Grid.Column="2"
-                Visibility="{Binding ShowSnippetPanel, Converter={StaticResource BoolToVis}}" />
-        </Grid>
-    </DockPanel>
-
-        <!-- Expanded snippet code overlay -->
-        <Border x:Name="SnippetExpandedOverlay"
-                Panel.ZIndex="100"
-                Visibility="Collapsed"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Stretch"
-                Background="{DynamicResource MaterialDesign.Brush.Card.Background}"
-                BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
-                BorderThickness="1"
-                Padding="4">
-            <Grid>
-                <avalonEdit:TextEditor x:Name="ExpandedSnippetEditor"
-                                       Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
-                                       Background="{DynamicResource MaterialDesign.Brush.Card.Background}"
-                                       FontFamily="Consolas,Courier New,monospace"
-                                       FontSize="11"
-                                       KeyDown="OnExpandedSnippetKeyDown">
-                    <avalonEdit:TextEditor.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="Format Code" Click="OnFormatExpandedSnippet" />
-                            <MenuItem Header="Find / Replace…" Click="OnOpenSnippetFindBar" InputGestureText="Ctrl+F" />
-                            <Separator />
-                            <MenuItem Header="Undo" Command="ApplicationCommands.Undo" />
-                            <MenuItem Header="Redo" Command="ApplicationCommands.Redo" />
-                            <Separator />
-                            <MenuItem Header="Cut" Command="ApplicationCommands.Cut" />
-                            <MenuItem Header="Copy" Command="ApplicationCommands.Copy" />
-                            <MenuItem Header="Paste" Command="ApplicationCommands.Paste" />
-                            <Separator />
-                            <MenuItem Header="Select All" Command="ApplicationCommands.SelectAll" />
-                        </ContextMenu>
-                    </avalonEdit:TextEditor.ContextMenu>
-                </avalonEdit:TextEditor>
-
-                <!-- Find/Replace bar for expanded snippet editor -->
-                <Border x:Name="SnippetFindBar"
+                <!-- Find/Replace overlay bar -->
+                <Border x:Name="ScriptFindBar"
                         HorizontalAlignment="Right" VerticalAlignment="Top"
                         Panel.ZIndex="1" Visibility="Collapsed"
                         Width="460"
@@ -477,47 +146,47 @@
                         TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}">
                     <StackPanel>
                         <DockPanel Height="36" Margin="0,0,0,8">
-                            <Button DockPanel.Dock="Right" Content="✕" Click="OnCloseSnippetFindBar"
+                            <Button DockPanel.Dock="Right" Content="✕" Click="OnCloseScriptFindBar"
                                     Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
                                     ToolTip="Close (Esc)" Margin="6,0,0,0" />
-                            <Button DockPanel.Dock="Right" Content="▼" Click="OnSnippetFindNext"
+                            <Button DockPanel.Dock="Right" Content="▼" Click="OnScriptFindNext"
                                     Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
                                     ToolTip="Next (Enter)" Margin="0,0,2,0" />
-                            <Button DockPanel.Dock="Right" Content="▲" Click="OnSnippetFindPrev"
+                            <Button DockPanel.Dock="Right" Content="▲" Click="OnScriptFindPrev"
                                     Style="{StaticResource MaterialDesignIconButton}" Width="32" Height="32"
                                     ToolTip="Previous (Shift+Enter)" Margin="0,0,2,0" />
-                            <TextBlock x:Name="SnippetMatchCount" DockPanel.Dock="Right"
+                            <TextBlock x:Name="ScriptMatchCount" DockPanel.Dock="Right"
                                        VerticalAlignment="Center" FontSize="10" Opacity="0.6"
                                        Margin="6,0,4,0" MinWidth="45" TextAlignment="Right"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
-                            <Button x:Name="SnippetToggleReplaceButton" DockPanel.Dock="Left"
-                                    Content="⊕" Click="OnSnippetToggleReplace"
+                            <Button x:Name="ScriptToggleReplaceButton" DockPanel.Dock="Left"
+                                    Content="⊕" Click="OnScriptToggleReplace"
                                     Style="{StaticResource MaterialDesignIconButton}"
                                     Width="34" Height="34" ToolTip="Toggle replace"
                                     Margin="0,0,4,0" FontSize="20" />
-                            <CheckBox x:Name="SnippetCaseSensitiveCheck" DockPanel.Dock="Right"
+                            <CheckBox x:Name="ScriptCaseSensitiveCheck" DockPanel.Dock="Right"
                                       Content="Aa" Margin="0,0,8,0" VerticalAlignment="Center"
                                       FontSize="10" ToolTip="Case sensitive"
-                                      Checked="OnSnippetSearchOptionsChanged"
-                                      Unchecked="OnSnippetSearchOptionsChanged"
+                                      Checked="OnScriptSearchOptionsChanged"
+                                      Unchecked="OnScriptSearchOptionsChanged"
                                       Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
-                            <TextBox x:Name="SnippetFindBox"
+                            <TextBox x:Name="ScriptFindBox"
                                      materialDesign:HintAssist.Hint="Find…"
                                      Style="{StaticResource EDAI.Form.TextBox}"
                                      FontSize="12" Height="32" VerticalContentAlignment="Center"
                                      Padding="8,4"
-                                     TextChanged="OnSnippetFindTextChanged"
-                                     KeyDown="OnSnippetFindBoxKeyDown"
+                                     TextChanged="OnScriptFindTextChanged"
+                                     KeyDown="OnScriptFindBoxKeyDown"
                                      Foreground="{DynamicResource MaterialDesign.Brush.Foreground}" />
                         </DockPanel>
-                        <DockPanel x:Name="SnippetReplaceRow" Height="36" Visibility="Collapsed">
-                            <Button DockPanel.Dock="Right" Content="All" Click="OnSnippetReplaceAll"
+                        <DockPanel x:Name="ScriptReplaceRow" Height="36" Visibility="Collapsed">
+                            <Button DockPanel.Dock="Right" Content="All" Click="OnScriptReplaceAll"
                                     Style="{StaticResource MaterialDesignFlatButton}"
                                     Padding="8,0" Height="32" Margin="6,0,0,0" />
-                            <Button DockPanel.Dock="Right" Content="Replace" Click="OnSnippetReplace"
+                            <Button DockPanel.Dock="Right" Content="Replace" Click="OnScriptReplace"
                                     Style="{StaticResource MaterialDesignFlatButton}"
                                     Padding="8,0" Height="32" Margin="0,0,2,0" />
-                            <TextBox x:Name="SnippetReplaceBox"
+                            <TextBox x:Name="ScriptReplaceBox"
                                      materialDesign:HintAssist.Hint="Replace with…"
                                      Style="{StaticResource EDAI.Form.TextBox}"
                                      FontSize="12" Height="32" VerticalContentAlignment="Center"
@@ -527,6 +196,65 @@
                     </StackPanel>
                 </Border>
             </Grid>
-        </Border>
-    </Grid>
+
+            <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" Height="5" />
+
+            <!-- Test section -->
+            <Grid Grid.Row="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="2*" MinHeight="60" />
+                    <RowDefinition Height="5" />
+                    <RowDefinition Height="*" MinHeight="60" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                    <Button DockPanel.Dock="Right"
+                            Content="Run Test"
+                            Command="{Binding TestRunCommand}"
+                            Style="{StaticResource MaterialDesignOutlinedButton}"
+                            IsEnabled="{Binding IsTestRunning, Converter={StaticResource InverseBoolConverter}}"
+                            Margin="8,0,0,0" />
+                    <TextBlock Text="Test Trigger JSON" FontSize="11" Opacity="0.7"
+                               VerticalAlignment="Center" />
+                </DockPanel>
+
+                <controls:JsonTextBox Grid.Row="1"
+                                      Text="{Binding TestTriggerJson, UpdateSourceTrigger=PropertyChanged}"
+                                      AcceptsReturn="True"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      TextWrapping="NoWrap" />
+
+                <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" Height="5" />
+
+                <DockPanel Grid.Row="3">
+                    <TextBlock DockPanel.Dock="Top" Text="Output"
+                               FontSize="11" Opacity="0.7" Margin="0,2,0,2" />
+                    <TextBox Text="{Binding TestOutput, Mode=OneWay}"
+                             IsReadOnly="True"
+                             FontFamily="Consolas,Courier New,monospace"
+                             FontSize="12" Padding="6"
+                             TextWrapping="NoWrap"
+                             HorizontalScrollBarVisibility="Auto"
+                             VerticalScrollBarVisibility="Auto"
+                             Foreground="{DynamicResource MaterialDesign.Brush.Foreground}"
+                             Background="{DynamicResource MaterialDesign.Brush.Background}"
+                             BorderBrush="{DynamicResource EDAI.Brush.ControlBorder}"
+                             BorderThickness="1"
+                             CaretBrush="{DynamicResource MaterialDesign.Brush.Foreground}">
+                        <TextBox.Template>
+                            <ControlTemplate TargetType="TextBox">
+                                <Border Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}">
+                                    <ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}" />
+                                </Border>
+                            </ControlTemplate>
+                        </TextBox.Template>
+                    </TextBox>
+                </DockPanel>
+            </Grid>
+        </Grid>
+
+    </DockPanel>
 </Window>

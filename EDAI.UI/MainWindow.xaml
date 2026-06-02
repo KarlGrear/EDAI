@@ -93,7 +93,7 @@
                         Style="{StaticResource MaterialDesignToolButton}"
                         ToolTip="Forget Conversation Memory"
                         Foreground="{DynamicResource EDAI.Brush.ToolbarForeground}">
-                    <materialDesign:PackIcon Kind="BrainOff" />
+                    <materialDesign:PackIcon Kind="Brain" />
                 </Button>
                 <Button Command="{Binding ShowAboutCommand}"
                         Style="{StaticResource MaterialDesignToolButton}"

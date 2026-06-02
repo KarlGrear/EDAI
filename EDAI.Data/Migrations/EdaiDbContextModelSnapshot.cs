@@ -42,9 +42,8 @@ namespace EDAI.Data.Migrations
             modelBuilder.Entity("EDAI.Data.Entities.CodeSnippetEntity", b =>
                 {
                     b.Property<int>("Id").ValueGeneratedOnAdd().HasColumnType("INTEGER");
+                    b.Property<string>("CategoryName").HasColumnType("TEXT");
                     b.Property<string>("Code").IsRequired().HasDefaultValue("").HasColumnType("TEXT");
-                    b.Property<bool>("IsExpanded").HasDefaultValue(true).HasColumnType("INTEGER");
-                    b.Property<int>("ItemType").HasDefaultValue(0).HasColumnType("INTEGER");
                     b.Property<string>("Name").IsRequired().HasDefaultValue("").HasColumnType("TEXT");
                     b.Property<int>("SortOrder").HasDefaultValue(0).HasColumnType("INTEGER");
                     b.HasKey("Id");
@@ -175,6 +174,7 @@ namespace EDAI.Data.Migrations
                     b.Property<string>("FontFamily").HasColumnType("TEXT");
                     b.Property<double>("FontSize").HasColumnType("REAL");
                     b.Property<string>("GameInputWaitMultiplier").IsRequired().HasDefaultValue("Normal").HasColumnType("TEXT");
+                    b.Property<string>("GeminiApiKeyEncrypted").HasColumnType("TEXT");
                     b.Property<double>("HistoryWindowHeight").HasDefaultValue(640.0).HasColumnType("REAL");
                     b.Property<double?>("HistoryWindowLeft").HasColumnType("REAL");
                     b.Property<double?>("HistoryWindowTop").HasColumnType("REAL");
@@ -211,6 +211,14 @@ namespace EDAI.Data.Migrations
                     b.Property<double?>("ScriptDesignerLeft").HasColumnType("REAL");
                     b.Property<double?>("ScriptDesignerTop").HasColumnType("REAL");
                     b.Property<double>("ScriptDesignerWidth").HasColumnType("REAL");
+                    b.Property<double>("SnippetBrowserHeight").HasDefaultValue(680.0).HasColumnType("REAL");
+                    b.Property<double?>("SnippetBrowserLeft").HasColumnType("REAL");
+                    b.Property<double?>("SnippetBrowserTop").HasColumnType("REAL");
+                    b.Property<double>("SnippetBrowserWidth").HasDefaultValue(520.0).HasColumnType("REAL");
+                    b.Property<double>("SnippetManagerHeight").HasDefaultValue(700.0).HasColumnType("REAL");
+                    b.Property<double?>("SnippetManagerLeft").HasColumnType("REAL");
+                    b.Property<double?>("SnippetManagerTop").HasColumnType("REAL");
+                    b.Property<double>("SnippetManagerWidth").HasDefaultValue(900.0).HasColumnType("REAL");
                     b.Property<bool>("ScriptingAllowFileSystem").HasColumnType("INTEGER");
                     b.Property<bool>("ScriptingAllowGameInput").HasColumnType("INTEGER");
                     b.Property<bool>("ScriptingAllowNetwork").HasColumnType("INTEGER");

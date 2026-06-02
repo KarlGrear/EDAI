@@ -30,19 +30,95 @@
                     Style="{StaticResource MaterialDesignOutlinedButton}" />
         </StackPanel>
 
-        <TabControl>
+        <TabControl TabStripPlacement="Left">
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="180" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0"
+                                Background="{DynamicResource MaterialDesign.Brush.Background}"
+                                BorderBrush="{DynamicResource MaterialDesign.Brush.Primary}"
+                                BorderThickness="0,0,1,0">
+                            <TabPanel IsItemsHost="True"
+                                      Background="Transparent"
+                                      Margin="0,8,0,8" />
+                        </Border>
+                        <Border Grid.Column="1"
+                                Padding="20,0,0,0"
+                                Background="{DynamicResource MaterialDesign.Brush.Background}"
+                                TextElement.Foreground="{DynamicResource MaterialDesign.Brush.Foreground}">
+                            <ContentPresenter x:Name="PART_SelectedContentHost"
+                                              ContentSource="SelectedContent" />
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </TabControl.Template>
+            <TabControl.Resources>
+                <Style TargetType="TabItem">
+                    <Setter Property="Foreground" Value="{DynamicResource MaterialDesign.Brush.Foreground}" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TabItem">
+                                <Border x:Name="Root"
+                                        Background="Transparent"
+                                        BorderBrush="Transparent"
+                                        BorderThickness="3,0,0,0"
+                                        Height="42">
+                                    <ContentPresenter ContentSource="Header"
+                                                      HorizontalAlignment="Left"
+                                                      VerticalAlignment="Center"
+                                                      Margin="14,0,12,0"
+                                                      RecognizesAccessKey="True" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Root" Property="Background"
+                                                Value="{DynamicResource MaterialDesign.Brush.Primary}" />
+                                        <Setter TargetName="Root" Property="BorderBrush"
+                                                Value="{DynamicResource MaterialDesign.Brush.Primary.Light}" />
+                                    </Trigger>
+                                    <MultiTrigger>
+                                        <MultiTrigger.Conditions>
+                                            <Condition Property="IsMouseOver" Value="True" />
+                                            <Condition Property="IsSelected" Value="False" />
+                                        </MultiTrigger.Conditions>
+                                        <Setter TargetName="Root" Property="Background"
+                                                Value="{DynamicResource MaterialDesign.Brush.DataGrid.RowHoverBackground}" />
+                                    </MultiTrigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </TabControl.Resources>
 
             <!-- ══════════════════════════════════════════════════════════════ -->
             <!-- GENERAL                                                        -->
             <!-- ══════════════════════════════════════════════════════════════ -->
-            <TabItem Header="General">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="Cog" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="General" VerticalAlignment="Center" FontSize="13" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
                     <StackPanel Margin="0,14,0,0">
 
                         <!-- Minimize to System Tray -->
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="When enabled, clicking the window close button (✕) minimises EDAI to the system tray instead of exiting. Right-click the tray icon to restore or exit. Hold Shift while clicking ✕ to always exit immediately regardless of this setting." />
+                                               HelpText="When enabled, clicking the window close button (✕) minimises EDAI to the system tray instead of exiting. Right-click the tray icon to restore or exit. Hold Shift while clicking ✕ to always exit immediately regardless of this setting."
+                                               WikiPage="Settings"
+                                               WikiAnchor="general" />
                             <CheckBox Content="Minimize to System Tray on Close"
                                       IsChecked="{Binding MinimizeToTray}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -51,7 +127,9 @@
                         <!-- Always on top -->
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="When enabled, the EDAI window floats in front of all other applications — useful while playing Elite Dangerous full-screen (windowed mode). Can also be toggled from the main window toolbar." />
+                                               HelpText="When enabled, the EDAI window floats in front of all other applications — useful while playing Elite Dangerous full-screen (windowed mode). Can also be toggled from the main window toolbar."
+                                               WikiPage="Settings"
+                                               WikiAnchor="general" />
                             <CheckBox Content="Always on Top"
                                       IsChecked="{Binding AlwaysOnTop}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -60,7 +138,9 @@
                         <!-- Show splash screen -->
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="When enabled, the EDAI splash screen is shown for 5 seconds each time the application starts." />
+                                               HelpText="When enabled, the EDAI splash screen is shown for 5 seconds each time the application starts."
+                                               WikiPage="Settings"
+                                               WikiAnchor="general" />
                             <CheckBox Content="Show Splash Screen on Launch"
                                       IsChecked="{Binding ShowSplashScreen}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -69,7 +149,9 @@
                         <!-- Reset window positions -->
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Resets the saved size and position of the main window, Test Runner, and Script Designer to their defaults. Changes take effect the next time each window is opened." />
+                                               HelpText="Resets the saved size and position of the main window, Test Runner, and Script Designer to their defaults. Changes take effect the next time each window is opened."
+                                               WikiPage="Settings"
+                                               WikiAnchor="general" />
                             <Button Content="Reset All Window Positions"
                                     Command="{Binding ResetWindowPositionsCommand}"
                                     Style="{StaticResource MaterialDesignOutlinedButton}"
@@ -79,7 +161,9 @@
                         <!-- Log file actions -->
                         <DockPanel Margin="0,0,0,24">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Clear Log File permanently deletes all content from EDAI.log. Open Log Folder opens the application folder in Explorer with EDAI.log selected." />
+                                               HelpText="Clear Log File permanently deletes all content from EDAI.log. Open Log Folder opens the application folder in Explorer with EDAI.log selected."
+                                               WikiPage="Settings"
+                                               WikiAnchor="general" />
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="Clear Log File"
                                         Command="{Binding ClearLogFileCommand}"
@@ -94,7 +178,9 @@
                         <!-- Journal -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Full path to the folder containing Elite Dangerous Journal files (Journal.YYYY-MM-DDTHHMMSS.NN.log). Change this only if you have moved the game's save folder or are using a non-standard installation." />
+                                               HelpText="Full path to the folder containing Elite Dangerous Journal files (Journal.YYYY-MM-DDTHHMMSS.NN.log). Change this only if you have moved the game's save folder or are using a non-standard installation."
+                                               WikiPage="Settings"
+                                               WikiAnchor="general" />
                             <TextBlock Text="Journal Folder" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <DockPanel Margin="0,0,0,8">
@@ -111,7 +197,9 @@
                         <!-- History log retention -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Maximum number of response log entries kept in the database. After each new entry is saved the oldest entries beyond this limit are automatically deleted. Minimum effective value is 1. Default: 500." />
+                                               HelpText="Maximum number of response log entries kept in the database. After each new entry is saved the oldest entries beyond this limit are automatically deleted. Minimum effective value is 1. Default: 500."
+                                               WikiPage="Settings"
+                                               WikiAnchor="general" />
                             <TextBlock Text="History Log Limit" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <TextBox materialDesign:HintAssist.Hint="e.g. 500"
@@ -126,7 +214,13 @@
             <!-- ══════════════════════════════════════════════════════════════ -->
             <!-- AI                                                             -->
             <!-- ══════════════════════════════════════════════════════════════ -->
-            <TabItem Header="AI">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="Brain" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="AI" VerticalAlignment="Center" FontSize="13" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
                     <StackPanel Margin="0,14,0,0">
 
@@ -137,7 +231,9 @@
                                    Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Your secret OpenAI API key from platform.openai.com. Stored encrypted on this PC using Windows DPAPI — never written in plain text. Never shared or transmitted except in direct API calls to OpenAI." />
+                                               HelpText="Your secret OpenAI API key from platform.openai.com. Stored encrypted on this PC using Windows DPAPI — never written in plain text. Never shared or transmitted except in direct API calls to OpenAI."
+                                               WikiPage="AI-Providers"
+                                               WikiAnchor="api-keys" />
                             <TextBlock Text="API Key" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <PasswordBox x:Name="OpenAiApiKeyBox"
@@ -155,7 +251,9 @@
                                    Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Your Anthropic API key from console.anthropic.com. Stored encrypted on this PC using Windows DPAPI — never written in plain text. Never shared or transmitted except in direct API calls to Anthropic." />
+                                               HelpText="Your Anthropic API key from console.anthropic.com. Stored encrypted on this PC using Windows DPAPI — never written in plain text. Never shared or transmitted except in direct API calls to Anthropic."
+                                               WikiPage="AI-Providers"
+                                               WikiAnchor="api-keys" />
                             <TextBlock Text="API Key" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <PasswordBox x:Name="ClaudeApiKeyBox"
@@ -166,10 +264,32 @@
 
                         <Separator Margin="0,0,0,16" />
 
+                        <!-- Gemini section -->
+                        <TextBlock Text="Google Gemini"
+                                   Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                   Foreground="{DynamicResource EDAI.Brush.ButtonBackground}"
+                                   Margin="0,0,0,8" />
+                        <DockPanel Margin="0,0,0,4">
+                            <controls:HelpIcon DockPanel.Dock="Right"
+                                               HelpText="Your Google AI API key from aistudio.google.com. Stored encrypted on this PC using Windows DPAPI — never written in plain text. Never shared or transmitted except in direct API calls to Google."
+                                               WikiPage="AI-Providers"
+                                               WikiAnchor="api-keys" />
+                            <TextBlock Text="API Key" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <PasswordBox x:Name="GeminiApiKeyBox"
+                                     materialDesign:HintAssist.Hint="Paste your Google AI API key here (AIza…)"
+                                     Style="{StaticResource EDAI.Form.PasswordBox}"
+                                     PasswordChanged="GeminiApiKeyBox_PasswordChanged"
+                                     Margin="0,0,0,16" />
+
+                        <Separator Margin="0,0,0,16" />
+
                         <!-- Default Model -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="The default AI model used when an event configuration has no model override. Models are shown for whichever API keys are configured above. Type any valid model ID to use an unlisted model." />
+                                               HelpText="The default AI model used when an event configuration has no model override. Models are shown for whichever API keys are configured above. Type any valid model ID to use an unlisted model."
+                                               WikiPage="AI-Providers"
+                                               WikiAnchor="default-model" />
                             <TextBlock Text="Default Model" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox materialDesign:HintAssist.Hint="Default model (e.g. gpt-4o or claude-sonnet-4-6)"
@@ -192,7 +312,9 @@
                         <!-- System Persona -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="The system message sent to the AI before every prompt. Sets the AI's persona and behaviour. Use 'Reset to Default' to restore the original EDAI persona." />
+                                               HelpText="The system message sent to the AI before every prompt. Sets the AI's persona and behaviour. Use 'Reset to Default' to restore the original EDAI persona."
+                                               WikiPage="AI-Providers"
+                                               WikiAnchor="system-persona" />
                             <TextBlock Text="System Persona" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <TextBox Text="{Binding SystemPersona, UpdateSourceTrigger=PropertyChanged}"
@@ -217,14 +339,22 @@
             <!-- ══════════════════════════════════════════════════════════════ -->
             <!-- TTS                                                            -->
             <!-- ══════════════════════════════════════════════════════════════ -->
-            <TabItem Header="TTS">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="VolumeHigh" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="TTS" VerticalAlignment="Center" FontSize="13" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
                     <StackPanel Margin="0,14,0,0">
 
                         <!-- TTS Enabled -->
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Master on/off switch for all speech announcements. You can also toggle TTS from the main window toolbar (the speaker icon) without changing this setting." />
+                                               HelpText="Master on/off switch for all speech announcements. You can also toggle TTS from the main window toolbar (the speaker icon) without changing this setting."
+                                               WikiPage="TTS"
+                                               WikiAnchor="global-tts-settings" />
                             <CheckBox Content="TTS Enabled"
                                       IsChecked="{Binding TtsEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -233,7 +363,9 @@
                         <!-- Voice Engine -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Windows Speech (SAPI): uses voices installed on your PC — offline, no latency. Edge Neural Voices: uses Microsoft's cloud neural engine via the same backend as Edge Read Aloud — requires internet, ~300 ms startup per utterance, no account or API key needed." />
+                                               HelpText="Windows Speech (SAPI): uses voices installed on your PC — offline, no latency. Edge Neural Voices: uses Microsoft's cloud neural engine via the same backend as Edge Read Aloud — requires internet, ~300 ms startup per utterance, no account or API key needed."
+                                               WikiPage="TTS"
+                                               WikiAnchor="tts-engines" />
                             <TextBlock Text="Voice Engine" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox materialDesign:HintAssist.Hint="Voice Engine"
@@ -257,7 +389,9 @@
 
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="The Windows SAPI voice used for speech. Only voices installed on your system appear here. Additional voices can be installed via Windows Settings → Time &amp; Language → Speech. Click 'Test Voice' to hear a sample before saving." />
+                                                   HelpText="The Windows SAPI voice used for speech. Only voices installed on your system appear here. Additional voices can be installed via Windows Settings → Time &amp; Language → Speech. Click 'Test Voice' to hear a sample before saving."
+                                                   WikiPage="TTS"
+                                                   WikiAnchor="sapi-offline" />
                                 <TextBlock Text="Voice" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                             </DockPanel>
                             <DockPanel Margin="0,0,0,8">
@@ -289,7 +423,9 @@
                             <!-- Language -->
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="Filter the voice list to a specific English accent. English (United States) includes ~20 voices; English (United Kingdom) includes 5 voices." />
+                                                   HelpText="Filter the voice list to a specific English accent. English (United States) includes ~20 voices; English (United Kingdom) includes 5 voices."
+                                                   WikiPage="TTS"
+                                                   WikiAnchor="edge-neural-online" />
                                 <TextBlock Text="Language" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                             </DockPanel>
                             <ComboBox materialDesign:HintAssist.Hint="Language"
@@ -302,7 +438,9 @@
                             <!-- Rate -->
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="Speech rate multiplier. 1.0 is normal speed. 0.5 is half speed, 2.0 is double speed." />
+                                                   HelpText="Speech rate multiplier. 1.0 is normal speed. 0.5 is half speed, 2.0 is double speed."
+                                                   WikiPage="TTS"
+                                                   WikiAnchor="edge-neural-online" />
                                 <TextBlock Text="Rate" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                             </DockPanel>
                             <DockPanel Margin="0,0,0,12">
@@ -317,7 +455,9 @@
                             <!-- Pitch -->
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="Speech pitch multiplier. 1.0 is the voice's natural pitch. Values above 1.0 raise the pitch; values below 1.0 lower it." />
+                                                   HelpText="Speech pitch multiplier. 1.0 is the voice's natural pitch. Values above 1.0 raise the pitch; values below 1.0 lower it."
+                                                   WikiPage="TTS"
+                                                   WikiAnchor="edge-neural-online" />
                                 <TextBlock Text="Pitch" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                             </DockPanel>
                             <DockPanel Margin="0,0,0,12">
@@ -332,7 +472,9 @@
                             <!-- Voice -->
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="The Edge Neural voice to use. Voices are listed as 'Name (Gender)'. Click 'Test Voice' to hear a sample." />
+                                                   HelpText="The Edge Neural voice to use. Voices are listed as 'Name (Gender)'. Click 'Test Voice' to hear a sample."
+                                                   WikiPage="TTS"
+                                                   WikiAnchor="edge-neural-online" />
                                 <TextBlock Text="Voice" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                             </DockPanel>
                             <DockPanel Margin="0,0,0,16">
@@ -351,7 +493,9 @@
                             <!-- Clear Voice Cache -->
                             <DockPanel Margin="0,0,0,8">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="Permanently deletes all cached Edge Neural audio files and their database records. Useful for freeing disk space or forcing a fresh API fetch." />
+                                                   HelpText="Permanently deletes all cached Edge Neural audio files and their database records. Useful for freeing disk space or forcing a fresh API fetch."
+                                                   WikiPage="TTS"
+                                                   WikiAnchor="voice-cache" />
                                 <Button Content="Clear Voice Cache"
                                         Command="{Binding ClearVoiceCacheCommand}"
                                         Style="{StaticResource MaterialDesignOutlinedButton}"
@@ -366,7 +510,13 @@
             <!-- ══════════════════════════════════════════════════════════════ -->
             <!-- THEME                                                          -->
             <!-- ══════════════════════════════════════════════════════════════ -->
-            <TabItem Header="Theme">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="Palette" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="Theme" VerticalAlignment="Center" FontSize="13" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
                     <StackPanel Margin="0,14,0,0">
 
@@ -390,7 +540,9 @@
                                    Margin="0,0,0,12" />
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="The font used throughout the interface. Leave blank for the default Material Design font." />
+                                               HelpText="The font used throughout the interface. Leave blank for the default Material Design font."
+                                               WikiPage="Settings"
+                                               WikiAnchor="theme" />
                             <TextBlock Text="Font Family" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox materialDesign:HintAssist.Hint="Font (blank = default)"
@@ -403,7 +555,9 @@
                         <!-- Font Size -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Base font size in points. Default is 14. Scales all text in the interface." />
+                                               HelpText="Base font size in points. Default is 14. Scales all text in the interface."
+                                               WikiPage="Settings"
+                                               WikiAnchor="theme" />
                             <TextBlock Text="Font Size" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <DockPanel Margin="0,0,0,8">
@@ -422,7 +576,13 @@
             <!-- ══════════════════════════════════════════════════════════════ -->
             <!-- PRESETS                                                         -->
             <!-- ══════════════════════════════════════════════════════════════ -->
-            <TabItem Header="Presets">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="FileMultiple" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="Presets" VerticalAlignment="Center" FontSize="13" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
                     <StackPanel Margin="0,14,0,0">
 
@@ -432,7 +592,9 @@
                         <!-- Auto-import on load toggle -->
                         <DockPanel Margin="0,0,0,20">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="When enabled, EDAI scans the Presets directory on each startup and applies the New Presets and Updated Presets rules below to both event configuration presets and global script presets. The Add/Update Presets toolbar button always runs the scan regardless of this setting." />
+                                               HelpText="When enabled, EDAI scans the Presets directory on each startup and applies the New Presets and Updated Presets rules below to both event configuration presets and global script presets. The Add/Update Presets toolbar button always runs the scan regardless of this setting."
+                                               WikiPage="Presets"
+                                               WikiAnchor="auto-import-on-startup" />
                             <CheckBox Content="Add and update presets on load"
                                       IsChecked="{Binding PresetAutoImportEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -447,7 +609,9 @@
                                    Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Controls what happens when a preset (event configuration or global script) is found that does not yet exist in your database. Never: silently skip. Automatic: import without prompting. Prompt: show a confirmation dialog for each new preset." />
+                                               HelpText="Controls what happens when a preset (event configuration or global script) is found that does not yet exist in your database. Never: silently skip. Automatic: import without prompting. Prompt: show a confirmation dialog for each new preset."
+                                               WikiPage="Presets"
+                                               WikiAnchor="auto-import-on-startup" />
                             <TextBlock Text="When new presets are available" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox ItemsSource="{Binding PresetImportBehaviors}"
@@ -465,7 +629,9 @@
                                    Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Controls what happens when a preset (event configuration or global script) exists in your database but the preset file has a newer timestamp. Never: silently skip. Automatic: update without prompting. Prompt: show a confirmation dialog for each updated preset." />
+                                               HelpText="Controls what happens when a preset (event configuration or global script) exists in your database but the preset file has a newer timestamp. Never: silently skip. Automatic: update without prompting. Prompt: show a confirmation dialog for each updated preset."
+                                               WikiPage="Presets"
+                                               WikiAnchor="auto-import-on-startup" />
                             <TextBlock Text="When updated presets are available" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox ItemsSource="{Binding PresetImportBehaviors}"
@@ -481,7 +647,13 @@
             <!-- ══════════════════════════════════════════════════════════════ -->
             <!-- NOTIFICATIONS                                                   -->
             <!-- ══════════════════════════════════════════════════════════════ -->
-            <TabItem Header="Notifications">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="Bell" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="Notifications" VerticalAlignment="Center" FontSize="13" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
                     <StackPanel Margin="0,14,0,0">
 
@@ -491,7 +663,9 @@
                         <!-- Enabled -->
                         <DockPanel Margin="0,0,0,20">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Master on/off switch for overlay notifications. When disabled no notifications are shown regardless of per-configuration settings." />
+                                               HelpText="Master on/off switch for overlay notifications. When disabled no notifications are shown regardless of per-configuration settings."
+                                               WikiPage="Settings"
+                                               WikiAnchor="notifications" />
                             <CheckBox Content="Notification Overlay Enabled"
                                       IsChecked="{Binding NotificationOverlayEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -502,7 +676,9 @@
                         <!-- Display Duration -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="How long each notification stays visible before automatically dismissing. Click any notification to dismiss it immediately." />
+                                               HelpText="How long each notification stays visible before automatically dismissing. Click any notification to dismiss it immediately."
+                                               WikiPage="Settings"
+                                               WikiAnchor="notifications" />
                             <TextBlock Text="Display Duration" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <DockPanel Margin="0,0,0,16">
@@ -517,7 +693,9 @@
                         <!-- Max Stack -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Maximum number of notifications stacked on screen at one time. When the stack is full the oldest notification is removed to make room." />
+                                               HelpText="Maximum number of notifications stacked on screen at one time. When the stack is full the oldest notification is removed to make room."
+                                               WikiPage="Settings"
+                                               WikiAnchor="notifications" />
                             <TextBlock Text="Maximum Stacked Notifications" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <DockPanel Margin="0,0,0,16">
@@ -536,7 +714,13 @@
             <!-- ══════════════════════════════════════════════════════════════ -->
             <!-- VOICE                                                           -->
             <!-- ══════════════════════════════════════════════════════════════ -->
-            <TabItem Header="Voice">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="Microphone" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="Voice" VerticalAlignment="Center" FontSize="13" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
                     <StackPanel Margin="0,14,0,0">
 
@@ -548,7 +732,9 @@
 
                         <DockPanel Margin="0,0,0,8">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Enable push-to-talk voice input. Press the configured hotkey once to start recording; press it again to stop and send your spoken query to the AI." />
+                                               HelpText="Enable push-to-talk voice input. Press the configured hotkey once to start recording; press it again to stop and send your spoken query to the AI."
+                                               WikiPage="Voice-Triggers"
+                                               WikiAnchor="enabling-voice-input" />
                             <CheckBox Content="Enable Voice Input"
                                       IsChecked="{Binding VoiceInputEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -556,7 +742,9 @@
 
                         <DockPanel Margin="0,0,0,16">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Show the voice state overlay (Listening / Transcribing / Thinking) on screen while a voice query is active. Disable to run voice input silently." />
+                                               HelpText="Show the voice state overlay (Listening / Transcribing / Thinking) on screen while a voice query is active. Disable to run voice input silently."
+                                               WikiPage="Voice-Triggers"
+                                               WikiAnchor="voice-overlay" />
                             <CheckBox Content="Show Voice Overlay"
                                       IsChecked="{Binding VoiceOverlayEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -565,7 +753,9 @@
                         <!-- Hotkey -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Global hotkey to activate voice recording. The hotkey works even when EDAI is not the focused window." />
+                                               HelpText="Global hotkey to activate voice recording. The hotkey works even when EDAI is not the focused window."
+                                               WikiPage="Voice-Triggers"
+                                               WikiAnchor="enabling-voice-input" />
                             <TextBlock Text="Activation Hotkey" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
@@ -590,7 +780,9 @@
                         <!-- Microphone -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="The microphone to use for voice recording. 'Default' uses the Windows default recording device." />
+                                               HelpText="The microphone to use for voice recording. 'Default' uses the Windows default recording device."
+                                               WikiPage="Voice-Triggers"
+                                               WikiAnchor="enabling-voice-input" />
                             <TextBlock Text="Microphone" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox materialDesign:HintAssist.Hint="Microphone Device"
@@ -602,7 +794,9 @@
                         <!-- STT Engine -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Speech recognition engine. Whisper uses OpenAI's API (requires an API key, highest accuracy). SAPI uses Windows offline dictation (no API key, works offline)." />
+                                               HelpText="Speech recognition engine. Whisper uses OpenAI's API (requires an API key, highest accuracy). SAPI uses Windows offline dictation (no API key, works offline)."
+                                               WikiPage="Voice-Triggers"
+                                               WikiAnchor="speech-to-text-engines" />
                             <TextBlock Text="Speech Recognition Engine" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox materialDesign:HintAssist.Hint="Speech Engine"
@@ -615,7 +809,9 @@
                         <!-- Max recording duration -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Maximum recording duration in seconds. Recording stops and is submitted automatically when this limit is reached." />
+                                               HelpText="Maximum recording duration in seconds. Recording stops and is submitted automatically when this limit is reached."
+                                               WikiPage="Voice-Triggers"
+                                               WikiAnchor="enabling-voice-input" />
                             <TextBlock Text="Max Recording Duration" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <DockPanel Margin="0,0,0,12">
@@ -630,7 +826,9 @@
                         <!-- Audio cues -->
                         <DockPanel Margin="0,0,0,20">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Play a short audio cue when recording starts and stops so you know when the microphone is active." />
+                                               HelpText="Play a short audio cue when recording starts and stops so you know when the microphone is active."
+                                               WikiPage="Voice-Triggers"
+                                               WikiAnchor="enabling-voice-input" />
                             <CheckBox Content="Audio Cues (recording start / stop beeps)"
                                       IsChecked="{Binding VoiceAudioCuesEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -647,7 +845,9 @@
                         <!-- Context Prompt -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="The prompt sent to the AI with every voice query. It sets the AI's persona and how it should respond. The spoken text is appended automatically." />
+                                               HelpText="The prompt sent to the AI with every voice query. It sets the AI's persona and how it should respond. The spoken text is appended automatically."
+                                               WikiPage="AI-Providers"
+                                               WikiAnchor="conversation-history-voice-fallback" />
                             <TextBlock Text="Voice Context Prompt" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <TextBox Text="{Binding VoiceContextPrompt, UpdateSourceTrigger=PropertyChanged}"
@@ -668,7 +868,9 @@
                         <!-- Model Override -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Override the AI model used for voice queries. Leave blank to use the default model from the AI tab." />
+                                               HelpText="Override the AI model used for voice queries. Leave blank to use the default model from the AI tab."
+                                               WikiPage="AI-Providers"
+                                               WikiAnchor="model-override" />
                             <TextBlock Text="Model Override" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox materialDesign:HintAssist.Hint="Model override (blank = default)"
@@ -719,7 +921,9 @@
                         <!-- Session Keys -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Session variable keys to inject into every voice prompt. Enter key names separated by commas (e.g. lastSystem, cargoValue). Leave blank to include none." />
+                                               HelpText="Session variable keys to inject into every voice prompt. Enter key names separated by commas (e.g. lastSystem, cargoValue). Leave blank to include none."
+                                               WikiPage="Scripting-Globals"
+                                               WikiAnchor="session-global" />
                             <TextBlock Text="Session Keys (comma-separated)" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <TextBox materialDesign:HintAssist.Hint="e.g. lastSystem, cargoValue"
@@ -738,7 +942,9 @@
                         <!-- TTS Voice Mode -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Controls which TTS voice speaks the AI response. System Default uses the globally configured voice. Random picks a random voice for each response. Specific Voice always uses the voice entered below." />
+                                               HelpText="Controls which TTS voice speaks the AI response. System Default uses the globally configured voice. Random picks a random voice for each response. Specific Voice always uses the voice entered below."
+                                               WikiPage="TTS"
+                                               WikiAnchor="per-config-voice-override" />
                             <TextBlock Text="TTS Voice Mode" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <ComboBox materialDesign:HintAssist.Hint="Voice mode"
@@ -762,7 +968,9 @@
                             </StackPanel.Style>
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="The exact voice name to use for voice responses. Must match a voice installed on your system or available via Edge Neural Voices." />
+                                                   HelpText="The exact voice name to use for voice responses. Must match a voice installed on your system or available via Edge Neural Voices."
+                                                   WikiPage="TTS"
+                                                   WikiAnchor="per-config-voice-override" />
                                 <TextBlock Text="TTS Voice Override" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                             </DockPanel>
                             <TextBox materialDesign:HintAssist.Hint="Voice name (e.g. en-US-AvaNeural)"
@@ -783,7 +991,9 @@
 
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Maximum number of conversation turns (each user + assistant exchange = 1 turn) to include as context. Higher values give the AI more context but use more tokens." />
+                                               HelpText="Maximum number of conversation turns (each user + assistant exchange = 1 turn) to include as context. Higher values give the AI more context but use more tokens."
+                                               WikiPage="Conversation-Memory"
+                                               WikiAnchor="settings" />
                             <TextBlock Text="Max Turns (per side)" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <TextBox materialDesign:HintAssist.Hint="20"
@@ -793,7 +1003,9 @@
 
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Conversation turns older than this many hours are excluded from context even if they're within the turn limit." />
+                                               HelpText="Conversation turns older than this many hours are excluded from context even if they're within the turn limit."
+                                               WikiPage="Conversation-Memory"
+                                               WikiAnchor="settings" />
                             <TextBlock Text="Max Age (hours)" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
                         </DockPanel>
                         <TextBox materialDesign:HintAssist.Hint="2"
@@ -808,7 +1020,13 @@
             <!-- ══════════════════════════════════════════════════════════════ -->
             <!-- SCRIPTING                                                       -->
             <!-- ══════════════════════════════════════════════════════════════ -->
-            <TabItem Header="Scripting">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="CodeBraces" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="Scripting" VerticalAlignment="Center" FontSize="13" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,0,0">
                     <StackPanel Margin="0,14,0,0">
 
@@ -818,7 +1036,9 @@
                         <!-- File System -->
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Grants scripts access to System.IO — reading and writing files and directories. Required for scripts that read game data files beyond the built-in journal/aux file variables." />
+                                               HelpText="Grants scripts access to System.IO — reading and writing files and directories. Required for scripts that read game data files beyond the built-in journal/aux file variables."
+                                               WikiPage="Scripting"
+                                               WikiAnchor="permissions" />
                             <CheckBox Content="Allow File System Access (System.IO)"
                                       IsChecked="{Binding ScriptingAllowFileSystem}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -827,7 +1047,9 @@
                         <!-- Network -->
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Grants scripts access to System.Net.Http — making HTTP requests. Required for scripts that call external web services or APIs." />
+                                               HelpText="Grants scripts access to System.Net.Http — making HTTP requests. Required for scripts that call external web services or APIs."
+                                               WikiPage="Scripting"
+                                               WikiAnchor="permissions" />
                             <CheckBox Content="Allow Network Access (System.Net.Http)"
                                       IsChecked="{Binding ScriptingAllowNetwork}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -836,7 +1058,9 @@
                         <!-- Process Execution -->
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Grants scripts access to System.Diagnostics — launching external processes. Required for scripts that need to run other programs or shell commands." />
+                                               HelpText="Grants scripts access to System.Diagnostics — launching external processes. Required for scripts that need to run other programs or shell commands."
+                                               WikiPage="Scripting"
+                                               WikiAnchor="permissions" />
                             <CheckBox Content="Allow Process Execution (System.Diagnostics)"
                                       IsChecked="{Binding ScriptingAllowProcessExecution}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -845,7 +1069,9 @@
                         <!-- Reflection -->
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Grants scripts access to System.Reflection — inspecting and invoking types dynamically. Required for advanced meta-programming scenarios. Use with caution." />
+                                               HelpText="Grants scripts access to System.Reflection — inspecting and invoking types dynamically. Required for advanced meta-programming scenarios. Use with caution."
+                                               WikiPage="Scripting"
+                                               WikiAnchor="permissions" />
                             <CheckBox Content="Allow Reflection (System.Reflection)"
                                       IsChecked="{Binding ScriptingAllowReflection}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -854,7 +1080,9 @@
                         <!-- Game Input -->
                         <DockPanel Margin="0,0,0,8">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Grants scripts access to Input.* and Journal.WhenNext — sending key presses to Elite Dangerous and awaiting journal events. Requires the game to be in focus. Use with caution." />
+                                               HelpText="Grants scripts access to Input.* and Journal.WhenNext — sending key presses to Elite Dangerous and awaiting journal events. Requires the game to be in focus. Use with caution."
+                                               WikiPage="Scripting"
+                                               WikiAnchor="permissions" />
                             <CheckBox Content="Allow Game Input (Input.* / Journal.WhenNext)"
                                       IsChecked="{Binding ScriptingAllowGameInput}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -862,7 +1090,9 @@
 
                         <DockPanel Margin="0,0,0,12">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Scales all Input.Wait() durations and key-hold times. Slow (1.5×) gives the game more time to process inputs; Fast (0.7×) reduces delays for responsive systems." />
+                                               HelpText="Scales all Input.Wait() durations and key-hold times. Slow (1.5×) gives the game more time to process inputs; Fast (0.7×) reduces delays for responsive systems."
+                                               WikiPage="Scripting"
+                                               WikiAnchor="permissions" />
                             <TextBlock Text="Input timing:" DockPanel.Dock="Left"
                                        VerticalAlignment="Center" Margin="0,0,8,0"
                                        Foreground="{DynamicResource MaterialDesignBody}" />
@@ -881,7 +1111,9 @@
                                    Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,8">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Session variables are shared across all pipelines and persisted in session.json next to the executable. Scripts read them via Session[&quot;key&quot;] and write via SetSession / DeleteSession / ClearSession. Templates use |session.key| tokens. Clearing resets all values to an empty object." />
+                                               HelpText="Session variables are shared across all pipelines and persisted in session.json next to the executable. Scripts read them via Session[&quot;key&quot;] and write via SetSession / DeleteSession / ClearSession. Templates use |session.key| tokens. Clearing resets all values to an empty object."
+                                               WikiPage="Scripting-Globals"
+                                               WikiAnchor="session-global" />
                             <Button Content="Clear Session"
                                     Command="{Binding ClearSessionCommand}"
                                     Style="{StaticResource MaterialDesignOutlinedButton}"
@@ -895,7 +1127,13 @@
             <!-- ══════════════════════════════════════════════════════════════ -->
             <!-- APP VARS                                                        -->
             <!-- ══════════════════════════════════════════════════════════════ -->
-            <TabItem Header="App Vars">
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="Key" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="App Vars" VerticalAlignment="Center" FontSize="13" />
+                    </StackPanel>
+                </TabItem.Header>
                 <DockPanel Margin="0,14,0,0">
 
                     <!-- Add new var row at the bottom -->
@@ -956,6 +1194,19 @@
                                       CanUserSortColumns="True"
                                       IsReadOnly="False"
                                       HeadersVisibility="Column">
+                                <DataGrid.ColumnHeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader">
+                                        <Setter Property="Background" Value="{DynamicResource EDAI.Brush.ToolbarBackground}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource EDAI.Brush.ToolbarForeground}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Setter Property="FontSize" Value="12" />
+                                        <Setter Property="Padding" Value="8,6" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource EDAI.Brush.ControlBorder}" />
+                                        <Setter Property="BorderThickness" Value="0,0,1,1" />
+                                        <Setter Property="SeparatorBrush" Value="{DynamicResource EDAI.Brush.ControlBorder}" />
+                                        <Setter Property="SeparatorVisibility" Value="Visible" />
+                                    </Style>
+                                </DataGrid.ColumnHeaderStyle>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Key"
                                                         Binding="{Binding Key}"
@@ -969,12 +1220,12 @@
                                                         Width="200"
                                                         IsReadOnly="True" />
                                     <DataGridCheckBoxColumn Header="Secret"
-                                                            Binding="{Binding IsSecret}"
-                                                            Width="60"
+                                                            Binding="{Binding IsSecret, Mode=OneWay}"
+                                                            Width="75"
                                                             IsReadOnly="True" />
                                     <DataGridCheckBoxColumn Header="System"
-                                                            Binding="{Binding IsSystem}"
-                                                            Width="60"
+                                                            Binding="{Binding IsSystem, Mode=OneWay}"
+                                                            Width="75"
                                                             IsReadOnly="True" />
                                     <DataGridTemplateColumn Header="" Width="60">
                                         <DataGridTemplateColumn.CellTemplate>
@@ -983,7 +1234,7 @@
                                                         Command="{Binding DataContext.DeleteAppVarCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                         CommandParameter="{Binding}"
                                                         Style="{StaticResource MaterialDesignOutlinedButton}"
-                                                        IsEnabled="{Binding IsSystem, Converter={StaticResource InverseBool}}"
+                                                        IsEnabled="{Binding IsSystem, Converter={StaticResource InverseBoolConverter}}"
                                                         Padding="4,0"
                                                         Height="24"
                                                         FontSize="11" />

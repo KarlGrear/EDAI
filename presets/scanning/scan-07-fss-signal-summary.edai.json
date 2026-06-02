@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-31T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340027",
+    "lastModified": "2026-05-31T00:00:00Z",
+    "title": "FSS Signal Summary",
+    "description": "When FSS survey is complete (FSSAllBodiesFound), scans EventHistory for all FSSSignalDiscovered and FSSBodySignals events since the last FSDJump and announces a categorised signal summary: stations, fleet carriers, conflict zones, USS, and biological/geological counts. Silent if nothing notable was found. Complements System Survey Complete (scan-04) which reports body count.",
+    "categoryName": "Scanning",
+    "isEnabled": true,
+    "triggerEvent": "FSSAllBodiesFound",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "using static TextHelpers;\n// Gather events since the last FSDJump into this system.\nvar jumpTime = EventHistory\n    .LastOrDefault(n => n?[\"event\"]?.GetValue<string>() == \"FSDJump\")\n    ?[\"timestamp\"]?.GetValue<DateTime>() ?? DateTime.MinValue;\n\nvar fssSignals = EventHistory.Where(n =>\n    n?[\"event\"]?.GetValue<string>() == \"FSSSignalDiscovered\" &&\n    n?[\"timestamp\"]?.GetValue<DateTime>() > jumpTime).ToList();\n\nvar bodySignalEvents = EventHistory.Where(n =>\n    n?[\"event\"]?.GetValue<string>() == \"FSSBodySignals\" &&\n    n?[\"timestamp\"]?.GetValue<DateTime>() > jumpTime).ToList();\n\n// Categorise signal sources — skip nav beacons, resource sites, and carrier wakes.\nint stations = 0, fleetCarriers = 0, conflictZones = 0, ussCount = 0;\nforeach (var sig in fssSignals)\n{\n    var name = sig?[\"SignalName\"]?.GetValue<string>() ?? \"\";\n    if (name.Contains(\"NavBeacon\") || name.Contains(\"ResourceExtraction\") || name.Contains(\"CarrierWake\"))\n        continue;\n    var isStation = sig?[\"IsStation\"]?.GetValue<bool>() ?? false;\n    var stationType = sig?[\"StationType\"]?.GetValue<string>() ?? \"\";\n    if (isStation && stationType.Contains(\"FleetCarrier\")) fleetCarriers++;\n    else if (isStation) stations++;\n    else if (name.Contains(\"Warzone\")) conflictZones++;\n    else if (name.Contains(\"USS_Type\")) ussCount++;\n}\n\n// Tally biological and geological counts from FSS body signal events (Odyssey).\nint totalBio = 0, totalGeo = 0, bioBodyCount = 0;\nforeach (var bs in bodySignalEvents)\n{\n    var sigs = bs?[\"Signals\"]?.AsArray();\n    if (sigs == null) continue;\n    bool hasBio = false;\n    foreach (var s in sigs)\n    {\n        var t = s?[\"Type\"]?.GetValue<string>() ?? \"\";\n        var c = s?[\"Count\"]?.GetValue<int>() ?? 0;\n        if (t.Contains(\"Biological\")) { totalBio += c; hasBio = true; }\n        else if (t.Contains(\"Geological\")) totalGeo += c;\n    }\n    if (hasBio) bioBodyCount++;\n}\n\nvar parts = new List<string>();\nif (stations > 0) parts.Add($\"{stations} {Plural(stations, \"station\", \"stations\")}\");\nif (fleetCarriers > 0) parts.Add($\"{fleetCarriers} fleet {Plural(fleetCarriers, \"carrier\", \"carriers\")}\");\nif (conflictZones > 0) parts.Add($\"{conflictZones} conflict {Plural(conflictZones, \"zone\", \"zones\")}\");\nif (ussCount > 0) parts.Add($\"{ussCount} unidentified signal {Plural(ussCount, \"source\", \"sources\")}\");\n\nvar bioLine = \"\";\nif (totalBio > 0)\n    bioLine = $\" {totalBio} biological {Plural(totalBio, \"signal\", \"signals\")} across {bioBodyCount} {Plural(bioBodyCount, \"body\", \"bodies\")}.\";\nelse if (totalGeo > 0)\n    bioLine = $\" {totalGeo} geological {Plural(totalGeo, \"signal\", \"signals\")}.\";\n\nif (parts.Count == 0 && string.IsNullOrEmpty(bioLine)) return;\n\nvar system = Trigger?[\"SystemName\"]?.GetValue<string>() ?? \"this system\";\nvar signalPart = parts.Count > 0 ? $\" {string.Join(\", \", parts)} detected.\" : \"\";\nResult.Announcement = $\"Signal summary for {system}.{signalPart}{bioLine}\";\n\nvar displayParts = new List<string> { $\"Signal Summary: {system}\" };\nif (parts.Count > 0) displayParts.Add(string.Join(\" | \", parts));\nif (totalBio > 0) displayParts.Add($\"{totalBio} biological ({bioBodyCount} {Plural(bioBodyCount, \"body\", \"bodies\")})\");\nif (totalGeo > 0) displayParts.Add($\"{totalGeo} geological\");\nResult.Display = string.Join(\"\\n\", displayParts);",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": true
+  }
+}

@@ -42,6 +42,7 @@ public sealed class NavigationService : INavigationService
 
         var w = _services.GetRequiredService<Views.HistoryWindow>();
         w.Owner = Application.Current.MainWindow;
+        w.Closed += (_, _) => Application.Current.MainWindow?.Activate();
         App.ApplyFontToWindow(w);
         _ = w.LoadAsync(scrollToTimestamp, scrollToEventType);
         w.Show();
@@ -107,7 +108,10 @@ public sealed class NavigationService : INavigationService
 
         window = _services.GetRequiredService<TWindow>();
         if (setOwner)
+        {
             window.Owner = Application.Current.MainWindow;
+            window.Closed += (_, _) => Application.Current.MainWindow?.Activate();
+        }
         App.ApplyFontToWindow(window);
         return true;
     }

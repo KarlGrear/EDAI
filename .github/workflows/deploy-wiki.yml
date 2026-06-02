@@ -1,0 +1,44 @@
+name: Deploy Wiki
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  deploy-wiki:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout main repo
+        uses: actions/checkout@v4
+
+      - name: Clone wiki repo
+        run: |
+          git clone "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.wiki.git" wiki-repo
+
+      - name: Copy wiki pages
+        run: |
+          cp docs/wiki/*.md wiki-repo/
+
+      - name: Stamp version and date into footer
+        run: |
+          TAG="${{ github.ref_name }}"
+          DATE=$(date -u +%Y-%m-%d)
+          printf '> Documentation for **%s** · Updated %s · [View on GitHub](https://github.com/%s)\n' \
+            "$TAG" "$DATE" "${{ github.repository }}" \
+            > wiki-repo/_Footer.md
+
+      - name: Commit and push wiki
+        working-directory: wiki-repo
+        run: |
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add .
+          if git diff --staged --quiet; then
+            echo "No wiki changes to push."
+          else
+            git commit -m "Update wiki for ${{ github.ref_name }}"
+            git push
+          fi

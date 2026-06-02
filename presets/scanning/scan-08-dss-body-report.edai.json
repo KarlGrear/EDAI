@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-31T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340028",
+    "lastModified": "2026-05-31T00:00:00Z",
+    "title": "DSS Body Report",
+    "description": "On DSS completion (SAAScanComplete), looks up the matching Scan event in EventHistory to report the body's physical characteristics: atmosphere, gravity, surface temperature, volcanism, and first-discovery or first-mapping status. Falls back to a plain completion confirmation if no Scan data is available.",
+    "categoryName": "Scanning",
+    "isEnabled": true,
+    "triggerEvent": "SAAScanComplete",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "using static ScanHelpers;\n// Find the most recent Scan event for this body that occurred before this DSS completed.\nvar bodyName = Trigger?[\"BodyName\"]?.GetValue<string>() ?? \"Unknown body\";\nvar probesUsed = Trigger?[\"ProbesUsed\"]?.GetValue<int>() ?? 99;\nvar efficiencyTarget = Trigger?[\"EfficiencyTarget\"]?.GetValue<int>() ?? 0;\nvar efficient = probesUsed <= efficiencyTarget;\nvar triggerTime = Trigger?[\"timestamp\"]?.GetValue<DateTime>() ?? DateTime.MaxValue;\n\nvar scan = EventHistory.LastOrDefault(n =>\n    n?[\"event\"]?.GetValue<string>() == \"Scan\" &&\n    n?[\"BodyName\"]?.GetValue<string>() == bodyName &&\n    n?[\"timestamp\"]?.GetValue<DateTime>() < triggerTime);\n\n// If no Scan data or it's a star, just confirm DSS completion.\nif (scan == null || scan?[\"PlanetClass\"] == null)\n{\n    Result.Announcement = $\"Surface mapping complete. {bodyName}.{(efficient ? \" Efficient.\" : \"\")}\";\n    return;\n}\n\nvar planetClass = scan?[\"PlanetClass\"]?.GetValue<string>() ?? \"\";\nvar atmosphere  = scan?[\"Atmosphere\"]?.GetValue<string>() ?? \"\";\nvar volcanism   = scan?[\"Volcanism\"]?.GetValue<string>() ?? \"\";\nvar gravRaw     = scan?[\"SurfaceGravity\"]?.GetValue<double>() ?? 0.0;\nvar gravG       = gravRaw / 9.80665;\nvar temp        = scan?[\"SurfaceTemperature\"]?.GetValue<double>() ?? 0.0;\nvar wasMapped   = scan?[\"WasMapped\"]?.GetValue<bool>() ?? false;\nvar firstDiscovery = IsFirstDiscovery(scan);\n\nvar details = new List<string>();\nif (!string.IsNullOrEmpty(atmosphere) && atmosphere != \"None\" && atmosphere != \"No atmosphere\")\n    details.Add(atmosphere);\nif (gravG > 0) details.Add($\"{gravG:F2}g\");\nif (temp > 0) details.Add($\"{(int)temp}K\");\nif (!string.IsNullOrEmpty(volcanism) && volcanism != \"No volcanism\")\n    details.Add(\"volcanic activity\");\n\nvar detailText = details.Count > 0 ? $\" {string.Join(\", \", details)}.\" : \"\";\nvar bonusText  = firstDiscovery ? \" First discovery!\" : (!wasMapped ? \" First mapping!\" : \"\");\nvar effText    = efficient ? \" Efficient mapping bonus.\" : \"\";\n\nResult.Announcement = $\"Surface mapping complete. {bodyName}.{detailText}{bonusText}{effText}\".TrimEnd();\nResult.Display = $\"DSS Complete: {bodyName}\\n{planetClass}{(details.Count > 0 ? \"\\n\" + string.Join(\" | \", details) : \"\")}\";",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": true
+  }
+}

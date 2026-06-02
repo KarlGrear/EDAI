@@ -102,13 +102,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(AvailableAiModels))]
     private string _claudeApiKey = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AvailableAiModels))]
+    private string _geminiApiKey = string.Empty;
+
     [ObservableProperty] private string _openAiModel   = "gpt-4o";
     [ObservableProperty] private string _systemPersona = SettingsModel.DefaultSystemPersona;
 
     public IEnumerable<AiModelItem> AvailableAiModels =>
         AiModelItem.All.Where(m =>
-            (m.Provider == "OpenAI" && !string.IsNullOrWhiteSpace(OpenAiApiKey)) ||
-            (m.Provider == "Claude" && !string.IsNullOrWhiteSpace(ClaudeApiKey)));
+            (m.Provider == "OpenAI"  && !string.IsNullOrWhiteSpace(OpenAiApiKey)) ||
+            (m.Provider == "Claude"  && !string.IsNullOrWhiteSpace(ClaudeApiKey)) ||
+            (m.Provider == "Gemini"  && !string.IsNullOrWhiteSpace(GeminiApiKey)));
 
     // ── TTS engine ──────────────────────────────────────────────────────────
     [ObservableProperty]
@@ -314,6 +319,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         OpenAiApiKey             = s.OpenAiApiKey ?? string.Empty;
         ClaudeApiKey             = s.ClaudeApiKey ?? string.Empty;
+        GeminiApiKey             = s.GeminiApiKey ?? string.Empty;
         OpenAiModel              = s.OpenAiModel;
         SystemPersona            = s.SystemPersona;
         TtsEnabled               = s.TtsEnabled;
@@ -507,6 +513,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         settings.OpenAiApiKey             = OpenAiApiKey;
         settings.ClaudeApiKey             = ClaudeApiKey;
+        settings.GeminiApiKey             = GeminiApiKey;
         settings.OpenAiModel              = OpenAiModel;
         settings.SystemPersona            = SystemPersona;
         settings.TtsEnabled               = TtsEnabled;

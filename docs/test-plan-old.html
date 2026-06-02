@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EDAI Manual Test Plan</title>
+<style>
+:root {
+  --bg: #121212; --surface: #1e1e1e; --surface2: #2a2a2a;
+  --accent: #FF6D00; --accent2: #ff9a3c; --text: #e0e0e0;
+  --muted: #888; --pass: #4caf50; --fail: #f44336; --skip: #9e9e9e;
+  --warn: #ff9800; --border: #333;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;font-size:14px;line-height:1.5}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+
+header{
+  position:sticky;top:0;z-index:100;
+  background:var(--accent);color:#fff;
+  padding:12px 24px;
+  box-shadow:0 2px 8px rgba(0,0,0,.5);
+}
+header h1{font-size:20px;font-weight:700;letter-spacing:.5px}
+header p{font-size:12px;opacity:.85;margin-top:2px}
+.header-row{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
+.header-buttons{display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap}
+.btn-primary{background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600}
+.btn-primary:hover{background:rgba(255,255,255,.35)}
+.btn-muted{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3);padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px}
+.btn-muted:hover{background:rgba(255,255,255,.1)}
+.btn-muted label{cursor:pointer}
+
+.layout{display:flex;min-height:calc(100vh - 100px)}
+
+nav{
+  width:240px;min-width:240px;
+  background:var(--surface);
+  padding:16px 0;
+  position:sticky;top:64px;
+  height:calc(100vh - 64px);
+  overflow-y:auto;
+  border-right:1px solid var(--border);
+  flex-shrink:0;
+}
+nav .nav-title{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);padding:8px 16px 4px}
+nav .section{display:block;padding:5px 16px;font-size:12px;color:var(--text);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav .section:hover{color:var(--accent2);opacity:1}
+nav .sep{height:1px;background:var(--border);margin:8px 0}
+
+main{flex:1;padding:24px;max-width:1200px}
+
+h2{
+  font-size:16px;font-weight:700;
+  margin:32px 0 12px;
+  padding-bottom:6px;
+  border-bottom:2px solid var(--accent);
+  display:flex;align-items:center;gap:8px;
+}
+h2:first-child{margin-top:0}
+.num{
+  background:var(--accent);color:#fff;
+  font-size:11px;padding:2px 7px;border-radius:10px;font-weight:700;
+}
+.precondition{
+  background:var(--surface2);border-left:3px solid var(--warn);
+  padding:8px 12px;margin-bottom:12px;font-size:12px;border-radius:0 4px 4px 0;
+  color:var(--muted);
+}
+.precondition strong{color:var(--warn)}
+
+table{width:100%;border-collapse:collapse;margin-bottom:24px;font-size:13px}
+th{
+  background:var(--surface2);color:var(--accent2);
+  text-align:left;padding:8px 10px;
+  border-bottom:2px solid var(--accent);font-size:12px;
+}
+td{padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+tr:hover td{background:rgba(255,255,255,.02)}
+td.step{max-width:340px}
+td.expect{max-width:340px}
+td.result{width:90px}
+
+.result-select{
+  background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:4px;
+  padding:3px 6px;width:80px;font-size:12px;cursor:pointer;
+}
+.result-select option[value="pass"]{color:var(--pass)}
+.result-select option[value="fail"]{color:var(--fail)}
+.result-select option[value="skip"]{color:var(--skip)}
+tr[data-result="pass"] td{background:rgba(76,175,80,.07)}
+tr[data-result="fail"] td{background:rgba(244,67,54,.07)}
+tr[data-result="skip"] td{background:rgba(158,158,158,.05)}
+
+.notes{
+  background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:4px;
+  padding:3px 6px;width:100%;font-size:12px;
+}
+
+.summary-bar{
+  position:fixed;bottom:0;left:0;right:0;
+  background:var(--surface);border-top:1px solid var(--border);
+  display:flex;gap:24px;align-items:center;
+  padding:8px 24px;font-size:13px;z-index:50;
+}
+.summary-bar .lbl{color:var(--muted);font-size:11px;margin-right:4px}
+.summary-bar .pass{color:var(--pass);font-weight:700}
+.summary-bar .fail{color:var(--fail);font-weight:700}
+.summary-bar .skip{color:var(--skip);font-weight:700}
+.summary-bar .total{color:var(--text);font-weight:700}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div>
+      <h1>EDAI — Manual Test Plan</h1>
+      <p>Elite Dangerous AI · Phase 7/8 · Generated 2026-06-01</p>
+    </div>
+    <div class="header-buttons">
+      <button class="btn-primary" onclick="exportResults()">Export Results JSON</button>
+      <label class="btn-muted">Import Results<input type="file" accept=".json" onchange="importResults(event)" style="display:none"></label>
+      <button class="btn-muted" onclick="if(confirm('Clear all results?')){localStorage.removeItem('edai-test-plan');location.reload()}">Clear All</button>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+<nav>
+  <div class="nav-title">Setup</div>
+  <a class="section" href="#s1">1. First Launch &amp; Install</a>
+  <a class="section" href="#s2">2. Startup &amp; Splash</a>
+  <div class="sep"></div>
+  <div class="nav-title">Settings</div>
+  <a class="section" href="#s3">3. General Settings</a>
+  <a class="section" href="#s4">4. AI Settings</a>
+  <a class="section" href="#s5">5. TTS Settings</a>
+  <a class="section" href="#s6">6. Preset Settings</a>
+  <a class="section" href="#s7">7. Notification Settings</a>
+  <a class="section" href="#s8">8. Voice Settings</a>
+  <a class="section" href="#s9">9. Scripting Settings</a>
+  <a class="section" href="#s10">10. App Vars</a>
+  <a class="section" href="#s11">11. Theme &amp; Colors</a>
+  <div class="sep"></div>
+  <div class="nav-title">Event Configs</div>
+  <a class="section" href="#s12">12. Category Management</a>
+  <a class="section" href="#s13">13. Config List</a>
+  <a class="section" href="#s14">14. Config Edit — General</a>
+  <a class="section" href="#s15">15. Config Edit — Trigger</a>
+  <a class="section" href="#s16">16. Config Edit — Processing</a>
+  <a class="section" href="#s17">17. Config Edit — Action</a>
+  <a class="section" href="#s18">18. Config CRUD</a>
+  <div class="sep"></div>
+  <div class="nav-title">Script Designer</div>
+  <a class="section" href="#s19">19. Open / Close / State</a>
+  <a class="section" href="#s20">20. Process Script Editing</a>
+  <a class="section" href="#s21">21. Condition Script Editing</a>
+  <a class="section" href="#s22">22. Code Snippets Panel</a>
+  <a class="section" href="#s23">23. JsonTextBox Controls</a>
+  <a class="section" href="#s24">24. Test Execution</a>
+  <a class="section" href="#s25">25. Expanded Editor Overlay</a>
+  <div class="sep"></div>
+  <div class="nav-title">Pipeline</div>
+  <a class="section" href="#s26">26. AI Mode End-to-End</a>
+  <a class="section" href="#s27">27. Script Mode End-to-End</a>
+  <a class="section" href="#s28">28. Pipeline Control</a>
+  <div class="sep"></div>
+  <div class="nav-title">Output</div>
+  <a class="section" href="#s29">29. Display Panel</a>
+  <a class="section" href="#s30">30. TTS — SAPI</a>
+  <a class="section" href="#s31">31. TTS — Edge Neural</a>
+  <a class="section" href="#s32">32. Overlay Notifications</a>
+  <div class="sep"></div>
+  <div class="nav-title">Main Window</div>
+  <a class="section" href="#s33">33. AI Responses Tab</a>
+  <a class="section" href="#s34">34. Event Log Panel</a>
+  <a class="section" href="#s35">35. Toolbar Controls</a>
+  <a class="section" href="#s36">36. History Window</a>
+  <div class="sep"></div>
+  <div class="nav-title">Presets</div>
+  <a class="section" href="#s37">37. Preset Auto-Import</a>
+  <a class="section" href="#s38">38. Manual Export</a>
+  <div class="sep"></div>
+  <div class="nav-title">Voice Input</div>
+  <a class="section" href="#s39">39. Voice Recording</a>
+  <a class="section" href="#s40">40. Voice Trigger Matching</a>
+  <a class="section" href="#s41">41. Voice Overlay &amp; Memory</a>
+  <div class="sep"></div>
+  <div class="nav-title">Game Input</div>
+  <a class="section" href="#s42">42. Game Input Scripting</a>
+  <div class="sep"></div>
+  <div class="nav-title">Window Mgmt</div>
+  <a class="section" href="#s43">43. Window Geometry</a>
+  <a class="section" href="#s44">44. Tray &amp; Shutdown</a>
+  <div class="sep"></div>
+  <div class="nav-title">Error Handling</div>
+  <a class="section" href="#s45">45. Error Scenarios</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 1 — FIRST LAUNCH                                    -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s1"><span class="num">1</span> First Launch &amp; Install</h2>
+<div class="precondition"><strong>Pre:</strong> Delete (or rename) EDAI.db from the app directory. Launch EDAI fresh.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="1.01"><td>1.01</td><td class="step">Launch EDAI with no EDAI.db present.</td><td class="expect">EDAI.db is created. All migrations applied silently. No error dialog shown.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="1.02"><td>1.02</td><td class="step">On first launch with PresetsImported=false, observe the startup sequence.</td><td class="expect">Built-in preset configs are imported automatically. PresetsImported is then set to true.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="1.03"><td>1.03</td><td class="step">Open Event Configurations after first launch.</td><td class="expect">Preset configurations are visible in the list (e.g. nav, exploration presets).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="1.04"><td>1.04</td><td class="step">Launch again on second run with PresetsImported=true.</td><td class="expect">No second bootstrap import. Ongoing preset scan runs instead if PresetAutoImportEnabled.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="1.05"><td>1.05</td><td class="step">Check code snippet library after first launch.</td><td class="expect">~42 built-in snippets are present across 8 categories in the Code Snippets panel.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="1.06"><td>1.06</td><td class="step">Verify AppVars system entries seeded at startup.</td><td class="expect">Settings → App Vars shows SPANSH_API_KEY, EDSM_API_KEY, EDSM_COMMANDER_NAME, INARA_API_KEY as system rows.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 2 — STARTUP & SPLASH                               -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s2"><span class="num">2</span> Startup &amp; Splash Screen</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="2.01"><td>2.01</td><td class="step">Launch EDAI with Show Splash Screen enabled in settings.</td><td class="expect">Splash screen appears for ~5 seconds before main window opens.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="2.02"><td>2.02</td><td class="step">Disable Show Splash Screen in Settings → General, save, then relaunch.</td><td class="expect">No splash screen. Main window opens immediately.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="2.03"><td>2.03</td><td class="step">Observe status bar message immediately after startup.</td><td class="expect">Status bar shows "Ready" or a journal watcher status message. No errors visible.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="2.04"><td>2.04</td><td class="step">Start EDAI with a valid journal path and active Elite Dangerous journal file present.</td><td class="expect">Journal watcher starts. Event log begins populating as journal events are emitted.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 3 — GENERAL SETTINGS                               -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s3"><span class="num">3</span> General Settings</h2>
+<div class="precondition"><strong>Pre:</strong> Open Settings via the toolbar gear icon.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="3.01"><td>3.01</td><td class="step">Enable "Minimize to System Tray on Close" and click Save.</td><td class="expect">Setting persists. Clicking ✕ minimizes to tray instead of exiting.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="3.02"><td>3.02</td><td class="step">Change Journal Folder via Browse… and select a valid folder.</td><td class="expect">Path field updates. After Save, journal watcher restarts using the new path.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="3.03"><td>3.03</td><td class="step">Set History Log Limit to 10, save, trigger 15 pipeline events.</td><td class="expect">Response log in the database is trimmed to 10 entries.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="3.04"><td>3.04</td><td class="step">Click "Clear Log File" and confirm the dialog.</td><td class="expect">EDAI.log is emptied. Log file re-creates empty on next log write.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="3.05"><td>3.05</td><td class="step">Click "Open Log Folder".</td><td class="expect">Windows Explorer opens with EDAI.log selected (or app folder if log absent).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="3.06"><td>3.06</td><td class="step">Click "Reset All Window Positions" and confirm.</td><td class="expect">Main window, Test Runner, and Script Designer reset to default sizes and positions on next open.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="3.07"><td>3.07</td><td class="step">Click Cancel without saving any changes.</td><td class="expect">Settings window closes. No settings are changed.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="3.08"><td>3.08</td><td class="step">Change a setting and click Apply (not Save).</td><td class="expect">Setting takes effect immediately. Window stays open.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 4 — AI SETTINGS                                    -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s4"><span class="num">4</span> AI Settings</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="4.01"><td>4.01</td><td class="step">Enter a valid OpenAI API key in Settings → AI → OpenAI API Key and save.</td><td class="expect">Key is saved (DPAPI-encrypted in DB). OpenAI model list populates in the Default Model dropdown.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="4.02"><td>4.02</td><td class="step">Enter a valid Anthropic Claude API key and save.</td><td class="expect">Claude models (claude-*) appear in the Default Model dropdown alongside OpenAI models.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="4.03"><td>4.03</td><td class="step">Enter a valid Google Gemini API key and save.</td><td class="expect">Gemini models appear in the Default Model dropdown. Gemini prefix recognized for routing.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="4.04"><td>4.04</td><td class="step">Reopen Settings after saving API keys.</td><td class="expect">Password boxes show masked placeholder text (not blank and not plain text), indicating key is saved.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="4.05"><td>4.05</td><td class="step">Select a default model from the dropdown and save.</td><td class="expect">Model is persisted. Configs without a model override use this model.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="4.06"><td>4.06</td><td class="step">Edit the System Persona text, then click "Reset to Default".</td><td class="expect">Persona reverts to the default EDAI text.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="4.07"><td>4.07</td><td class="step">Type a custom model ID directly into the Default Model field and save.</td><td class="expect">Custom model ID is saved and used for pipeline calls.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 5 — TTS SETTINGS                                   -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s5"><span class="num">5</span> TTS Settings</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="5.01"><td>5.01</td><td class="step">Switch Voice Engine to "Windows Speech (SAPI)". Select a voice and click "Test Voice".</td><td class="expect">SAPI voice speaks "EDAI systems online, Commander." immediately.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="5.02"><td>5.02</td><td class="step">Switch Voice Engine to "Edge Neural Voices (Online)". Select a language and voice, click "Test Voice".</td><td class="expect">Edge Neural voice speaks the test phrase. Rate/Pitch sliders are visible.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="5.03"><td>5.03</td><td class="step">With Edge Neural selected, adjust Rate slider to 1.5, test voice.</td><td class="expect">Voice speaks noticeably faster.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="5.04"><td>5.04</td><td class="step">Change Edge language from en-US to en-GB. Check voice list.</td><td class="expect">Voice list filters to UK voices only (5 voices).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="5.05"><td>5.05</td><td class="step">With Edge Neural active, click "Clear Voice Cache" and confirm.</td><td class="expect">Confirmation dialog shown. All voice cache files deleted. Database cache entries removed.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="5.06"><td>5.06</td><td class="step">Uncheck "TTS Enabled" in Settings → TTS, save.</td><td class="expect">No speech output on subsequent pipeline triggers. Toolbar speaker icon reflects disabled state.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 6 — PRESET SETTINGS                               -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s6"><span class="num">6</span> Preset Settings</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="6.01"><td>6.01</td><td class="step">Set "When new presets are available" to "Automatic" and restart EDAI.</td><td class="expect">Any new preset files in Presets/ folder are imported automatically without prompts.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="6.02"><td>6.02</td><td class="step">Set "When new presets are available" to "Prompt", add a new .edai.json preset, restart EDAI.</td><td class="expect">Preset Import Choice Dialog appears asking user to accept/skip the new preset.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="6.03"><td>6.03</td><td class="step">Set "When new presets are available" to "Never", add a preset, restart.</td><td class="expect">No import dialog shown. New preset config does not appear in the config list.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="6.04"><td>6.04</td><td class="step">Uncheck "Add and update presets on load", restart EDAI.</td><td class="expect">Preset scan does not run. Preset toolbar button still runs scan manually.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 7 — NOTIFICATION SETTINGS                         -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s7"><span class="num">7</span> Notification Settings</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="7.01"><td>7.01</td><td class="step">Enable "Notification Overlay Enabled". Set Duration to 5s, Max Stack to 3. Save. Trigger a pipeline with ShowOverlayNotification=true.</td><td class="expect">Overlay notification appears lower-right. Dismisses after 5 seconds.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="7.02"><td>7.02</td><td class="step">Click an active overlay notification.</td><td class="expect">Notification dismisses immediately on click.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="7.03"><td>7.03</td><td class="step">Trigger 4 pipeline events rapidly with Max Stack=3.</td><td class="expect">Only 3 notifications stack. Oldest is removed when 4th arrives.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="7.04"><td>7.04</td><td class="step">Disable "Notification Overlay Enabled" globally. Trigger a pipeline with ShowOverlayNotification=true.</td><td class="expect">No overlay notification appears.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 8 — VOICE SETTINGS                                -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s8"><span class="num">8</span> Voice Settings</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="8.01"><td>8.01</td><td class="step">Enable Voice Input. Set hotkey (e.g. Ctrl+F9), choose Whisper STT engine, save.</td><td class="expect">Settings saved. Global hotkey registered.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="8.02"><td>8.02</td><td class="step">Enable "Audio Cues (recording start / stop beeps)". Press the voice hotkey.</td><td class="expect">Start beep plays when recording begins. Stop beep plays when recording ends.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="8.03"><td>8.03</td><td class="step">Set PTT mode to "Hold to Talk". Press and hold the hotkey, speak, release.</td><td class="expect">Recording starts on hold, stops on release. Transcription is sent to AI.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="8.04"><td>8.04</td><td class="step">Set PTT mode to "Toggle". Press hotkey once to start, speak, press again to stop.</td><td class="expect">Toggle mode: one press to start, one press to stop.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="8.05"><td>8.05</td><td class="step">Edit the Voice Context Prompt, then click "Reset to Default".</td><td class="expect">Voice context prompt reverts to the default text.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="8.06"><td>8.06</td><td class="step">Enable VoiceIncludeStatus, set Max Recording Duration to 10s, save.</td><td class="expect">Settings saved. Voice recording caps at 10 seconds.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="8.07"><td>8.07</td><td class="step">Set Voice TTS Voice Mode to "Specific Voice", enter a voice name, save.</td><td class="expect">Voice responses use the specified voice.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="8.08"><td>8.08</td><td class="step">Set Conversation History Max Turns to 5, save. Have 6 voice exchanges.</td><td class="expect">Only the last 5 turns are included in subsequent voice AI context.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 9 — SCRIPTING SETTINGS                            -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s9"><span class="num">9</span> Scripting Settings</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="9.01"><td>9.01</td><td class="step">Enable "Allow File System Access (System.IO)", save. Run a script using System.IO.</td><td class="expect">Script compiles and runs with System.IO available.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="9.02"><td>9.02</td><td class="step">Disable "Allow File System Access". Run a script that uses System.IO.</td><td class="expect">Script is rejected with a permission/compilation error.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="9.03"><td>9.03</td><td class="step">Enable "Allow Network Access", run a script using HttpClient.</td><td class="expect">Script runs; network call executes.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="9.04"><td>9.04</td><td class="step">Enable "Allow Game Input". Run a script using Input.Press("Key_Space").</td><td class="expect">Script runs; keypress sent (game needs to be active).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="9.05"><td>9.05</td><td class="step">Set Input timing to "Slow (1.5×)", run a script with Input.Wait(1000).</td><td class="expect">Actual wait is ~1500 ms.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="9.06"><td>9.06</td><td class="step">Click "Clear Session" and confirm the dialog.</td><td class="expect">session.json is cleared. Scripts reading Session see an empty object.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 10 — APP VARS                                      -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s10"><span class="num">10</span> App Vars</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="10.01"><td>10.01</td><td class="step">Go to Settings → App Vars. Edit the SPANSH_API_KEY value and save.</td><td class="expect">Value is persisted. System entries (IsSystem=true) cannot be deleted — Delete button disabled.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="10.02"><td>10.02</td><td class="step">Add a new AppVar with Key="MY_KEY", Value="test", check "Secret", click Add.</td><td class="expect">New row appears in DataGrid. IsSecret=true. Delete button is enabled (non-system).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="10.03"><td>10.03</td><td class="step">Delete the newly added AppVar row.</td><td class="expect">Row disappears from grid. Entry removed from DB.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="10.04"><td>10.04</td><td class="step">Run a script that reads AppVars["SPANSH_API_KEY"]. Check the script output.</td><td class="expect">Script receives the (decrypted) key value as a plain string.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="10.05"><td>10.05</td><td class="step">Try to add a second AppVar with the same key as an existing entry.</td><td class="expect">Duplicate is silently rejected. No new row added.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 11 — THEME & COLORS                               -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s11"><span class="num">11</span> Theme &amp; Colors</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="11.01"><td>11.01</td><td class="step">Open Settings → Theme → "Change Colors…". Select "Button Background" and change the color via the HSV picker.</td><td class="expect">Live Preview on right side updates immediately. Buttons in preview show new color.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="11.02"><td>11.02</td><td class="step">Click Apply in the Theme window.</td><td class="expect">Color change takes effect immediately in the main window (DynamicResource). No restart needed.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="11.03"><td>11.03</td><td class="step">Click "Reset to Default" for the selected element.</td><td class="expect">Element color reverts to its default value.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="11.04"><td>11.04</td><td class="step">Save a custom theme, close and reopen EDAI.</td><td class="expect">Custom colors are preserved across restarts.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="11.05"><td>11.05</td><td class="step">Change Font Family in Settings → Theme to a different font and save.</td><td class="expect">Interface font changes throughout the application immediately.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="11.06"><td>11.06</td><td class="step">Adjust the Font Size slider to 18pt and save.</td><td class="expect">All text scales to 18pt. Layout accommodates the larger text.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 12 — CATEGORY MANAGEMENT                          -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s12"><span class="num">12</span> Category Management</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="12.01"><td>12.01</td><td class="step">Open Event Configurations → Manage Categories. Add a new category "Navigation".</td><td class="expect">Category "Navigation" appears in the list. Available for assignment to configs.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="12.02"><td>12.02</td><td class="step">Rename an existing category and save.</td><td class="expect">Category name updates everywhere (config list filter, config edit dropdown).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="12.03"><td>12.03</td><td class="step">Delete a category that has no configs assigned to it.</td><td class="expect">Category is removed. No errors.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="12.04"><td>12.04</td><td class="step">In Config Edit, open the Category dropdown. Verify new category appears. Select it and save.</td><td class="expect">Config is now associated with the selected category.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 13 — CONFIG LIST                                   -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s13"><span class="num">13</span> Config List</h2>
+<div class="precondition"><strong>Pre:</strong> Open Event Configurations from toolbar (ListBox icon).</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="13.01"><td>13.01</td><td class="step">Use the search/filter box at the top of the config list. Type part of a config title.</td><td class="expect">Config list filters in real time to matching entries.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="13.02"><td>13.02</td><td class="step">Filter by category using the category dropdown.</td><td class="expect">List narrows to configs in the selected category.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="13.03"><td>13.03</td><td class="step">Toggle the enabled/disabled toggle on a row inline (without opening edit).</td><td class="expect">Config enabled state flips immediately and persists in DB.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="13.04"><td>13.04</td><td class="step">Duplicate an existing config using the duplicate button/action.</td><td class="expect">New config is created with "Copy of …" title. All fields copied. New PipelineId assigned.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="13.05"><td>13.05</td><td class="step">Click the Export button on a config row. Choose a save location.</td><td class="expect">A .edai.json file is created at the chosen location. File has correct ConfigExportDocument structure.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="13.06"><td>13.06</td><td class="step">Click an event log entry in the main window and observe history navigation.</td><td class="expect">History window opens filtered to that event type and timestamp.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 14 — CONFIG EDIT: GENERAL                         -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s14"><span class="num">14</span> Config Edit — General Tab</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="14.01"><td>14.01</td><td class="step">Create a new config with no Title. Click Save.</td><td class="expect">Save is disabled or validation error is shown. Config not created.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="14.02"><td>14.02</td><td class="step">Enter a Title and Description, assign a Category, check Enabled, click Save.</td><td class="expect">Config appears in list with correct title, category badge, and enabled state.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="14.03"><td>14.03</td><td class="step">Uncheck Enabled on an existing config. Save. Trigger the matching journal event.</td><td class="expect">Pipeline does not fire for the disabled config.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 15 — CONFIG EDIT: TRIGGER                         -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s15"><span class="num">15</span> Config Edit — Trigger Tab</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="15.01"><td>15.01</td><td class="step">Set Trigger Type to "Journal Event". Observe UI: Trigger Event dropdown visible, Voice Patterns hidden.</td><td class="expect">Journal Event combobox shown. Voice section hidden.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.02"><td>15.02</td><td class="step">Set Trigger Type to "Voice". Observe UI.</td><td class="expect">Voice Trigger Patterns textbox and Pattern Mode radio buttons visible. Journal Event dropdown hidden.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.03"><td>15.03</td><td class="step">Set Trigger Type to "Both". Observe UI.</td><td class="expect">Both Journal Event and Voice Patterns sections are visible.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.04"><td>15.04</td><td class="step">Type "FSDJump" in the Trigger Event combobox (or select from list) and save.</td><td class="expect">Config fires when an FSDJump journal event is received.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.05"><td>15.05</td><td class="step">Set a Trigger Cooldown of 5 minutes. Trigger the event twice within 5 minutes.</td><td class="expect">First trigger fires normally. Second trigger is suppressed by cooldown.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.06"><td>15.06</td><td class="step">Click "Script..." next to Trigger Condition Script. Script Designer opens as Condition Script.</td><td class="expect">Window title shows "Script Designer — Condition Script". Code Snippets panel is hidden.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.07"><td>15.07</td><td class="step">Set a condition script that returns false. Trigger the matching event.</td><td class="expect">Pipeline does not execute. No AI call, no TTS, no response displayed.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.08"><td>15.08</td><td class="step">Set a condition script that returns true. Trigger the matching event.</td><td class="expect">Pipeline executes normally.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.09"><td>15.09</td><td class="step">Set a Voice Trigger Pattern "jump [to] system" with Simple mode. Say "jump system" via voice.</td><td class="expect">Config matches and fires pipeline.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.10"><td>15.10</td><td class="step">Set Pattern Mode to Regex. Enter pattern "\bjump\b". Say "jump to nearest station".</td><td class="expect">Config matches via regex pattern.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="15.11"><td>15.11</td><td class="step">Click "Clear" next to an assigned Trigger Condition Script.</td><td class="expect">Script is removed. Summary shows "No script defined".</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 16 — CONFIG EDIT: PROCESSING                      -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s16"><span class="num">16</span> Config Edit — Processing Tab</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="16.01"><td>16.01</td><td class="step">Set Processing Mode to "None" and save. Trigger the event.</td><td class="expect">No AI call. No response displayed or announced. Pipeline still logs internally.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="16.02"><td>16.02</td><td class="step">Set Processing Mode to "AI". Fill in a Prompt. Trigger the event.</td><td class="expect">AI is called. Response appears in main window AI Responses panel. TTS reads announcement.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="16.03"><td>16.03</td><td class="step">Set a per-config Model Override to a Claude model (e.g. claude-sonnet-4-6). Trigger event.</td><td class="expect">Claude API is called (not OpenAI). Response arrives from Claude.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="16.04"><td>16.04</td><td class="step">Set Model Override to a Gemini model (e.g. gemini-1.5-pro). Trigger event.</td><td class="expect">Gemini API is called. Response arrives from Gemini.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="16.05"><td>16.05</td><td class="step">Enable "AiIncludeStatus" checkbox and trigger the event while Status.json exists on disk.</td><td class="expect">Status.json content is included in the AI prompt (visible in history window).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="16.06"><td>16.06</td><td class="step">Add a Session Variable key "myCargo". Write a session value via script. Trigger AI config with that key.</td><td class="expect">Session variable value appears in the AI prompt (visible in history).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="16.07"><td>16.07</td><td class="step">Set Processing Mode to "Script". Click "Edit Script…". Enter a script that sets Result.Display and Result.Announcement.</td><td class="expect">Script Designer opens as Process Script. Code Snippets panel visible on right.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="16.08"><td>16.08</td><td class="step">Save the process script. Trigger the event.</td><td class="expect">Script runs. Result.Display appears in response panel. Result.Announcement is spoken by TTS.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="16.09"><td>16.09</td><td class="step">Without an API key configured, check that the AI radio button is disabled.</td><td class="expect">"AI mode requires at least one API key" message shown. AI radio button disabled.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="16.10"><td>16.10</td><td class="step">Add a session key "myKey" via the session key input field and Add button. Then remove it using the chip's × button.</td><td class="expect">Key appears as a colored chip. Removing it clears the chip.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 17 — CONFIG EDIT: ACTION                          -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s17"><span class="num">17</span> Config Edit — Action Tab</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="17.01"><td>17.01</td><td class="step">Enable "Show Title in Display" and trigger the config.</td><td class="expect">Config title appears as a heading above the response in the AI Responses panel.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="17.02"><td>17.02</td><td class="step">Enable "Speak Title" and trigger a pipeline that produces an announcement.</td><td class="expect">TTS reads the config title before the announcement text.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="17.03"><td>17.03</td><td class="step">Set Voice Override to "Specific Voice", select a voice, click "Test Voice".</td><td class="expect">TTS uses the specified voice to speak the test phrase.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="17.04"><td>17.04</td><td class="step">Set Voice Override to "Random". Trigger the event several times.</td><td class="expect">TTS uses a different voice on each trigger (may repeat randomly).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="17.05"><td>17.05</td><td class="step">Set priority to Critical on config A and Low on config B. Trigger both simultaneously.</td><td class="expect">Critical config A is announced first. Low config B waits or is preempted.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="17.06"><td>17.06</td><td class="step">Set Rate Base to 10, Rate Variability to 5. Trigger the event several times.</td><td class="expect">Speech rate varies between +5% and +15% on each trigger.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="17.07"><td>17.07</td><td class="step">Enable "Show Overlay Notification" and trigger the config. Notification overlay is enabled globally.</td><td class="expect">Overlay notification appears in lower-right with config title and response text.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 18 — CONFIG CRUD                                   -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s18"><span class="num">18</span> Config CRUD</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="18.01"><td>18.01</td><td class="step">Create a new config, fill all required fields, click Save.</td><td class="expect">Config appears in the list. Edit window closes.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="18.02"><td>18.02</td><td class="step">Edit an existing config, change the title, click Apply (not Save).</td><td class="expect">Title updates in DB. Edit window stays open.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="18.03"><td>18.03</td><td class="step">Click Delete on an existing config. Confirm the dialog.</td><td class="expect">Config and its associated response logs are removed. Config no longer appears in list.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="18.04"><td>18.04</td><td class="step">Click Cancel on a config that has unsaved changes.</td><td class="expect">Edit window closes. Changes are discarded. Config is unchanged in the list.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 19 — SCRIPT DESIGNER: OPEN/CLOSE                  -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s19"><span class="num">19</span> Script Designer — Open / Close / State</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="19.01"><td>19.01</td><td class="step">Open Script Designer from the main toolbar (code braces icon).</td><td class="expect">Script Designer window opens at last saved size and position.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="19.02"><td>19.02</td><td class="step">Resize and reposition the Script Designer window. Close it. Reopen.</td><td class="expect">Window reopens at the saved size and position.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="19.03"><td>19.03</td><td class="step">Open Script Designer from Config Edit → Processing → Edit Script (process mode).</td><td class="expect">Window title says "Script Designer — Process Script". Code Snippets panel visible on right.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="19.04"><td>19.04</td><td class="step">Open Script Designer from Config Edit → Trigger → Condition Script button.</td><td class="expect">Window title says "Script Designer — Condition Script". Code Snippets panel is hidden.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="19.05"><td>19.05</td><td class="step">Close Script Designer via Cancel. Check that the config's script field was NOT updated.</td><td class="expect">Script changes discarded. Config unchanged.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="19.06"><td>19.06</td><td class="step">Click OK in Script Designer. Check that script is passed back to the config form.</td><td class="expect">Config's script summary field updates with the new script.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 20 — PROCESS SCRIPT EDITING                       -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s20"><span class="num">20</span> Process Script Editing</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="20.01"><td>20.01</td><td class="step">Type valid C# in the ScriptEditor. Click "Validate".</td><td class="expect">"No errors found." appears in green in the validation area.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="20.02"><td>20.02</td><td class="step">Type C# with a syntax error. Click "Validate".</td><td class="expect">Error messages appear in red listing the compilation errors.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="20.03"><td>20.03</td><td class="step">Type Roslyn-colored keywords (e.g. string, int, var). Observe syntax highlighting in the editor.</td><td class="expect">Keywords, strings, and types are highlighted in distinct colors.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="20.04"><td>20.04</td><td class="step">Press Ctrl+F in the script editor.</td><td class="expect">Find/Replace overlay opens within the editor.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="20.05"><td>20.05</td><td class="step">Use IntelliSense/code completion in the script editor (type "Res").</td><td class="expect">Completion dropdown appears suggesting "Result" and other matching globals.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="20.06"><td>20.06</td><td class="step">Click Apply in Script Designer. Check config form is updated but designer stays open.</td><td class="expect">Validation output shows "Script applied to form." Window stays open.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 21 — CONDITION SCRIPT EDITING                     -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s21"><span class="num">21</span> Condition Script Editing</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="21.01"><td>21.01</td><td class="step">Open a Condition Script designer. Write a script that returns false. Click Validate.</td><td class="expect">No compilation errors. Script is valid bool-returning code.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="21.02"><td>21.02</td><td class="step">In Condition Script mode, verify code snippets panel is NOT shown.</td><td class="expect">Right sidebar is absent or hidden.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="21.03"><td>21.03</td><td class="step">Run the condition script test with a sample trigger JSON.</td><td class="expect">Test output shows "true" or "false" depending on script logic.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 22 — CODE SNIPPETS PANEL                          -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s22"><span class="num">22</span> Code Snippets Panel</h2>
+<div class="precondition"><strong>Pre:</strong> Open Script Designer in process script mode. Right sidebar should be visible.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="22.01"><td>22.01</td><td class="step">Observe the Code Snippets panel. Expand a category group (e.g. "Session").</td><td class="expect">Category expands to show snippets. Collapsed header shows child count e.g. "Session (8)".</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="22.02"><td>22.02</td><td class="step">Drag a snippet from the panel and drop it into the script editor.</td><td class="expect">Snippet code is inserted at the caret position in the editor.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="22.03"><td>22.03</td><td class="step">Click "Browse Snippets" / "Open Manager" in the toolbar.</td><td class="expect">Snippet Manager opens allowing snippet/global script CRUD.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="22.04"><td>22.04</td><td class="step">Add a new snippet via the Snippet Manager. Return to Script Designer.</td><td class="expect">New snippet appears in the code snippets panel under the correct category.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="22.05"><td>22.05</td><td class="step">Drag a category separator (group header) to reorder its position.</td><td class="expect">Entire category group (separator + children) moves together to the new position.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="22.06"><td>22.06</td><td class="step">Click on the small snippet code editor within the panel.</td><td class="expect">Full-screen expanded editor overlay appears with the snippet code.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 23 — JSONTEXTBOX CONTROLS                         -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s23"><span class="num">23</span> JsonTextBox Controls</h2>
+<div class="precondition"><strong>Pre:</strong> Open Script Designer. The center panel contains the Test Trigger JSON textbox.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="23.01"><td>23.01</td><td class="step">Paste unformatted JSON into the Test Trigger JSON box. Click the "Format JSON" button.</td><td class="expect">JSON is re-formatted with proper indentation.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="23.02"><td>23.02</td><td class="step">Press Ctrl+F inside the JSON textbox.</td><td class="expect">Find/Replace bar floats in the top-right of the JSON textbox.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="23.03"><td>23.03</td><td class="step">Search for a term in the JSON. Navigate with Previous/Next buttons.</td><td class="expect">Current match is highlighted in bright orange. Other matches in light orange. Navigation moves between matches.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="23.04"><td>23.04</td><td class="step">Use Replace All in the JSON find/replace bar.</td><td class="expect">All occurrences of the search term are replaced in the text.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="23.05"><td>23.05</td><td class="step">Toggle the case-sensitive option and search for a mixed-case term.</td><td class="expect">Case-sensitive: only exact case matches highlighted. Case-insensitive: all variants highlighted.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 24 — SCRIPT TEST EXECUTION                        -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s24"><span class="num">24</span> Script Test Execution</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="24.01"><td>24.01</td><td class="step">Enter a valid process script that sets Result.Display = "Hello". Enter valid trigger JSON. Click Test (Run).</td><td class="expect">Output panel shows Display: "Hello". Test runs without error.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="24.02"><td>24.02</td><td class="step">Enter a script with a runtime exception (e.g. null reference). Run test.</td><td class="expect">Output panel shows the exception message. No crash.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="24.03"><td>24.03</td><td class="step">Enter invalid JSON in the Test Trigger JSON box. Run script.</td><td class="expect">Trigger global is null in the script. Script handles null gracefully or shows appropriate error.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="24.04"><td>24.04</td><td class="step">During a long-running test, observe the "is running" state.</td><td class="expect">Run button is disabled during execution. "Compiling…" message shows. Button re-enables when done.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="24.05"><td>24.05</td><td class="step">Test trigger JSON changes made in Script Designer are passed back to the config form when OK is clicked.</td><td class="expect">Config's TestTriggerJson field is updated with the JSON from the designer.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 25 — EXPANDED EDITOR OVERLAY                      -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s25"><span class="num">25</span> Expanded Editor Overlay</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="25.01"><td>25.01</td><td class="step">Click the small snippet code editor in the Code Snippets panel to expand it.</td><td class="expect">Full-screen overlay Border appears in the Script Designer window (no separate window).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="25.02"><td>25.02</td><td class="step">Edit code in the expanded overlay editor.</td><td class="expect">Changes sync back to the small editor in the snippets panel (two-way sync).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="25.03"><td>25.03</td><td class="step">Close the expanded overlay (click X or collapse button).</td><td class="expect">Overlay closes. Normal 3-column layout restored.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 26 — AI MODE END-TO-END                           -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s26"><span class="num">26</span> AI Mode End-to-End Pipeline</h2>
+<div class="precondition"><strong>Pre:</strong> Valid API key configured. Config with ProcessingType=AI and a journal event trigger enabled.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="26.01"><td>26.01</td><td class="step">Trigger the journal event (via Test window or live journal). Observe the pipeline run end-to-end.</td><td class="expect">Response appears in AI Responses panel. TTS speaks the announcement. Response logged to DB.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="26.02"><td>26.02</td><td class="step">Verify response in History window. Check prompt sent and raw response stored.</td><td class="expect">History window shows the config title, timestamp, prompt sent to AI, and AI response text.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="26.03"><td>26.03</td><td class="step">Run two AI configs simultaneously with different priorities.</td><td class="expect">Actions are queued in priority order. Higher priority runs/announces first.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="26.04"><td>26.04</td><td class="step">Use the Test window to send a custom JSON event to a config.</td><td class="expect">Pipeline executes using the test JSON as the trigger event.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="26.05"><td>26.05</td><td class="step">Set per-config model override to a Claude model. Verify routing.</td><td class="expect">Claude API called (not OpenAI). Response distinguishable by Claude's style.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 27 — SCRIPT MODE END-TO-END                       -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s27"><span class="num">27</span> Script Mode End-to-End Pipeline</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="27.01"><td>27.01</td><td class="step">Config with Script mode: script sets Result.Display = "System: " + Trigger["StarSystem"]. Trigger event with StarSystem="Sol".</td><td class="expect">Response panel shows "System: Sol". No AI API call made.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="27.02"><td>27.02</td><td class="step">Script reads and writes a Session variable (SetSession, then reads it on next trigger).</td><td class="expect">Session value persists between triggers. session.json updated on disk.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="27.03"><td>27.03</td><td class="step">Script accesses EventHistory global. Verify it contains recent journal events.</td><td class="expect">EventHistory is a JsonArray with recent events (oldest first), capped at 500 entries.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="27.04"><td>27.04</td><td class="step">Script uses a using static directive to reference a global script class. Run the script.</td><td class="expect">Global script class is injected and the methods are available in the script.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="27.05"><td>27.05</td><td class="step">Script throws a runtime exception. Observe behavior in the main window.</td><td class="expect">Error notification appears in the main window or status bar. No crash. SkipResponseLog is set, so no history entry saved.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 28 — PIPELINE CONTROL                             -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s28"><span class="num">28</span> Pipeline Control</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="28.01"><td>28.01</td><td class="step">Set a cooldown of 30 seconds. Trigger the event twice within 10 seconds.</td><td class="expect">Second trigger is silently suppressed. First fires normally.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="28.02"><td>28.02</td><td class="step">Two different configs watch the same event. Trigger it once.</td><td class="expect">Both configs fire concurrently (different config pipelines). Both produce responses.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="28.03"><td>28.03</td><td class="step">Trigger the same event rapidly multiple times for the same config.</td><td class="expect">Triggers for the same config are queued and executed in order (serialized per config).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 29 — DISPLAY PANEL                                -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s29"><span class="num">29</span> Display Panel</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="29.01"><td>29.01</td><td class="step">Trigger multiple pipelines. Observe the AI Responses panel.</td><td class="expect">Responses appear as cards, newest at top. Each card shows config title (if DisplayTitle=true), response text, and timestamp.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="29.02"><td>29.02</td><td class="step">Click "Clear Responses" in the toolbar.</td><td class="expect">All response cards removed from the panel.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="29.03"><td>29.03</td><td class="step">Trigger 200+ pipeline events. Check that older responses are removed.</td><td class="expect">Response panel caps at 200 entries. Oldest removed when limit is exceeded.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="29.04"><td>29.04</td><td class="step">Enable DisplayTitle on a config. Trigger it with an empty AI response (Display field empty).</td><td class="expect">Card still appears showing only the config title (DisplayTitle=true fires display even with empty output).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 30 — TTS: SAPI                                    -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s30"><span class="num">30</span> TTS — SAPI (Offline)</h2>
+<div class="precondition"><strong>Pre:</strong> TTS engine set to "Windows Speech (SAPI)" with a valid SAPI voice installed.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="30.01"><td>30.01</td><td class="step">Trigger a pipeline that produces an Announcement. Ensure TTS is enabled.</td><td class="expect">SAPI voice speaks the announcement. No network required.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="30.02"><td>30.02</td><td class="step">Toggle TTS off via the toolbar speaker icon during an active announcement.</td><td class="expect">No further TTS after toggle. Previously queued speech may finish or stop (implementation-dependent).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="30.03"><td>30.03</td><td class="step">Toggle TTS back on. Trigger another pipeline.</td><td class="expect">TTS resumes and speaks the new announcement.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 31 — TTS: EDGE NEURAL                             -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s31"><span class="num">31</span> TTS — Edge Neural (Online)</h2>
+<div class="precondition"><strong>Pre:</strong> TTS engine set to "Edge Neural Voices (Online)". Internet available.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="31.01"><td>31.01</td><td class="step">Trigger a pipeline with Edge TTS. First time (cache miss).</td><td class="expect">Audio file fetched from Edge and cached. Voice speaks announcement. ~300ms startup latency expected.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="31.02"><td>31.02</td><td class="step">Trigger the same announcement again (identical text, voice, rate, pitch).</td><td class="expect">Audio plays from cache immediately (cache hit). Faster than first play.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="31.03"><td>31.03</td><td class="step">Verify voice_cache/ directory after edge TTS announcement.</td><td class="expect">MP3 files present in 2-character subdirectory shards (e.g. voice_cache/ab/abcdef12….mp3).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="31.04"><td>31.04</td><td class="step">Clear the voice cache. Trigger the same announcement again.</td><td class="expect">Audio is fetched fresh from Edge (cache miss). New MP3 created in voice_cache/.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 32 — OVERLAY NOTIFICATIONS                        -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s32"><span class="num">32</span> Overlay Notifications</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="32.01"><td>32.01</td><td class="step">Trigger a config with ShowOverlayNotification=true. Notification overlay enabled globally.</td><td class="expect">Notification card appears at lower right. Shows config title and DisplayedOutput text.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="32.02"><td>32.02</td><td class="step">Trigger configs with different priorities. Observe notification accent colors.</td><td class="expect">Low=green, Medium=blue, High=orange, Critical=red accent on the notification border/indicator.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="32.03"><td>32.03</td><td class="step">Minimize the main window to tray. Trigger a pipeline event.</td><td class="expect">Overlay notification appears on screen (always-on-top window). Visible even when main window is hidden.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 33 — AI RESPONSES TAB                             -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s33"><span class="num">33</span> Main Window — AI Responses Panel</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="33.01"><td>33.01</td><td class="step">Trigger a pipeline. Verify response card shows: config title (if enabled), response text, timestamp.</td><td class="expect">Card renders all three elements. Timestamp shows HH:mm:ss format.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="33.02"><td>33.02</td><td class="step">Scroll down in the AI Responses panel when multiple responses are present.</td><td class="expect">Panel scrolls smoothly. All responses are accessible.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 34 — EVENT LOG PANEL                              -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s34"><span class="num">34</span> Main Window — Event Log Panel</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="34.01"><td>34.01</td><td class="step">Toggle the Event Log visibility using the toolbar (ViewList icon).</td><td class="expect">Event log panel shows/hides. Splitter also shows/hides. AI Responses panel fills the space when log hidden.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="34.02"><td>34.02</td><td class="step">Drag the splitter between AI Responses and Event Log panels.</td><td class="expect">Column widths resize proportionally. Both panels remain usable.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="34.03"><td>34.03</td><td class="step">Live game running: trigger journal events and watch the Event Log.</td><td class="expect">Events appear in real time. Each shows event type and timestamp. Status bar updates to "Last event: EventType at HH:mm:ss".</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="34.04"><td>34.04</td><td class="step">Click an event in the Event Log.</td><td class="expect">History window opens, filtered to that event type and approximate timestamp.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 35 — TOOLBAR CONTROLS                             -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s35"><span class="num">35</span> Toolbar Controls</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="35.01"><td>35.01</td><td class="step">Click the About button (InformationOutline icon).</td><td class="expect">About window opens showing version info and links.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="35.02"><td>35.02</td><td class="step">Click "Forget Conversation Memory" (Brain icon). Verify.</td><td class="expect">Confirmation in status bar: "Conversation memory cleared." ConversationHistory table emptied.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="35.03"><td>35.03</td><td class="step">Click the Add/Update Presets button (PackageVariantClosed icon).</td><td class="expect">Preset scan runs manually regardless of auto-import setting.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="35.04"><td>35.04</td><td class="step">Toggle Always On Top from the toolbar Pin icon.</td><td class="expect">Main window becomes topmost when enabled. Setting persists in DB.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="35.05"><td>35.05</td><td class="step">Verify status bar shows current journal watcher status.</td><td class="expect">Status bar shows readable state e.g. "Ready", "Last event: FSDJump at …", or error in red.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 36 — HISTORY WINDOW                               -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s36"><span class="num">36</span> History Window</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="36.01"><td>36.01</td><td class="step">Open History from the toolbar. View a response log entry expander.</td><td class="expect">Entry shows timestamp, config title, summary. Expanding shows prompt sent and full response.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="36.02"><td>36.02</td><td class="step">Open History filtered for a specific event (click event in event log).</td><td class="expect">History is pre-filtered to that event type. "Clear Filter" button visible.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="36.03"><td>36.03</td><td class="step">Click "Clear Filter" in the History window.</td><td class="expect">Filter is removed. Full history shown. Button disappears.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="36.04"><td>36.04</td><td class="step">History entry for an AI-generated response: verify "Prompt" section is visible.</td><td class="expect">Prompt section (prompt sent to AI) is shown in the expander. Script-only entries hide the prompt section.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 37 — PRESET AUTO-IMPORT                           -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s37"><span class="num">37</span> Preset Auto-Import</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="37.01"><td>37.01</td><td class="step">Copy a new .edai.json preset to the Presets/ folder. Restart EDAI with auto-import Automatic.</td><td class="expect">New config appears in the list automatically. No dialog shown.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="37.02"><td>37.02</td><td class="step">Modify a preset file's LastModified (bump the timestamp). Restart with auto-import Automatic for updates.</td><td class="expect">Updated config is automatically updated in the DB to match the new preset.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="37.03"><td>37.03</td><td class="step">Restart with new preset and mode=Prompt. Interact with the Preset Import Choice Dialog.</td><td class="expect">Dialog shows preset details and Yes/No/Skip options. Selection is respected.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="37.04"><td>37.04</td><td class="step">Re-run the scan with the same preset file (no changes). Verify no re-import.</td><td class="expect">Preset is identified as current (same or older LastModified). Nothing imported. No dialog.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 38 — MANUAL EXPORT                                -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s38"><span class="num">38</span> Manual Preset Export</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="38.01"><td>38.01</td><td class="step">Export a config. Open the .edai.json file in a text editor.</td><td class="expect">File has ConfigExportDocument structure: edaiExportVersion, exportedAt, configuration object.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="38.02"><td>38.02</td><td class="step">Import the exported .edai.json file via the toolbar Presets button.</td><td class="expect">Config re-imported (or update detected if PipelineId matches). Config appears correctly in the list.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="38.03"><td>38.03</td><td class="step">Verify exported file uses .edai.json extension (not plain .json).</td><td class="expect">File name ends in .edai.json.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 39 — VOICE RECORDING                              -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s39"><span class="num">39</span> Voice Input — Recording</h2>
+<div class="precondition"><strong>Pre:</strong> Voice input enabled, hotkey set, microphone available.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="39.01"><td>39.01</td><td class="step">Press the voice hotkey (Toggle mode). Speak "Hello". Press hotkey again.</td><td class="expect">Voice overlay shows Listening state while recording. Shows Transcribing then Thinking during processing.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="39.02"><td>39.02</td><td class="step">With Whisper STT, speak a short phrase. Verify transcription accuracy.</td><td class="expect">Transcription appears in status or overlay. Text closely matches spoken words.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="39.03"><td>39.03</td><td class="step">With SAPI STT engine, speak a phrase.</td><td class="expect">Offline SAPI transcribes. No internet required.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="39.04"><td>39.04</td><td class="step">Set Max Recording Duration to 5 seconds. Start recording, don't press hotkey again. Wait 6 seconds.</td><td class="expect">Recording stops automatically after 5 seconds and transcription is submitted.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 40 — VOICE TRIGGER MATCHING                       -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s40"><span class="num">40</span> Voice Input — Trigger Matching</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="40.01"><td>40.01</td><td class="step">Config with TriggerType=Voice, simple pattern "deploy hardpoints". Say "please deploy hardpoints now".</td><td class="expect">Pattern matches (words appear in order in transcript). Config pipeline fires.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="40.02"><td>40.02</td><td class="step">Config with optional word: "boost [the] ship". Say "boost ship".</td><td class="expect">Pattern matches (optional "the" absent).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="40.03"><td>40.03</td><td class="step">Say a phrase that doesn't match any voice trigger pattern.</td><td class="expect">No voice trigger config fires. Falls back to conversational AI query using voice history context.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="40.04"><td>40.04</td><td class="step">Config with TriggerType=Both: matching journal event fires. Verify it also matches voice commands.</td><td class="expect">Config fires from journal event AND from voice command independently.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="40.05"><td>40.05</td><td class="step">Voice trigger config fires. Check conversation history stored.</td><td class="expect">User transcript and assistant response stored in ConversationHistory table.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 41 — VOICE OVERLAY & MEMORY                       -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s41"><span class="num">41</span> Voice Overlay &amp; Conversation Memory</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="41.01"><td>41.01</td><td class="step">Enable voice input and "Show Voice Overlay". Press the hotkey.</td><td class="expect">Voice overlay window (small, always-on-top HUD) appears showing "Listening" state.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="41.02"><td>41.02</td><td class="step">Observe voice overlay state transitions: Listening → Transcribing → Thinking → Idle.</td><td class="expect">All four states show in sequence. Overlay colors match VoiceOverlayListening and VoiceOverlayProcessing brushes.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="41.03"><td>41.03</td><td class="step">Disable "Show Voice Overlay". Activate voice input.</td><td class="expect">Voice overlay HUD does not appear. Voice still works silently.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="41.04"><td>41.04</td><td class="step">Have a multi-turn voice conversation. Ask a follow-up question that references context from the previous turn.</td><td class="expect">AI response references the previous turn context, demonstrating conversation memory working.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="41.05"><td>41.05</td><td class="step">Click "Forget Conversation Memory" (Brain/BrainOff icon) in the toolbar.</td><td class="expect">Status bar shows "Conversation memory cleared." Subsequent voice query has no prior context.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 42 — GAME INPUT SCRIPTING                         -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s42"><span class="num">42</span> Game Input Scripting</h2>
+<div class="precondition"><strong>Pre:</strong> Allow Game Input enabled in Settings → Scripting. Elite Dangerous running in windowed/borderless mode.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="42.01"><td>42.01</td><td class="step">Run a script containing Input.Press("Key_Space"). Game must be focused.</td><td class="expect">Space key is sent to the game via Win32 SendInput (scan code based).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="42.02"><td>42.02</td><td class="step">Run a script with Input.Press on an unknown key name.</td><td class="expect">Method returns false. No exception thrown. Script continues.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="42.03"><td>42.03</td><td class="step">Use Input.PressBinding("PrimaryFire") with a configured .binds file.</td><td class="expect">Script looks up binding from .binds file and presses the corresponding key.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="42.04"><td>42.04</td><td class="step">Run script using Input.GetClipboard() with Allow Game Input DISABLED.</td><td class="expect">GetClipboard() succeeds — it has no permission gate. Returns clipboard text.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="42.05"><td>42.05</td><td class="step">Run script using Input.Press() with Allow Game Input DISABLED.</td><td class="expect">InvalidOperationException thrown. Error shown in output panel. No key sent.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="42.06"><td>42.06</td><td class="step">Use Journal.WhenNext("FSDJump", 5000) before pressing the hyperspace key. Verify it fires when jump occurs.</td><td class="expect">Script registers waiter, sends key, and await resolves when FSDJump is published. Returns the event data.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="42.07"><td>42.07</td><td class="step">Call Journal.WhenNext in a condition script (should throw).</td><td class="expect">InvalidOperationException thrown. Condition script is blocked from using Journal global.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="42.08"><td>42.08</td><td class="step">Use Input.SetClipboard("hello") and Input.Paste() in a process script. Game focused.</td><td class="expect">Clipboard is set to "hello". Ctrl+V paste is sent to the game.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 43 — WINDOW GEOMETRY                              -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s43"><span class="num">43</span> Window Geometry Persistence</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="43.01"><td>43.01</td><td class="step">Resize and reposition the main window. Close and reopen EDAI.</td><td class="expect">Main window restores to the saved size and position.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="43.02"><td>43.02</td><td class="step">Maximize the main window. Close and reopen.</td><td class="expect">Window reopens maximized.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="43.03"><td>43.03</td><td class="step">Open the Test window, resize it, close it, reopen it.</td><td class="expect">Test window reopens at saved size and position.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="43.04"><td>43.04</td><td class="step">Open Script Designer, resize it, close, reopen.</td><td class="expect">Script Designer reopens at saved size and position (ScriptDesignerLeft/Top/Width/Height).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 44 — TRAY & SHUTDOWN                              -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s44"><span class="num">44</span> System Tray &amp; Shutdown</h2>
+<div class="precondition"><strong>Pre:</strong> MinimizeToTray enabled in Settings → General.</div>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="44.01"><td>44.01</td><td class="step">Click the ✕ (close) button with MinimizeToTray enabled.</td><td class="expect">Main window hides. EDAI icon appears in system tray. App continues running.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="44.02"><td>44.02</td><td class="step">Double-click the system tray icon.</td><td class="expect">Main window restores and becomes foreground.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="44.03"><td>44.03</td><td class="step">Right-click system tray icon. Use "Exit" option.</td><td class="expect">Application exits completely. No orphan processes.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="44.04"><td>44.04</td><td class="step">Hold Shift and click ✕ with MinimizeToTray enabled.</td><td class="expect">Application exits immediately. Does not minimize to tray (Shift+X always exits).</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="44.05"><td>44.05</td><td class="step">Close EDAI with MinimizeToTray disabled. Click ✕.</td><td class="expect">Application exits immediately. Window state is saved before exit.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="44.06"><td>44.06</td><td class="step">Minimize EDAI to tray. Trigger a pipeline event.</td><td class="expect">Pipeline still executes (journal watcher running). TTS speaks. Overlay notification appears if enabled.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- SECTION 45 — ERROR SCENARIOS                              -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2 id="s45"><span class="num">45</span> Error Handling</h2>
+<table>
+<thead><tr><th>#</th><th>Step</th><th>Expected Result</th><th>Notes</th><th>Result</th></tr></thead>
+<tbody>
+<tr data-id="45.01"><td>45.01</td><td class="step">Remove all API keys from Settings. Trigger an AI mode pipeline for the first time.</td><td class="expect">Error dialog/modal appears explaining that no API key is configured.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="45.02"><td>45.02</td><td class="step">Trigger same API-less pipeline again (second time).</td><td class="expect">Error shown in status bar only (not a modal). Previous modal behavior was for first occurrence.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="45.03"><td>45.03</td><td class="step">Set the journal path to a non-existent folder and restart.</td><td class="expect">Error dialog appears on startup describing the invalid path. Status bar shows error state.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="45.04"><td>45.04</td><td class="step">Enter an invalid API key. Trigger an AI pipeline.</td><td class="expect">API returns authentication error. Error is displayed in status bar or error message area.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="45.05"><td>45.05</td><td class="step">Create a script with a compilation error. Save to config. Trigger the event.</td><td class="expect">Pipeline reports compilation error. No crash. Error displayed to user via notification or status bar.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="45.06"><td>45.06</td><td class="step">Create a script that throws at runtime (e.g. divide by zero). Trigger the event.</td><td class="expect">Runtime error reported to user. Pipeline does not crash. Subsequent triggers still work.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="45.07"><td>45.07</td><td class="step">Script uses a blocked syntax (e.g. AppDomain, dynamic keyword). Validate script.</td><td class="expect">Validation rejects the script with a security/syntax walker error message.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+<tr data-id="45.08"><td>45.08</td><td class="step">Use Journal.WhenNext with a 1-second timeout and don't trigger the event. Wait for timeout.</td><td class="expect">Method returns null after 1 second. Script continues gracefully.</td><td><input class="notes"/></td><td class="result"><select class="result-select" onchange="tally()"><option value="">—</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="skip">Skip</option></select></td></tr>
+</tbody>
+</table>
+
+</main>
+</div>
+
+<div class="summary-bar">
+  <span><span class="lbl">Pass</span><span class="pass" id="s-pass">0</span></span>
+  <span><span class="lbl">Fail</span><span class="fail" id="s-fail">0</span></span>
+  <span><span class="lbl">Skip</span><span class="skip" id="s-skip">0</span></span>
+  <span><span class="lbl">Total</span><span class="total" id="s-total">0</span></span>
+</div>
+
+<script>
+function tally() {
+  let pass = 0, fail = 0, skip = 0;
+  document.querySelectorAll('select.result-select').forEach(s => {
+    const row = s.closest('tr');
+    if (s.value === 'pass') { pass++; row.dataset.result = 'pass'; }
+    else if (s.value === 'fail') { fail++; row.dataset.result = 'fail'; }
+    else if (s.value === 'skip') { skip++; row.dataset.result = 'skip'; }
+    else { delete row.dataset.result; }
+  });
+  const total = document.querySelectorAll('select.result-select').length;
+  document.getElementById('s-pass').textContent = pass;
+  document.getElementById('s-fail').textContent = fail;
+  document.getElementById('s-skip').textContent = skip;
+  document.getElementById('s-total').textContent = total;
+  saveToLocalStorage();
+}
+
+function saveToLocalStorage() {
+  const data = {};
+  document.querySelectorAll('tr[data-id]').forEach(row => {
+    const id = row.dataset.id;
+    const result = row.querySelector('select.result-select').value;
+    const notes = row.querySelector('input.notes').value;
+    data[id] = { result, notes };
+  });
+  localStorage.setItem('edai-test-plan', JSON.stringify(data));
+}
+
+function loadFromLocalStorage() {
+  const raw = localStorage.getItem('edai-test-plan');
+  if (!raw) return;
+  const data = JSON.parse(raw);
+  document.querySelectorAll('tr[data-id]').forEach(row => {
+    const d = data[row.dataset.id];
+    if (!d) return;
+    row.querySelector('select.result-select').value = d.result || '';
+    row.querySelector('input.notes').value = d.notes || '';
+    const row2 = row;
+    if (d.result) row2.dataset.result = d.result;
+  });
+  tally();
+}
+
+function exportResults() {
+  const raw = localStorage.getItem('edai-test-plan') || '{}';
+  const results = JSON.parse(raw);
+  const pass = Object.values(results).filter(r => r.result === 'pass').length;
+  const fail = Object.values(results).filter(r => r.result === 'fail').length;
+  const skip = Object.values(results).filter(r => r.result === 'skip').length;
+  const total = document.querySelectorAll('select.result-select').length;
+  const payload = {
+    generated: document.querySelector('header p').textContent,
+    exported: new Date().toISOString(),
+    summary: { pass, fail, skip, pending: total - pass - fail - skip, total },
+    results
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'test-plan-results.json';
+  a.click();
+}
+
+function importResults(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const payload = JSON.parse(e.target.result);
+      const data = payload.results || payload;
+      localStorage.setItem('edai-test-plan', JSON.stringify(data));
+      loadFromLocalStorage();
+    } catch(ex) { alert('Invalid results file: ' + ex.message); }
+  };
+  reader.readAsText(file);
+}
+
+document.querySelectorAll('input.notes').forEach(n => n.addEventListener('input', saveToLocalStorage));
+
+window.addEventListener('load', () => { loadFromLocalStorage(); tally(); });
+</script>
+</body>
+</html>

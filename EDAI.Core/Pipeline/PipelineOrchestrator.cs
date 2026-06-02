@@ -19,6 +19,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
     private readonly IPromptBuilder _promptBuilder;
     private readonly IOpenAIService _openAiService;
     private readonly IClaudeService _claudeService;
+    private readonly IGeminiService _geminiService;
     private readonly ISettingsRepository _settingsRepo;
     private readonly IResponseParser _responseParser;
     private readonly IOutputDispatcher _outputDispatcher;
@@ -28,6 +29,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
     private readonly ISessionService _sessionService;
     private readonly IAppVarRepository _appVarRepo;
     private readonly IJournalEventBus _journalEventBus;
+    private readonly IJournalEventStore _journalEventStore;
     private readonly IBindsReader _bindsReader;
     private readonly IClipboardService _clipboardService;
     private readonly ILogger<PipelineOrchestrator> _logger;
@@ -43,6 +45,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         IPromptBuilder promptBuilder,
         IOpenAIService openAiService,
         IClaudeService claudeService,
+        IGeminiService geminiService,
         ISettingsRepository settingsRepo,
         IResponseParser responseParser,
         IOutputDispatcher outputDispatcher,
@@ -52,6 +55,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         ISessionService sessionService,
         IAppVarRepository appVarRepo,
         IJournalEventBus journalEventBus,
+        IJournalEventStore journalEventStore,
         IBindsReader bindsReader,
         IClipboardService clipboardService,
         ILogger<PipelineOrchestrator> logger)
@@ -60,6 +64,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         _promptBuilder    = promptBuilder;
         _openAiService    = openAiService;
         _claudeService    = claudeService;
+        _geminiService    = geminiService;
         _settingsRepo     = settingsRepo;
         _responseParser   = responseParser;
         _outputDispatcher = outputDispatcher;
@@ -69,6 +74,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         _sessionService   = sessionService;
         _appVarRepo       = appVarRepo;
         _journalEventBus  = journalEventBus;
+        _journalEventStore = journalEventStore;
         _bindsReader      = bindsReader;
         _clipboardService = clipboardService;
         _logger           = logger;
@@ -78,6 +84,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
     {
         EventReceived?.Invoke(this, journalEvent);
         PublishToEventBus(journalEvent);
+        _journalEventStore.Add(journalEvent.RawJson);
 
         IReadOnlyList<EventConfigurationModel> matches;
         try
@@ -237,6 +244,9 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         if (resolvedModel.StartsWith("claude-", StringComparison.OrdinalIgnoreCase))
             return await _claudeService.SendAsync(prompt, modelOverride, CancellationToken.None).ConfigureAwait(false);
 
+        if (resolvedModel.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase))
+            return await _geminiService.SendAsync(prompt, modelOverride, CancellationToken.None).ConfigureAwait(false);
+
         return await _openAiService.SendAsync(prompt, modelOverride, CancellationToken.None).ConfigureAwait(false);
     }
 
@@ -265,7 +275,6 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         return new ScriptGlobals(_sessionService)
         {
             Trigger     = ParseOrNull(trigger.RawJson),
-            Secondary   = new JsonArray(),
             NavRoute    = ParseOrNull(_auxReader.Read("navroute")),
             Status      = ParseOrNull(_auxReader.Read("status")),
             Market      = ParseOrNull(_auxReader.Read("market")),
@@ -274,6 +283,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
             ShipLocker  = ParseOrNull(_auxReader.Read("shipLocker")),
             ModulesInfo = ParseOrNull(_auxReader.Read("modulesinfo")),
             AppVars     = appVars,
+            EventHistory = _journalEventStore.GetSnapshot(),
             Binds       = _bindsReader,
             Input       = new ScriptInputGlobal(_bindsReader, _clipboardService, waitMultiplier, isConditionScript, gameInputAllowed),
             Journal     = new ScriptJournalGlobal(_journalEventBus, isConditionScript, gameInputAllowed),
@@ -292,7 +302,7 @@ public sealed class PipelineOrchestrator : IPipelineOrchestrator
         catch { /* event bus publish must never throw into the pipeline */ }
     }
 
-    private bool IsCooldownActive(string eventType, EventConfigurationModel config)
+    internal bool IsCooldownActive(string eventType, EventConfigurationModel config)
     {
         if (config.TriggerTimeoutMs <= 0) return false;
 

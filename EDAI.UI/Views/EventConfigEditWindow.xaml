@@ -74,7 +74,9 @@
 
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Required. A short descriptive name for this configuration. Shown in the AI response panel and any tray notifications when this event fires." />
+                                               HelpText="Required. A short descriptive name for this configuration. Shown in the AI response panel and any tray notifications when this event fires."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="general-fields" />
                             <TextBlock Text="Title" FontSize="12" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
@@ -85,7 +87,9 @@
 
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Optional internal notes. Not shown during normal operation — purely for your own reference when browsing configurations." />
+                                               HelpText="Optional internal notes. Not shown during normal operation — purely for your own reference when browsing configurations."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="general-fields" />
                             <TextBlock Text="Description" FontSize="12" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
@@ -101,7 +105,9 @@
 
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Organise configurations into named groups. Categories appear as a filter on the selection screen. Use 'Manage' to create or rename categories." />
+                                               HelpText="Organise configurations into named groups. Categories appear as a filter on the selection screen. Use 'Manage' to create or rename categories."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="general-fields" />
                             <TextBlock Text="Category" FontSize="12" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
@@ -130,7 +136,9 @@
 
                         <DockPanel Margin="0,0,0,20">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="When unchecked, this configuration is completely inactive — no processing occurs even when matching events are received. You can also toggle this from the selection screen." />
+                                               HelpText="When unchecked, this configuration is completely inactive — no processing occurs even when matching events are received. You can also toggle this from the selection screen."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="general-fields" />
                             <CheckBox Content="Enabled"
                                       IsChecked="{Binding IsEnabled}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -154,7 +162,9 @@
                         <!-- Trigger Type -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Journal Event: fires when the matching journal event is received. Voice: fires when your spoken command matches a voice trigger pattern. Both: fires on journal events AND matching voice commands." />
+                                               HelpText="Journal Event: fires when the matching journal event is received. Voice: fires when your spoken command matches a voice trigger pattern. Both: fires on journal events AND matching voice commands."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="trigger-type" />
                             <TextBlock Text="Trigger Type"
                                        Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
@@ -162,22 +172,21 @@
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
                             <RadioButton Content="Journal Event"
                                          IsChecked="{Binding TriggerType, Converter={StaticResource EnumToBool}, ConverterParameter=JournalEvent}"
-                                         Style="{StaticResource EDAI.Form.CheckBox}"
                                          Margin="0,0,16,0" />
                             <RadioButton Content="Voice"
                                          IsChecked="{Binding TriggerType, Converter={StaticResource EnumToBool}, ConverterParameter=Voice}"
-                                         Style="{StaticResource EDAI.Form.CheckBox}"
                                          Margin="0,0,16,0" />
                             <RadioButton Content="Both"
-                                         IsChecked="{Binding TriggerType, Converter={StaticResource EnumToBool}, ConverterParameter=Both}"
-                                         Style="{StaticResource EDAI.Form.CheckBox}" />
+                                         IsChecked="{Binding TriggerType, Converter={StaticResource EnumToBool}, ConverterParameter=Both}" />
                         </StackPanel>
 
                         <!-- Trigger Event (journal only) -->
                         <DockPanel Margin="0,0,0,4"
                                    Visibility="{Binding IsJournalTrigger, Converter={StaticResource BoolToVis}}">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="The Elite Dangerous journal event type that activates this pipeline. Select from the list or type a custom event name. The list is loaded from Data\journal_events.json next to the executable — edit that file to add new events." />
+                                               HelpText="The Elite Dangerous journal event type that activates this pipeline. Select from the list or type a custom event name. The list is loaded from Data\journal_events.json next to the executable — edit that file to add new events."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="journal-event-trigger" />
                             <TextBlock Text="Trigger Event"
                                        Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
@@ -195,13 +204,15 @@
                         <DockPanel Margin="0,0,0,4"
                                    Visibility="{Binding IsVoiceTrigger, Converter={StaticResource BoolToVis}}">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="One pattern per line. Simple mode: words must appear in the spoken text in order (wrap optional words in [brackets]). Regex mode: each line is a .NET regular expression matched against the full transcription." />
+                                               HelpText="One pattern per line. Simple mode: words must appear in order; wrap optional words in [brackets]. Example: jump [to] [next] system. Regex mode: each line is a .NET regular expression matched against the full transcription."
+                                               WikiPage="Voice-Triggers"
+                                               WikiAnchor="voice-trigger-patterns" />
                             <TextBlock Text="Voice Trigger Patterns"
                                        Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
                         <TextBox Text="{Binding VoiceTriggerPatterns, UpdateSourceTrigger=PropertyChanged}"
-                                 materialDesign:HintAssist.Hint="One pattern per line, e.g.&#x0a;jump [to] [next] system&#x0a;plot course"
+                                 materialDesign:HintAssist.Hint="One pattern per line"
                                  Style="{StaticResource EDAI.Form.TextBox}"
                                  AcceptsReturn="True"
                                  TextWrapping="Wrap"
@@ -214,7 +225,9 @@
                         <DockPanel Margin="0,0,0,4"
                                    Visibility="{Binding IsVoiceTrigger, Converter={StaticResource BoolToVis}}">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Simple: ordered word matching with optional [word] syntax. Regex: each pattern is a .NET regular expression." />
+                                               HelpText="Simple: ordered word matching with optional [word] syntax. Regex: each pattern is a .NET regular expression."
+                                               WikiPage="Voice-Triggers"
+                                               WikiAnchor="pattern-modes" />
                             <TextBlock Text="Pattern Mode" FontSize="12" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
@@ -223,17 +236,17 @@
                                     Visibility="{Binding IsVoiceTrigger, Converter={StaticResource BoolToVis}}">
                             <RadioButton Content="Simple"
                                          IsChecked="{Binding VoiceTriggerPatternMode, Converter={StaticResource EnumToBool}, ConverterParameter=Simple}"
-                                         Style="{StaticResource EDAI.Form.CheckBox}"
                                          Margin="0,0,16,0" />
                             <RadioButton Content="Regex"
-                                         IsChecked="{Binding VoiceTriggerPatternMode, Converter={StaticResource EnumToBool}, ConverterParameter=Regex}"
-                                         Style="{StaticResource EDAI.Form.CheckBox}" />
+                                         IsChecked="{Binding VoiceTriggerPatternMode, Converter={StaticResource EnumToBool}, ConverterParameter=Regex}" />
                         </StackPanel>
 
                         <!-- Trigger Cooldown -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Minimum time that must pass before this event can fire again. Set to 0 to disable the cooldown. Use this to prevent repeated triggers when travelling between the same systems, or to limit AI token usage on noisy events." />
+                                               HelpText="Minimum time that must pass before this event can fire again. Set to 0 to disable the cooldown. Use this to prevent repeated triggers when travelling between the same systems, or to limit AI token usage on noisy events."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="cooldown" />
                             <TextBlock Text="Trigger Cooldown (optional)" FontSize="12" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
@@ -256,7 +269,9 @@
                         <!-- Trigger Condition Script -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Optional C# script that must return true for this pipeline to fire. If no script is set, the pipeline always fires when the trigger event is received. Use the Trigger and Status globals to inspect the event and game state." />
+                                               HelpText="Optional C# script that must return true for this pipeline to fire. If no script is set, the pipeline always fires when the trigger event is received. Use the Trigger and Status globals to inspect the event and game state."
+                                               WikiPage="Scripting"
+                                               WikiAnchor="condition-scripts" />
                             <TextBlock Text="Trigger Condition Script (optional)"
                                        Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
@@ -320,7 +335,9 @@
                         <!-- Processing Mode -->
                         <DockPanel Margin="0,0,0,8">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="None: event is detected but no processing occurs. AI: sends a prompt to OpenAI — the AI determines what to display and announce. Script: runs a custom C# script that populates Result.Display and Result.Announcement." />
+                                               HelpText="None: event is detected but no processing occurs. AI: sends a prompt to OpenAI — the AI determines what to display and announce. Script: runs a custom C# script that populates Result.Display and Result.Announcement."
+                                               WikiPage="Pipeline"
+                                               WikiAnchor="processing-modes" />
                             <TextBlock Text="Processing Mode"
                                        Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
@@ -357,7 +374,9 @@
                         <StackPanel Visibility="{Binding IsAiMode, Converter={StaticResource BoolToVis}}">
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="The instruction sent to OpenAI. The full journal event JSON is automatically included as context — you do not need to reference specific fields. The AI will populate Display and Announcement based on this prompt." />
+                                                   HelpText="The instruction sent to OpenAI. The full journal event JSON is automatically included as context — you do not need to reference specific fields. The AI will populate Display and Announcement based on this prompt."
+                                                   WikiPage="AI-Providers"
+                                                   WikiAnchor="prompt-structure" />
                                 <TextBlock Text="Prompt"
                                            Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                            Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
@@ -374,7 +393,9 @@
 
                             <DockPanel Margin="0,0,0,4">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="Override the AI model for this configuration only. Leave empty to use the default model from Application Settings. Models are listed for configured API keys only. Type any valid model ID to use an unlisted model." />
+                                                   HelpText="Override the AI model for this configuration only. Leave empty to use the default model from Application Settings. Models are listed for configured API keys only. Type any valid model ID to use an unlisted model."
+                                                   WikiPage="AI-Providers"
+                                                   WikiAnchor="model-override" />
                                 <TextBlock Text="Model Override" FontSize="12" VerticalAlignment="Center"
                                            Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                             </DockPanel>
@@ -396,7 +417,9 @@
                             <!-- Additional Context -->
                             <DockPanel Margin="0,0,0,8">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="Select which Elite Dangerous companion files to include as additional context with the AI prompt. Only files that exist on disk at trigger time are included." />
+                                                   HelpText="Select which Elite Dangerous companion files to include as additional context with the AI prompt. Only files that exist on disk at trigger time are included."
+                                                   WikiPage="Event-Configurations"
+                                                   WikiAnchor="additional-context" />
                                 <TextBlock Text="Additional Context"
                                            Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                            Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
@@ -437,7 +460,9 @@
                             <!-- Session Variables -->
                             <DockPanel Margin="0,0,0,8">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="Inject specific session variable values into the AI prompt. Type a key name and press Add or Enter. Only keys that exist in session.json at trigger time are included." />
+                                                   HelpText="Inject specific session variable values into the AI prompt. Type a key name and press Add or Enter. Only keys that exist in session.json at trigger time are included."
+                                                   WikiPage="Event-Configurations"
+                                                   WikiAnchor="session-variables" />
                                 <TextBlock Text="Session Variables"
                                            Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                            Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
@@ -499,7 +524,9 @@
                         <StackPanel Visibility="{Binding IsScriptMode, Converter={StaticResource BoolToVis}}">
                             <DockPanel Margin="0,0,0,8">
                                 <controls:HelpIcon DockPanel.Dock="Right"
-                                                   HelpText="A C# script that runs when this event fires. Populate Result.Display and Result.Announcement to produce output. Access the trigger via the Trigger global (JsonNode). Return without setting either to suppress output." />
+                                                   HelpText="A C# script that runs when this event fires. Populate Result.Display and Result.Announcement to produce output. Access the trigger via the Trigger global (JsonNode). Return without setting either to suppress output."
+                                                   WikiPage="Scripting"
+                                                   WikiAnchor="process-scripts" />
                                 <TextBlock Text="Process Script"
                                            Style="{StaticResource MaterialDesignSubtitle2TextBlock}"
                                            Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
@@ -564,7 +591,9 @@
                         <!-- Announcement Priority -->
                         <DockPanel Margin="0,0,0,4">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Controls how this event competes with others when announcements overlap. Critical pre-empts and stops Medium and Low announcements in progress. High pre-empts Medium and Low. Medium pre-empts Low. Low never pre-empts. Higher priorities also clear pending announcements of the levels they interrupt from the queue." />
+                                               HelpText="Controls how this event competes with others when announcements overlap. Critical pre-empts and stops Medium and Low announcements in progress. High pre-empts Medium and Low. Medium pre-empts Low. Low never pre-empts. Higher priorities also clear pending announcements of the levels they interrupt from the queue."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="priority" />
                             <TextBlock Text="Announcement Priority" FontSize="12" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
@@ -583,7 +612,9 @@
                                    Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,20">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="When checked, the configuration title is shown as a heading above the response in the EDAI display panel." />
+                                               HelpText="When checked, the configuration title is shown as a heading above the response in the EDAI display panel."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="display-options" />
                             <CheckBox Content="Show Title in Display"
                                       IsChecked="{Binding DisplayTitle}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -598,7 +629,9 @@
                                    Margin="0,0,0,8" />
                         <DockPanel Margin="0,0,0,16">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="When checked, the configuration title is spoken aloud before the announcement text. Requires TTS enabled in Application Settings." />
+                                               HelpText="When checked, the configuration title is spoken aloud before the announcement text. Requires TTS enabled in Application Settings."
+                                               WikiPage="TTS"
+                                               WikiAnchor="speak-title" />
                             <CheckBox Content="Speak Title"
                                       IsChecked="{Binding AnnounceTitle}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />
@@ -607,7 +640,9 @@
                         <!-- TTS Voice Override -->
                         <DockPanel Margin="0,0,0,8">
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Override the TTS voice for this configuration only. System Default uses whatever is configured in Application Settings. Random picks a different available voice each time this event fires. Specific Voice always uses the selected voice." />
+                                               HelpText="Override the TTS voice for this configuration only. System Default uses whatever is configured in Application Settings. Random picks a different available voice each time this event fires. Specific Voice always uses the selected voice."
+                                               WikiPage="TTS"
+                                               WikiAnchor="per-config-voice-override" />
                             <TextBlock Text="Voice Override" FontSize="12" VerticalAlignment="Center"
                                        Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                         </DockPanel>
@@ -648,7 +683,9 @@
                             <StackPanel Grid.Column="0">
                                 <DockPanel Margin="0,0,0,4">
                                     <controls:HelpIcon DockPanel.Dock="Right"
-                                                       HelpText="Base speaking rate offset in percent. 0 = no change from voice default. Positive values speak faster, negative slower." />
+                                                       HelpText="Base speaking rate offset in percent. 0 = no change from voice default. Positive values speak faster, negative slower."
+                                                       WikiPage="TTS"
+                                                       WikiAnchor="prosody-rate-and-pitch" />
                                     <TextBlock Text="Rate Base (%)" FontSize="12" VerticalAlignment="Center"
                                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                                 </DockPanel>
@@ -658,7 +695,9 @@
                                          Margin="0,0,0,12" />
                                 <DockPanel Margin="0,0,0,4">
                                     <controls:HelpIcon DockPanel.Dock="Right"
-                                                       HelpText="Random ± variation added to the base rate each time this event fires. For example, base 0 with variability 10 gives a range of -10% to +10% per announcement." />
+                                                       HelpText="Random ± variation added to the base rate each time this event fires. For example, base 0 with variability 10 gives a range of -10% to +10% per announcement."
+                                                       WikiPage="TTS"
+                                                       WikiAnchor="prosody-rate-and-pitch" />
                                     <TextBlock Text="Rate Variability (±%)" FontSize="12" VerticalAlignment="Center"
                                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                                 </DockPanel>
@@ -669,7 +708,9 @@
                             <StackPanel Grid.Column="2">
                                 <DockPanel Margin="0,0,0,4">
                                     <controls:HelpIcon DockPanel.Dock="Right"
-                                                       HelpText="Base pitch offset in Hz. 0 = no change from voice default. Positive values raise pitch, negative values lower it." />
+                                                       HelpText="Base pitch offset in Hz. 0 = no change from voice default. Positive values raise pitch, negative values lower it."
+                                                       WikiPage="TTS"
+                                                       WikiAnchor="prosody-rate-and-pitch" />
                                     <TextBlock Text="Pitch Base (Hz)" FontSize="12" VerticalAlignment="Center"
                                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                                 </DockPanel>
@@ -679,7 +720,9 @@
                                          Margin="0,0,0,12" />
                                 <DockPanel Margin="0,0,0,4">
                                     <controls:HelpIcon DockPanel.Dock="Right"
-                                                       HelpText="Random ± variation added to the base pitch each time this event fires. For example, base 0 with variability 5 gives a range of -5 Hz to +5 Hz per announcement." />
+                                                       HelpText="Random ± variation added to the base pitch each time this event fires. For example, base 0 with variability 5 gives a range of -5 Hz to +5 Hz per announcement."
+                                                       WikiPage="TTS"
+                                                       WikiAnchor="prosody-rate-and-pitch" />
                                     <TextBlock Text="Pitch Variability (±Hz)" FontSize="12" VerticalAlignment="Center"
                                                Foreground="{DynamicResource MaterialDesign.Brush.Primary}" />
                                 </DockPanel>
@@ -694,7 +737,9 @@
                         <!-- Overlay Notification -->
                         <DockPanel>
                             <controls:HelpIcon DockPanel.Dock="Right"
-                                               HelpText="Show an overlay notification when this configuration fires. The global 'Notification Overlay Enabled' toggle in Settings must also be on." />
+                                               HelpText="Show an overlay notification when this configuration fires. The global 'Notification Overlay Enabled' toggle in Settings must also be on."
+                                               WikiPage="Event-Configurations"
+                                               WikiAnchor="display-options" />
                             <CheckBox Content="Show Overlay Notification"
                                       IsChecked="{Binding ShowOverlayNotification}"
                                       Style="{StaticResource EDAI.Form.CheckBox}" />

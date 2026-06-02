@@ -7,9 +7,10 @@ public interface ICodeSnippetRepository
     Task SeedAsync();
     Task SeedApiSnippetsAsync();
     Task SeedGameInputSnippetsAsync();
+    Task SeedEventHistorySnippetsAsync();
     Task<List<CodeSnippetModel>> GetAllAsync();
+    Task<List<string>> GetCategoriesAsync();
     Task<CodeSnippetModel> AddAsync(CodeSnippetModel model);
     Task UpdateAsync(CodeSnippetModel model);
-    Task UpdateSortOrdersAsync(IEnumerable<CodeSnippetModel> models);
     Task DeleteAsync(int id);
 }

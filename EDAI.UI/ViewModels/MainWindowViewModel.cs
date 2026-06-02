@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EDAI.Core.Interfaces;
 using EDAI.Core.Models;
+using EDAI.Core.Pipeline;
 using EDAI.UI.Services;
 
 namespace EDAI.UI.ViewModels;
@@ -41,7 +42,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IsEventLogVisible ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
 
     private const int MaxResponses     = 200;
-    private const int MaxEventLogItems = 500;
+    private const int MaxEventLogItems = JournalEventStore.Capacity;
 
     // Guards against partial-method side effects firing during LoadSettingsAsync.
     private bool _loading;

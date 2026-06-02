@@ -94,4 +94,129 @@ public sealed class PromptBuilderTests
     {
         Assert.Contains("JSON", PromptBuilder.SystemPersona);
     }
+
+    // ── Aux-file injection ────────────────────────────────────────────────────
+
+    [Fact]
+    public void Build_AiIncludeStatus_AppendsStatusContent()
+    {
+        var auxReader = new Mock<IJournalAuxFileReader>();
+        auxReader.Setup(r => r.Read("status")).Returns("""{"Flags":0}""");
+        auxReader.Setup(r => r.Read(It.Is<string>(s => s != "status"))).Returns((string?)null);
+        var sessionSvc = new Mock<ISessionService>();
+        sessionSvc.Setup(s => s.ReadJson()).Returns((string?)null);
+        var builder = new PromptBuilder(auxReader.Object, sessionSvc.Object);
+
+        var ctx = new PipelineContext
+        {
+            Config = new EventConfigurationModel { Title = "T", Prompt = "p", AiIncludeStatus = true },
+            TriggeringEvent = new ParsedJournalEvent("TestEvent", "{}"),
+        };
+
+        var result = builder.Build(ctx);
+        Assert.Contains("Status.json", result);
+        Assert.Contains("""{"Flags":0}""", result);
+    }
+
+    [Fact]
+    public void Build_AiIncludeNavRoute_AppendsNavRouteContent()
+    {
+        var auxReader = new Mock<IJournalAuxFileReader>();
+        auxReader.Setup(r => r.Read("navroute")).Returns("""{"Route":[]}""");
+        auxReader.Setup(r => r.Read(It.Is<string>(s => s != "navroute"))).Returns((string?)null);
+        var sessionSvc = new Mock<ISessionService>();
+        sessionSvc.Setup(s => s.ReadJson()).Returns((string?)null);
+        var builder = new PromptBuilder(auxReader.Object, sessionSvc.Object);
+
+        var ctx = new PipelineContext
+        {
+            Config = new EventConfigurationModel { Title = "T", Prompt = "p", AiIncludeNavRoute = true },
+            TriggeringEvent = new ParsedJournalEvent("TestEvent", "{}"),
+        };
+
+        var result = builder.Build(ctx);
+        Assert.Contains("NavRoute.json", result);
+        Assert.Contains("""{"Route":[]}""", result);
+    }
+
+    [Fact]
+    public void Build_NoAuxFilesEnabled_DoesNotAppendAuxContent()
+    {
+        // Even though the reader would return data, all include flags are false — nothing injected
+        var auxReader = new Mock<IJournalAuxFileReader>();
+        auxReader.Setup(r => r.Read(It.IsAny<string>())).Returns("""{"data":"present"}""");
+        var sessionSvc = new Mock<ISessionService>();
+        sessionSvc.Setup(s => s.ReadJson()).Returns((string?)null);
+        var builder = new PromptBuilder(auxReader.Object, sessionSvc.Object);
+
+        var result = builder.Build(SimpleContext()); // default config: all flags false
+        Assert.DoesNotContain("Status.json", result);
+        Assert.DoesNotContain("NavRoute.json", result);
+        Assert.DoesNotContain("""{"data":"present"}""", result);
+    }
+
+    [Fact]
+    public void Build_MultipleAuxFiles_AllAppended()
+    {
+        var auxReader = new Mock<IJournalAuxFileReader>();
+        auxReader.Setup(r => r.Read("status")).Returns("""{"Flags":1}""");
+        auxReader.Setup(r => r.Read("navroute")).Returns("""{"Route":[]}""");
+        auxReader.Setup(r => r.Read(It.Is<string>(s => s != "status" && s != "navroute"))).Returns((string?)null);
+        var sessionSvc = new Mock<ISessionService>();
+        sessionSvc.Setup(s => s.ReadJson()).Returns((string?)null);
+        var builder = new PromptBuilder(auxReader.Object, sessionSvc.Object);
+
+        var ctx = new PipelineContext
+        {
+            Config = new EventConfigurationModel { Title = "T", Prompt = "p", AiIncludeStatus = true, AiIncludeNavRoute = true },
+            TriggeringEvent = new ParsedJournalEvent("TestEvent", "{}"),
+        };
+
+        var result = builder.Build(ctx);
+        Assert.Contains("Status.json", result);
+        Assert.Contains("NavRoute.json", result);
+    }
+
+    // ── Session-key injection ─────────────────────────────────────────────────
+
+    [Fact]
+    public void Build_WithMatchingSessionKey_InjectsKeyValue()
+    {
+        var auxReader = new Mock<IJournalAuxFileReader>();
+        auxReader.Setup(r => r.Read(It.IsAny<string>())).Returns((string?)null);
+        var sessionSvc = new Mock<ISessionService>();
+        sessionSvc.Setup(s => s.ReadJson()).Returns("""{"myKey":"helloWorld","other":"ignored"}""");
+        var builder = new PromptBuilder(auxReader.Object, sessionSvc.Object);
+
+        var ctx = new PipelineContext
+        {
+            Config = new EventConfigurationModel { Title = "T", Prompt = "p", AiSessionKeys = ["myKey"] },
+            TriggeringEvent = new ParsedJournalEvent("TestEvent", "{}"),
+        };
+
+        var result = builder.Build(ctx);
+        Assert.Contains("Session variables", result);
+        Assert.Contains("myKey", result);
+        Assert.Contains("helloWorld", result);
+        Assert.DoesNotContain("ignored", result);
+    }
+
+    [Fact]
+    public void Build_WithSessionKey_KeyAbsentFromSession_OmitsSessionSection()
+    {
+        var auxReader = new Mock<IJournalAuxFileReader>();
+        auxReader.Setup(r => r.Read(It.IsAny<string>())).Returns((string?)null);
+        var sessionSvc = new Mock<ISessionService>();
+        sessionSvc.Setup(s => s.ReadJson()).Returns("""{"otherKey":"someValue"}""");
+        var builder = new PromptBuilder(auxReader.Object, sessionSvc.Object);
+
+        var ctx = new PipelineContext
+        {
+            Config = new EventConfigurationModel { Title = "T", Prompt = "p", AiSessionKeys = ["missingKey"] },
+            TriggeringEvent = new ParsedJournalEvent("TestEvent", "{}"),
+        };
+
+        var result = builder.Build(ctx);
+        Assert.DoesNotContain("Session variables", result);
+    }
 }

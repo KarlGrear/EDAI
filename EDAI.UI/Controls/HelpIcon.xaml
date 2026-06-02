@@ -71,10 +71,20 @@
 
                     <!-- Body -->
                     <TextBlock x:Name="HelpTextBlock"
-                               Padding="12,8,12,12"
+                               Padding="12,8,12,8"
                                TextWrapping="Wrap"
                                FontSize="12"
                                LineHeight="18" />
+
+                    <!-- Wiki link (only shown when WikiPage is set) -->
+                    <TextBlock x:Name="WikiLinkBlock"
+                               Padding="12,0,12,10"
+                               FontSize="11"
+                               Visibility="Collapsed">
+                        <Hyperlink x:Name="WikiHyperlink"
+                                   Foreground="{DynamicResource MaterialDesign.Brush.Primary}"
+                                   Click="WikiLink_Click">More details →</Hyperlink>
+                    </TextBlock>
 
                 </StackPanel>
             </Border>

@@ -78,6 +78,7 @@ public partial class App : Application
         await snippetRepo.SeedAsync();
         await snippetRepo.SeedApiSnippetsAsync();
         await snippetRepo.SeedGameInputSnippetsAsync();
+        await snippetRepo.SeedEventHistorySnippetsAsync();
 
         // Seed system AppVar entries (SPANSH_API_KEY, EDSM_API_KEY, etc.) — no-op if already exist
         var appVarRepo = _services.GetRequiredService<IAppVarRepository>();
@@ -431,11 +432,13 @@ public partial class App : Application
         sc.AddSingleton<ITriggerMatcher, TriggerMatcher>();
         sc.AddSingleton<IVoiceTriggerMatcher, VoiceTriggerMatcher>();
         sc.AddSingleton<IJournalEventBus, JournalEventBus>();
+        sc.AddSingleton<IJournalEventStore, JournalEventStore>();
         sc.AddSingleton<IBindsReader, BindsParser>();
         sc.AddSingleton<IClipboardService, ClipboardService>();
         sc.AddSingleton<IPromptBuilder, PromptBuilder>();
         sc.AddSingleton<IOpenAIService, OpenAIService>();
         sc.AddSingleton<IClaudeService, ClaudeService>();
+        sc.AddSingleton<IGeminiService, GeminiService>();
         sc.AddSingleton<IResponseParser, ResponseParser>();
         sc.AddSingleton<TtsService>();
         sc.AddSingleton<EdgeTtsService>();
@@ -469,6 +472,13 @@ public partial class App : Application
         sc.AddSingleton<INotificationOverlayService, NotificationOverlayService>();
         sc.AddSingleton<VoiceOverlayViewModel>();
 
+        // Snippet library
+        sc.AddSingleton<ISnippetLibraryEvents, SnippetLibraryEvents>();
+        sc.AddSingleton<SnippetBrowserViewModel>();
+        sc.AddSingleton<SnippetBrowserWindow>();
+        sc.AddSingleton<SnippetManagerViewModel>();
+        sc.AddSingleton<SnippetManagerWindow>();
+
         // Voice input services
         sc.AddSingleton<IGlobalHotkeyService, GlobalHotkeyService>();
         sc.AddSingleton<WhisperSpeechEngine>();
@@ -488,6 +498,7 @@ public partial class App : Application
         sc.AddSingleton<INavigationService, NavigationService>();
         sc.AddSingleton<IFileDialogService, FileDialogService>();
         sc.AddSingleton<IDialogService, DialogService>();
+        sc.AddSingleton<IHelpService, HelpService>();
         sc.AddSingleton<MainWindowViewModel>();
         sc.AddSingleton<MainWindow>();
 
@@ -498,7 +509,6 @@ public partial class App : Application
         sc.AddTransient<EventConfigEditViewModel>();
         sc.AddTransient<EventConfigEditWindow>();
         sc.AddTransient<ScriptDesignerViewModel>();
-        sc.AddTransient<CodeSnippetsViewModel>();
         sc.AddTransient<ScriptDesignerWindow>();
         sc.AddTransient<EventConfigSelectionViewModel>();
         sc.AddTransient<EventConfigSelectionWindow>();

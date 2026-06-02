@@ -50,6 +50,7 @@ public sealed class SettingsRepository : ISettingsRepository
     {
         OpenAiApiKey             = DpapiHelper.Decrypt(e.OpenAiApiKeyEncrypted),
         ClaudeApiKey             = DpapiHelper.Decrypt(e.ClaudeApiKeyEncrypted),
+        GeminiApiKey             = DpapiHelper.Decrypt(e.GeminiApiKeyEncrypted),
         OpenAiModel              = e.OpenAiModel,
         SystemPersona            = e.SystemPersona ?? SettingsModel.DefaultSystemPersona,
         TtsVoiceName             = e.TtsVoiceName,
@@ -90,6 +91,14 @@ public sealed class SettingsRepository : ISettingsRepository
         ScriptDesignerTop        = e.ScriptDesignerTop,
         ScriptDesignerWidth      = e.ScriptDesignerWidth > 0 ? e.ScriptDesignerWidth  : 960,
         ScriptDesignerHeight     = e.ScriptDesignerHeight > 0 ? e.ScriptDesignerHeight : 700,
+        SnippetBrowserLeft       = e.SnippetBrowserLeft,
+        SnippetBrowserTop        = e.SnippetBrowserTop,
+        SnippetBrowserWidth      = e.SnippetBrowserWidth > 0 ? e.SnippetBrowserWidth  : 520,
+        SnippetBrowserHeight     = e.SnippetBrowserHeight > 0 ? e.SnippetBrowserHeight : 680,
+        SnippetManagerLeft       = e.SnippetManagerLeft,
+        SnippetManagerTop        = e.SnippetManagerTop,
+        SnippetManagerWidth      = e.SnippetManagerWidth > 0 ? e.SnippetManagerWidth  : 900,
+        SnippetManagerHeight     = e.SnippetManagerHeight > 0 ? e.SnippetManagerHeight : 700,
         ThemeWindowLeft          = e.ThemeWindowLeft,
         ThemeWindowTop           = e.ThemeWindowTop,
         ThemeWindowWidth         = e.ThemeWindowWidth > 0 ? e.ThemeWindowWidth : 900,
@@ -192,6 +201,7 @@ public sealed class SettingsRepository : ISettingsRepository
     {
         e.OpenAiApiKeyEncrypted  = DpapiHelper.Encrypt(m.OpenAiApiKey);
         e.ClaudeApiKeyEncrypted  = DpapiHelper.Encrypt(m.ClaudeApiKey);
+        e.GeminiApiKeyEncrypted  = DpapiHelper.Encrypt(m.GeminiApiKey);
         e.OpenAiModel            = m.OpenAiModel;
         e.SystemPersona          = m.SystemPersona;
         e.TtsVoiceName           = m.TtsVoiceName;
@@ -232,6 +242,14 @@ public sealed class SettingsRepository : ISettingsRepository
         e.ScriptDesignerTop      = m.ScriptDesignerTop;
         e.ScriptDesignerWidth    = m.ScriptDesignerWidth;
         e.ScriptDesignerHeight   = m.ScriptDesignerHeight;
+        e.SnippetBrowserLeft     = m.SnippetBrowserLeft;
+        e.SnippetBrowserTop      = m.SnippetBrowserTop;
+        e.SnippetBrowserWidth    = m.SnippetBrowserWidth;
+        e.SnippetBrowserHeight   = m.SnippetBrowserHeight;
+        e.SnippetManagerLeft     = m.SnippetManagerLeft;
+        e.SnippetManagerTop      = m.SnippetManagerTop;
+        e.SnippetManagerWidth    = m.SnippetManagerWidth;
+        e.SnippetManagerHeight   = m.SnippetManagerHeight;
         e.ThemeWindowLeft        = m.ThemeWindowLeft;
         e.ThemeWindowTop         = m.ThemeWindowTop;
         e.ThemeWindowWidth       = m.ThemeWindowWidth;

@@ -1,0 +1,25 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-31T00:00:00Z",
+  "configuration": {
+    "pipelineId": "7f3a1b2c-d4e5-4f60-8abc-def012340019",
+    "lastModified": "2026-05-31T00:00:00Z",
+    "title": "First Visit Detector",
+    "description": "On every FSDJump, checks EventHistory for prior jumps to the same system this session and announces whether this is a first or return visit. Complements Jump Arrival Briefing with session-context awareness. Note: history resets when the app restarts.",
+    "categoryName": "Navigation",
+    "isEnabled": true,
+    "triggerEvent": "FSDJump",
+    "triggerTimeoutMs": 0,
+    "processingType": 2,
+    "processScript": "using static TextHelpers;\n// Counts FSDJump events to this system that occurred before the current trigger.\nvar system = Trigger?[\"StarSystem\"]?.GetValue<string>() ?? \"Unknown\";\nvar triggerTime = Trigger?[\"timestamp\"]?.GetValue<DateTime>() ?? DateTime.MaxValue;\n\nvar priorVisits = EventHistory.Count(n =>\n    n?[\"event\"]?.GetValue<string>() == \"FSDJump\" &&\n    n?[\"StarSystem\"]?.GetValue<string>() == system &&\n    n?[\"timestamp\"]?.GetValue<DateTime>() < triggerTime);\n\nif (priorVisits == 0)\n{\n    Result.Announcement = $\"First visit to {system} this session.\";\n    Result.Display = $\"First visit: {system}\";\n}\nelse\n{\n    var times = $\"{priorVisits} {Plural(priorVisits, \"time\", \"times\")}\";\n    Result.Announcement = $\"Returning to {system}. Visited {times} this session.\";\n    Result.Display = $\"Return visit: {system} ({priorVisits}×)\";\n}",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": false
+  }
+}

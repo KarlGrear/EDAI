@@ -1,0 +1,28 @@
+{
+  "edaiExportVersion": "2.0",
+  "exportedAt": "2026-05-31T00:00:00Z",
+  "configuration": {
+    "pipelineId": "a1b2c3d4-e5f6-4700-8000-000000000111",
+    "lastModified": "2026-05-31T00:00:00Z",
+    "title": "Docking Request",
+    "description": "Voice command that sends a docking request (if RequestDockingPermission is bound in ED controls) then awaits the station's response and announces the result: pad number on grant, or denial reason on refuse. Say 'request docking' or 'dock'. Requires Allow Game Input permission.",
+    "categoryName": "Input",
+    "isEnabled": true,
+    "triggerType": 1,
+    "triggerEvent": "",
+    "voiceTriggerPatterns": "request docking\ndock\ndocking clearance",
+    "voiceTriggerPatternMode": 0,
+    "triggerTimeoutMs": 35000,
+    "processingType": 2,
+    "processScript": "// Requires Allow Game Input permission.\n// Press the docking request binding if configured in ED controls, then await clearance.\nawait Input.PressBinding(\"RequestDockingPermission\");\n\nvar response = await Journal.WhenNextAny(\n    new[] { \"DockingGranted\", \"DockingDenied\", \"DockingCancelled\" },\n    timeoutMs: 30000);\n\nif (response == null) return;\n\nvar evt = response?[\"event\"]?.GetValue<string>() ?? \"\";\n\nif (evt == \"DockingGranted\")\n{\n    var pad = response?[\"LandingPad\"]?.GetValue<int>() ?? 0;\n    var station = response?[\"StationName\"]?.GetValue<string>() ?? \"\";\n    Result.Announcement = $\"Docking granted.{(pad > 0 ? $\" Pad {pad}.\" : \"\")}\";\n    Result.Display = $\"Docking Granted\\n{station}{(pad > 0 ? $\" — Pad {pad}\" : \"\")}\";\n}\nelse if (evt == \"DockingDenied\")\n{\n    var reason = response?[\"Reason\"]?.GetValue<string>() ?? \"\";\n    var reasonText = reason switch\n    {\n        \"NoSpace\"       => \" No available pads.\",\n        \"TooLarge\"      => \" Ship too large for available pads.\",\n        \"Hostile\"       => \" Station is hostile.\",\n        \"Offences\"      => \" Outstanding fines or bounties.\",\n        \"Distance\"      => \" Too far from station.\",\n        \"ActiveFighter\" => \" Recall your fighter first.\",\n        _               => \"\"\n    };\n    Result.Announcement = $\"Docking denied.{reasonText}\".TrimEnd();\n    Result.Display = $\"Docking Denied{reasonText}\";\n}\n// DockingCancelled — player cancelled manually, stay silent.",
+    "prompt": "",
+    "displayTitle": false,
+    "announceTitle": false,
+    "ttsVoiceMode": 0,
+    "ttsRateBase": 0,
+    "ttsRateVariability": 0,
+    "ttsPitchBase": 0,
+    "ttsPitchVariability": 0,
+    "showOverlayNotification": true
+  }
+}

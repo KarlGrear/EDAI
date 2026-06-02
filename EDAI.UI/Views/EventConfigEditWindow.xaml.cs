@@ -7,49 +7,38 @@ namespace EDAI.UI.Views;
 
 public partial class EventConfigEditWindow : Window
 {
-    private readonly EventConfigEditViewModel  _viewModel;
-    private readonly IScriptingService         _scriptingService;
-    private readonly ISessionService           _sessionService;
-    private readonly ISettingsRepository       _settingsRepo;
-    private readonly ICodeSnippetRepository    _codeSnippetRepo;
-    private readonly IGlobalScriptRepository   _globalScriptRepo;
-    private readonly IEventConfigurationRepository _eventConfigRepo;
-    private readonly IGlobalScriptExportService _globalScriptExportService;
-    private readonly IFileDialogService         _fileDialogs;
-    private readonly IDialogService             _dialogs;
+    private readonly EventConfigEditViewModel _viewModel;
+    private readonly IScriptingService        _scriptingService;
+    private readonly ISessionService          _sessionService;
+    private readonly ISettingsRepository      _settingsRepo;
+    private readonly IGlobalScriptRepository  _globalScriptRepo;
+    private readonly SnippetBrowserWindow     _snippetBrowser;
+    private readonly SnippetManagerWindow     _snippetManager;
 
     public EventConfigEditWindow(
         EventConfigEditViewModel viewModel,
         IScriptingService scriptingService,
         ISessionService sessionService,
         ISettingsRepository settingsRepo,
-        ICodeSnippetRepository codeSnippetRepo,
         IGlobalScriptRepository globalScriptRepo,
-        IEventConfigurationRepository eventConfigRepo,
-        IGlobalScriptExportService globalScriptExportService,
-        IFileDialogService fileDialogs,
-        IDialogService dialogs)
+        SnippetBrowserWindow snippetBrowser,
+        SnippetManagerWindow snippetManager)
     {
-        _viewModel                 = viewModel;
-        _scriptingService          = scriptingService;
-        _sessionService            = sessionService;
-        _settingsRepo              = settingsRepo;
-        _codeSnippetRepo           = codeSnippetRepo;
-        _globalScriptRepo          = globalScriptRepo;
-        _eventConfigRepo           = eventConfigRepo;
-        _globalScriptExportService = globalScriptExportService;
-        _fileDialogs               = fileDialogs;
-        _dialogs                   = dialogs;
-        DataContext                = viewModel;
+        _viewModel      = viewModel;
+        _scriptingService = scriptingService;
+        _sessionService = sessionService;
+        _settingsRepo   = settingsRepo;
+        _globalScriptRepo = globalScriptRepo;
+        _snippetBrowser = snippetBrowser;
+        _snippetManager = snippetManager;
+        DataContext     = viewModel;
         InitializeComponent();
         _viewModel.CloseRequested += (_, _) => Close();
 
         viewModel.OpenScriptDesigner = (isProcessScript, existingScript, testTriggerJson) =>
         {
             var designerVm = new ScriptDesignerViewModel(
-                _scriptingService, _sessionService, _globalScriptRepo, _eventConfigRepo,
-                _globalScriptExportService, _fileDialogs, _dialogs);
-            var snippetsVm = new CodeSnippetsViewModel(_codeSnippetRepo);
+                _scriptingService, _sessionService, _globalScriptRepo);
             designerVm.Setup(isProcessScript, existingScript, testTriggerJson);
 
             // Apply button updates the parent form live without closing the designer
@@ -63,7 +52,8 @@ public partial class EventConfigEditWindow : Window
                     viewModel.TestTriggerJson = testJson;
             };
 
-            var window = new ScriptDesignerWindow(designerVm, snippetsVm, _settingsRepo) { Owner = this };
+            var window = new ScriptDesignerWindow(designerVm, _snippetBrowser, _snippetManager, _settingsRepo)
+                { Owner = this };
             if (window.ShowDialog() == true)
                 return (window.ResultScript, window.ResultTestJson);
             return null;

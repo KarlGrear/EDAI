@@ -16,10 +16,14 @@ A Windows desktop AI co-pilot for Elite Dangerous commanders. EDAI watches your 
 - **Per-config TTS voices** — each pipeline can use a specific voice, a random voice, or the system default; configurable rate and pitch offset with optional variability
 - **Edge Neural TTS** — Microsoft Edge neural voices streamed over WebSocket, free to use, no API key needed; results cached to disk keyed on phrase + voice + prosody settings
 - **Push-to-talk voice input** — hold or toggle a global hotkey to ask ARIA (a configurable AI companion) anything mid-flight; transcribed via OpenAI Whisper or offline SAPI; spoken answer played back immediately
+- **Voice trigger configs** — configure pipelines to fire from spoken commands instead of (or in addition to) journal events; patterns use simple ordered-word matching or .NET regex; rolling conversation history gives ARIA context across exchanges
 - **Notification overlay** — floating always-on-top panel that appears on any monitor when a pipeline fires; stacks up to N notifications with configurable display duration, opacity, and per-priority accent colours
-- **Preset library** — ~55 bundled preset configs across 13 categories (combat, navigation, scanning, station, surface, security, mining, progression, signals, session, feeders, AI, test); auto-imported on first run and updated silently or with a prompt on subsequent runs
+- **Preset library** — ~65 bundled preset configs across 14 categories (combat, navigation, scanning, station, surface, security, mining, progression, signals, session, feeders, AI, test, input); auto-imported on first run and updated silently or with a prompt on subsequent runs; 7 bundled global script helper libraries also auto-imported
 - **Session store** — persistent key-value store (`session.json`) readable and writable from scripts; feeder presets use it to snapshot loadout, rank, and materials at login
-- **Security sandbox** — syntax walker blocks unsafe APIs; opt-in permission gates for file system, network, process execution, and reflection access configurable in Settings
+- **Application variables (AppVars)** — persistent key-value store for user-configurable values and API credentials; system entries for Spansh, EDSM, and Inara; secrets encrypted with DPAPI; exposed to scripts as the `AppVars` global
+- **External API script globals** — built-in static helpers for Spansh, EDSM, and Inara accessible via `using static SpanshGlobal;` / `EdsmGlobal` / `InaraGlobal`; all methods return null on error; requires Network permission
+- **Game input automation** — process scripts can send scan-code keyboard input to Elite Dangerous via `Input.Press`, `Input.Hold`, `Input.PressBinding`; react to resulting journal events via `Journal.WhenNext`; keybindings parsed live from your `.binds` file; requires Allow Game Input permission
+- **Security sandbox** — syntax walker blocks unsafe APIs; opt-in permission gates for file system, network, process execution, reflection, and game input access configurable in Settings
 - **Local-only configs** — set processing type to `None` to use trigger conditions and TTS for purely local announcements without any AI or script call
 - **Per-config model override** — use any OpenAI or Claude model for a specific pipeline; leave blank to use the global default
 - **Auxiliary file access** — inject Status.json, NavRoute.json, Market.json, Outfitting.json, Shipyard.json, ShipLocker.json, and ModulesInfo.json directly into AI prompts or scripts at runtime
@@ -133,12 +137,14 @@ Toolbar buttons (left to right):
 | **OpenAI** | API key (DPAPI-encrypted), default model (gpt-4o, gpt-4o-mini, gpt-4-turbo, gpt-4, gpt-3.5-turbo, or any custom ID) |
 | **Claude** | API key (DPAPI-encrypted), default Claude model (e.g. claude-sonnet-4-6, claude-haiku-4-5, or any custom ID) |
 | **Text-to-Speech** | TTS engine (SAPI / Edge Neural), voice selection with test button, global TTS on/off |
-| **Voice Input** | Enable push-to-talk, hotkey (modifier + key), STT engine (Whisper / SAPI offline), PTT mode (Toggle / Hold), microphone device, max recording length, audio cues on/off, context prompt, model override, aux files to include, session keys to inject |
+| **Voice Input** | Enable push-to-talk, hotkey (modifier + key), STT engine (Whisper / SAPI offline), PTT mode (Toggle / Hold), microphone device, max recording length, audio cues on/off, context prompt, model override, aux files to include, session keys to inject, conversation history max turns and age |
 | **Notifications** | Global tray notification override; notification overlay enable/disable, opacity, display duration, fade duration, max stack size, width, screen, position |
 | **Presets** | Auto-import enable/disable; behavior for new presets (Never / Automatic / Prompt); behavior for updated presets |
 | **Interface** | Always on Top, Show Splash Screen, journal path override |
 | **Font** | Font family (all system fonts), font size slider (8–32 pt) |
 | **Security** | Per-permission opt-in gates for scripts: File System, Network, Process Execution, Reflection (all off by default) |
+| **Scripting** | Allow Game Input (enables `Input.*` and `Journal.*` globals); game input wait multiplier (Slow / Normal / Fast) |
+| **App Vars** | Persistent key-value store for scripts; add, edit, and delete custom entries; system entries for Spansh, EDSM (API key + commander name), and Inara API keys; secret values DPAPI-encrypted |
 
 ### Theme Window
 
@@ -157,12 +163,15 @@ Push-to-talk AI companion. Configure a global hotkey in Settings → Voice Input
 1. **Press the hotkey** (Toggle mode: press to start, press again to stop; Hold mode: hold to record)
 2. ARIA records audio from the configured microphone (up to the max recording length)
 3. Audio is transcribed — either via **OpenAI Whisper** (API call, billed per minute) or **SAPI** (offline, free)
-4. The transcribed question is sent to the AI with a configurable context prompt and any aux files you have enabled
-5. The response (`Display` + `Announcement`) is routed through the normal output pipeline — displayed in the main panel and spoken via TTS
+4. If the transcription matches a **voice trigger config**, that pipeline fires and its response is displayed and spoken
+5. If no voice trigger matches, the transcribed question is sent to the AI with a configurable context prompt, conversation history, and any aux files you have enabled
+6. The response (`Display` + `Announcement`) is routed through the normal output pipeline — displayed in the main panel and spoken via TTS
 
 A small **Voice Overlay** HUD (configurable opacity, scale, position) shows the current state: `Listening → Transcribing → Thinking → Idle`.
 
 Voice input uses the same model routing as pipeline configs: if `VoiceModelOverride` starts with `claude-` it goes to Claude; otherwise OpenAI.
+
+**Conversation memory** — the AI fallback path maintains a rolling history window (configurable max turns and age). A **Forget Conversation Memory** button in the main toolbar clears it. Voice trigger pipeline responses are also stored to history.
 
 ### Event Configurations Window
 
@@ -181,7 +190,7 @@ A tabbed form for a single pipeline configuration.
 | Tab | Contents |
 |---|---|
 | **General** | Title, Description, Category, Enabled, Model Override, Priority, Trigger Cooldown (ms), Show Overlay Notification |
-| **Trigger** | Processing Type (AI / Script / None), Triggering Event (single journal event type), Trigger Condition Script (Roslyn `bool`) |
+| **Trigger** | Trigger Type (Journal Event / Voice / Both), Triggering Event (journal event type), Voice Trigger Patterns (multi-line), Voice Pattern Mode (Simple / Regex), Processing Type (AI / Script / None), Trigger Condition Script (Roslyn `bool`) |
 | **Processing** | AI: Prompt text, aux files to include, session keys to inject. Script: C# process script editor. None: informational banner |
 | **Action** | TTS Voice Mode (System Default / Random / Specific), Voice Override, Rate Base, Rate Variability, Pitch Base, Pitch Variability, Display Title, Announce Title |
 
@@ -213,7 +222,7 @@ Add, rename, and delete categories. Deleting a category still referenced by conf
 
 ## Preset Library
 
-EDAI ships with ~55 preset configurations across 13 categories, covering the most common in-game events. Presets are bundled with the app in the `Presets/` folder next to the executable and are managed via `PipelineId`-based identity matching.
+EDAI ships with ~65 preset configurations across 14 categories, covering the most common in-game events. Presets are bundled with the app in the `Presets/` folder next to the executable and are managed via `PipelineId`-based identity matching.
 
 | Category | Examples |
 |---|---|
@@ -229,6 +238,9 @@ EDAI ships with ~55 preset configurations across 13 categories, covering the mos
 | **session** | Kill counter, earnings milestone, exploration value |
 | **feeders** | Loadout snapshot, session baseline, rank snapshot, materials, cargo, location, jump target |
 | **ai** | Death commentary, captain's log, combat debrief |
+| **input** | Fire weapons, deploy hardpoints, boost, FSD engage, galaxy map, system map, silent running, night vision, heat sink, shield cell — all voice-triggered |
+
+**Global script presets** — 7 bundled helper libraries (`format-helpers`, `rank-helpers`, `scan-helpers`, `star-helpers`, `station-helpers`, `surface-helpers`, `text-helpers`) are auto-imported alongside pipeline presets and available via `using static` in any script.
 
 **Import behaviour** is controlled per-category in Settings → Presets:
 - **Automatic** — silently add new / apply updates on each startup
@@ -248,8 +260,10 @@ Journal file (live)
        ▼
   JournalParser           – extracts "event" field from each JSON line
        │  ParsedJournalEvent
+       ├──▶  JournalEventBus.Publish  – notifies Journal.WhenNext waiters in process scripts
        ▼
   TriggerMatcher          – finds enabled configs whose TriggerEvent matches (case-insensitive)
+       │                    excludes TriggerType=Voice configs
        │  per-config match list
        ▼
   ConfigPipeline          – per-config Channel queue; triggers within a config are serialized
@@ -283,8 +297,14 @@ Journal file (live)
 Voice Input (parallel, independent)
        │  Global hotkey (IGlobalHotkeyService)
        ▼
-  VoiceInputService       – records audio → transcribes (Whisper/SAPI) → AI call
-       │                    routes same as pipeline: OpenAI or Claude by model prefix
+  VoiceInputService       – records audio → transcribes (Whisper/SAPI)
+       │
+       ▼
+  VoiceTriggerMatcher     – tests transcript against enabled Voice/Both configs
+       ├──[match]──▶  PipelineOrchestrator.RunDirectAsync  – full pipeline per matched config
+       │               → ConversationHistoryRepository (user+assistant turns stored)
+       └──[no match]─▶  Conversational AI call with history window
+       │                 routes same as pipeline: OpenAI or Claude by model prefix
        ▼
   OutputDispatcher        – same display/TTS/log path as pipeline responses
 ```
@@ -308,7 +328,10 @@ Events that do not match any enabled configuration are discarded after the parse
 
 | Field | Description |
 |---|---|
-| **Triggering Event** | Single journal event type name (e.g. `FSDJump`, `Docked`) |
+| **Trigger Type** | `Journal Event` — fires from matching journal events only. `Voice` — fires from voice commands only. `Both` — fires from either. |
+| **Triggering Event** | Single journal event type name (e.g. `FSDJump`, `Docked`). Only used when Trigger Type is not `Voice`. |
+| **Voice Trigger Patterns** | Multi-line patterns (one per line) matched against the STT transcript. Only used when Trigger Type includes `Voice`. |
+| **Voice Pattern Mode** | `Simple` — ordered word matching with `[optional]` words. `Regex` — one .NET regex per line, invalid patterns skipped. |
 | **Trigger Condition Script** | Optional Roslyn C# script that returns `bool`. Receives all globals. Pipeline skips entirely when this returns false. |
 | **Trigger Cooldown (ms)** | Minimum time between consecutive triggers for this config. 0 = no cooldown. |
 
@@ -375,6 +398,10 @@ Result.Display = $"{systemName} — {bodyCount} bodies";
 | `ShipLocker` | `JsonNode?` | ShipLocker.json |
 | `ModulesInfo` | `JsonNode?` | ModulesInfo.json |
 | `Session` | `JsonNode?` | session.json — re-read on every access |
+| `AppVars` | `IReadOnlyDictionary<string, string?>` | Snapshot of all AppVar key-value pairs; secrets decrypted |
+| `Binds` | `IBindsReader` | Elite Dangerous keybindings parsed from your `.binds` file |
+| `Input` | `ScriptInputGlobal` | **Process scripts only** — keyboard input; requires Allow Game Input |
+| `Journal` | `ScriptJournalGlobal` | **Process scripts only** — event-await methods; requires Allow Game Input |
 | `Result` | `ScriptResult` | **Process scripts only** — populate Display and Announcement |
 
 ### Session Write Methods (all scripts)
@@ -403,9 +430,40 @@ Result.Announcement = $"You have {missionCount} active missions.";
 
 `System` · `System.Collections.Generic` · `System.Linq` · `System.Text` · `System.Text.Json` · `System.Text.Json.Nodes`
 
+### Game Input (Process Scripts)
+
+Requires **Allow Game Input** in Settings → Scripting. `Input` methods send Win32 scan-code keyboard events; `Journal` methods register one-shot waiters on the `JournalEventBus`.
+
+| Method | Description |
+|---|---|
+| `Input.Press(key)` | Tap a key by ED key name (e.g. `"Key_Space"`) |
+| `Input.Hold(key, ms)` | Hold a key for `ms` milliseconds |
+| `Input.PressBinding(action)` | Press the primary keyboard binding for an ED action name |
+| `Input.HoldBinding(action, ms)` | Hold the primary keyboard binding |
+| `Input.Wait(ms)` | Delay scaled by the game input wait multiplier |
+| `Input.GetClipboard()` | Read clipboard text (no permission gate) |
+| `Input.SetClipboard(text)` | Write to clipboard |
+| `Input.Paste()` | Send Ctrl+V |
+| `Journal.WhenNext(eventType, timeoutMs)` | Await the next matching journal event (or null on timeout) |
+| `Journal.WhenNextAny(eventTypes[], timeoutMs)` | Await the first of several event types |
+
+Register `Journal.WhenNext` **before** the key press that triggers the event.
+
+### External API Globals
+
+Three built-in static helper classes call external APIs from scripts. Reference them via `using static`:
+
+```csharp
+using static SpanshGlobal;   // route planning and galaxy data
+using static EdsmGlobal;     // EDSM system and commander data
+using static InaraGlobal;    // Inara profile and market data
+```
+
+All methods are `async Task<JsonNode?>` and return null on error. API keys are read from `AppVars`. Requires the **Network** permission in Settings → Security.
+
 ### Security Sandbox
 
-A syntax walker runs before every compilation and rejects: reflection APIs, `dynamic`, `unsafe`, `extern`, `DllImport`/`LibraryImport`, `Activator`, `AppDomain`, and `Assembly.Load*`. File system, network, process execution, and reflection access are each gated by a separate opt-in permission in Settings.
+A syntax walker runs before every compilation and rejects: reflection APIs, `dynamic`, `unsafe`, `extern`, `DllImport`/`LibraryImport`, `Activator`, `AppDomain`, and `Assembly.Load*`. File system, network, process execution, reflection, and game input access are each gated by a separate opt-in permission in Settings.
 
 ---
 
@@ -417,9 +475,14 @@ EliteDangerousAI.sln
 │   ├── Journal/             FileSystemWatcher, tail reader, parser, aux file reader
 │   ├── OpenAI/              OpenAI client, Claude client, Whisper STT engine, response parser
 │   ├── TTS/                 CompositeTtsService, EdgeTtsService, TtsService (SAPI), VoiceCacheService
-│   ├── Pipeline/            Orchestrator, trigger matcher, prompt builder, output dispatcher,
-│   │                        action queue, config export, preset import service
-│   ├── Scripting/           ScriptingService, GlobalScriptInjector, ScriptCommentExtractor
+│   ├── Pipeline/            Orchestrator, trigger matcher, voice trigger matcher, prompt builder,
+│   │                        output dispatcher, action queue, journal event bus,
+│   │                        config export, preset import service
+│   ├── Scripting/           ScriptingService, GlobalScriptInjector, ScriptCommentExtractor,
+│   │                        ScriptInputGlobal, ScriptJournalGlobal, global script export/preset
+│   ├── Globals/             SpanshGlobal, EdsmGlobal, InaraGlobal (external API helpers)
+│   ├── Input/               BindsParser, ScanCodeMap, SendInputHelper, KeyBinding,
+│   │                        NullBindsReader, NullClipboardService
 │   ├── Logging/             File logger provider, error service
 │   ├── Models/              Shared data models (EventConfigurationModel, SettingsModel, …)
 │   └── Interfaces/          All service contracts
@@ -428,7 +491,8 @@ EliteDangerousAI.sln
 │   │                        HelpIcon, EdaiTokenHighlighter, TokenCompletionProvider
 │   ├── Converters/          XAML value converters
 │   ├── Services/            NavigationService, TrayIconService, GlobalHotkeyService,
-│   │                        VoiceInputService, NotificationOverlayService, DialogService
+│   │                        VoiceInputService, NotificationOverlayService, DialogService,
+│   │                        ClipboardService
 │   ├── Validators/          Data annotation validators (JsonValidator)
 │   ├── ViewModels/          MVVM ViewModels (CommunityToolkit.Mvvm source generators)
 │   └── Views/               XAML windows (Main, Settings, Theme, EventConfig, Test,
@@ -438,9 +502,10 @@ EliteDangerousAI.sln
 │   ├── Repositories/        Repository pattern implementations
 │   └── Migrations/          EF Core migrations (auto-applied on startup)
 └── EDAI.Tests/              Unit tests (xUnit)
-    └──                      Journal parsing, trigger matching, prompt building,
-                             response parsing, action queue, scripting validation
-                             and execution, TTS cache, config export
+    └──                      Journal parsing, trigger matching, voice trigger matching,
+                             prompt building, response parsing, action queue, journal event bus,
+                             scripting validation and execution, game input, TTS cache,
+                             config export, repository tests
 ```
 
 ---
@@ -490,6 +555,8 @@ Created next to the application executable on first run:
 | `CodeSnippets` | Script code snippet library with categories and sort order |
 | `SessionHistory` | One record per play session (detected via `LoadGame` journal event) |
 | `ResponseLogs` | One record per AI response: full prompt sent, raw AI reply, formatted output |
+| `ConversationHistory` | Rolling conversation history for the voice AI fallback path; pruned to configured max turns and age |
+| `AppVars` | User-configurable key-value store; system entries for Spansh/EDSM/Inara credentials; secret values DPAPI-encrypted |
 
 ---
 
@@ -500,7 +567,8 @@ Created next to the application executable on first run:
 - Auxiliary game files (Status.json, Market.json, etc.) are read locally only — they are never transmitted anywhere except as part of an AI prompt you have explicitly configured.
 - Voice audio is sent to OpenAI Whisper for transcription if you use the Whisper STT engine. Use the SAPI engine in Settings if you prefer fully offline transcription.
 - Edge TTS audio is synthesised via Microsoft's cloud service. Synthesised audio is cached locally so each unique phrase is only sent once.
-- No telemetry, analytics, or external communication of any kind beyond the configured AI API calls and TTS synthesis.
+- Scripts that use `SpanshGlobal`, `EdsmGlobal`, or `InaraGlobal` make HTTP requests to those services. These calls only happen when your own scripts explicitly invoke them; no data is sent automatically.
+- No telemetry, analytics, or external communication of any kind beyond the configured AI API calls, TTS synthesis, and script-initiated external API calls.
 
 ---
 

@@ -11,8 +11,9 @@ public sealed class CodeSnippetRepositoryTests
         return (new CodeSnippetRepository(db.Factory), db);
     }
 
-    private static CodeSnippetModel MakeSnippet(string name = "My Snippet", string code = "return true;") =>
-        new() { Name = name, Code = code, ItemType = CodeSnippetItemType.Snippet };
+    private static CodeSnippetModel MakeSnippet(string name = "My Snippet", string code = "return true;",
+        string? category = "General") =>
+        new() { Name = name, Code = code, CategoryName = category };
 
     // ── SeedAsync ─────────────────────────────────────────────────────────────
 
@@ -67,7 +68,7 @@ public sealed class CodeSnippetRepositoryTests
         var (repo, db) = Create();
         using (db)
         {
-            var first = await repo.AddAsync(MakeSnippet("First"));
+            var first  = await repo.AddAsync(MakeSnippet("First"));
             var second = await repo.AddAsync(MakeSnippet("Second"));
 
             Assert.True(second.SortOrder > first.SortOrder);
@@ -86,46 +87,114 @@ public sealed class CodeSnippetRepositoryTests
         }
     }
 
-    // ── GetAllAsync ───────────────────────────────────────────────────────────
-
     [Fact]
-    public async Task GetAllAsync_OrdersBySortOrderThenId()
+    public async Task AddAsync_PreservesCategoryName()
     {
         var (repo, db) = Create();
         using (db)
         {
-            await using var ctx = new EdaiDbContext(db.Options);
-            ctx.CodeSnippets.AddRange(
-                new EDAI.Data.Entities.CodeSnippetEntity { Name = "C", SortOrder = 2 },
-                new EDAI.Data.Entities.CodeSnippetEntity { Name = "A", SortOrder = 1 },
-                new EDAI.Data.Entities.CodeSnippetEntity { Name = "B", SortOrder = 2 });
-            await ctx.SaveChangesAsync();
+            var snippet = await repo.AddAsync(MakeSnippet(category: "MyCategory"));
 
-            var result = await repo.GetAllAsync();
-
-            Assert.Equal("A", result[0].Name);
-            Assert.Equal(1, result[0].SortOrder);
+            Assert.Equal("MyCategory", snippet.CategoryName);
         }
     }
 
-    // ── UpdateSortOrdersAsync ─────────────────────────────────────────────────
+    // ── GetAllAsync ───────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task UpdateSortOrdersAsync_UpdatesBatch()
+    public async Task GetAllAsync_OrdersByCategoryThenName()
     {
         var (repo, db) = Create();
         using (db)
         {
-            var a = await repo.AddAsync(MakeSnippet("A"));
-            var b = await repo.AddAsync(MakeSnippet("B"));
+            await repo.AddAsync(MakeSnippet("Zebra",   category: "Alpha"));
+            await repo.AddAsync(MakeSnippet("Apple",   category: "Beta"));
+            await repo.AddAsync(MakeSnippet("Mango",   category: "Alpha"));
 
-            a.SortOrder = 10;
-            b.SortOrder = 5;
-            await repo.UpdateSortOrdersAsync([a, b]);
+            var result = await repo.GetAllAsync();
+
+            // Alpha category comes first, sorted by name within category
+            Assert.Equal("Alpha", result[0].CategoryName);
+            Assert.Equal("Mango", result[0].Name);
+            Assert.Equal("Alpha", result[1].CategoryName);
+            Assert.Equal("Zebra", result[1].Name);
+
+            // Beta follows Alpha
+            Assert.Equal("Beta",  result[2].CategoryName);
+            Assert.Equal("Apple", result[2].Name);
+        }
+    }
+
+    [Fact]
+    public async Task GetAllAsync_ReturnsAllSnippets_WithoutSeparators()
+    {
+        var (repo, db) = Create();
+        using (db)
+        {
+            await repo.AddAsync(MakeSnippet("A", category: "C1"));
+            await repo.AddAsync(MakeSnippet("B", category: "C2"));
 
             var all = await repo.GetAllAsync();
-            Assert.Equal("B", all[0].Name);
-            Assert.Equal("A", all[1].Name);
+
+            Assert.Equal(2, all.Count);
+            Assert.All(all, s => Assert.NotNull(s.Name));
+        }
+    }
+
+    // ── GetCategoriesAsync ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetCategoriesAsync_ReturnsDistinctSortedCategories()
+    {
+        var (repo, db) = Create();
+        using (db)
+        {
+            await repo.AddAsync(MakeSnippet("S1", category: "Zebra"));
+            await repo.AddAsync(MakeSnippet("S2", category: "Alpha"));
+            await repo.AddAsync(MakeSnippet("S3", category: "Alpha"));
+
+            var cats = await repo.GetCategoriesAsync();
+
+            Assert.Equal(["Alpha", "Zebra"], cats);
+        }
+    }
+
+    [Fact]
+    public async Task GetCategoriesAsync_ExcludesNullCategories()
+    {
+        var (repo, db) = Create();
+        using (db)
+        {
+            await repo.AddAsync(MakeSnippet("S1", category: null));
+            await repo.AddAsync(MakeSnippet("S2", category: "Named"));
+
+            var cats = await repo.GetCategoriesAsync();
+
+            Assert.DoesNotContain(null, cats!);
+            Assert.Single(cats);
+            Assert.Equal("Named", cats[0]);
+        }
+    }
+
+    // ── UpdateAsync ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task UpdateAsync_PersistsChanges()
+    {
+        var (repo, db) = Create();
+        using (db)
+        {
+            var snippet = await repo.AddAsync(MakeSnippet("Original", category: "OldCat"));
+            snippet.Name         = "Updated";
+            snippet.CategoryName = "NewCat";
+            snippet.Code         = "new code";
+            await repo.UpdateAsync(snippet);
+
+            var all = await repo.GetAllAsync();
+            var updated = Assert.Single(all);
+            Assert.Equal("Updated", updated.Name);
+            Assert.Equal("NewCat",  updated.CategoryName);
+            Assert.Equal("new code", updated.Code);
         }
     }
 

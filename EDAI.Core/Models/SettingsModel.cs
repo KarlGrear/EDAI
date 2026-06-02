@@ -20,6 +20,7 @@ public sealed class SettingsModel
 
     public string? OpenAiApiKey { get; set; }
     public string? ClaudeApiKey { get; set; }
+    public string? GeminiApiKey { get; set; }
     public string OpenAiModel { get; set; } = "gpt-4o";
     public string SystemPersona { get; set; } = DefaultSystemPersona;
     public string? TtsVoiceName { get; set; }
@@ -60,6 +61,14 @@ public sealed class SettingsModel
     public double? ScriptDesignerTop { get; set; }
     public double ScriptDesignerWidth { get; set; } = 960;
     public double ScriptDesignerHeight { get; set; } = 700;
+    public double? SnippetBrowserLeft { get; set; }
+    public double? SnippetBrowserTop { get; set; }
+    public double SnippetBrowserWidth { get; set; } = 520;
+    public double SnippetBrowserHeight { get; set; } = 680;
+    public double? SnippetManagerLeft { get; set; }
+    public double? SnippetManagerTop { get; set; }
+    public double SnippetManagerWidth { get; set; } = 900;
+    public double SnippetManagerHeight { get; set; } = 700;
     public double? ThemeWindowLeft { get; set; }
     public double? ThemeWindowTop { get; set; }
     public double ThemeWindowWidth { get; set; } = 900;
